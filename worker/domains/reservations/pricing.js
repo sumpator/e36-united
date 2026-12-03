@@ -8,7 +8,8 @@ function calculateAccommodationPricing(event, option, peopleCount, attendanceTyp
   const beddingFeePerPersonCzk = Number(option.bedding_fee_per_person_czk || 0);
   const cityTaxPerPersonPerNightCzk = Number(option.city_tax_per_person_per_night_czk || 0);
   const baseTotalCzk = unitCount * unitPriceCzk * nights;
-  const personTotalCzk = peopleCount * personPriceCzk;
+  const billedPeople = option.nightly_min_people ? Math.max(peopleCount, unitCount * option.nightly_min_people) : peopleCount;
+  const personTotalCzk = billedPeople * personPriceCzk * (option.nightly_min_people ? nights : 1);
   const beddingTotalCzk = peopleCount * beddingFeePerPersonCzk;
   const cityTaxTotalCzk = peopleCount * nights * cityTaxPerPersonPerNightCzk;
   return {

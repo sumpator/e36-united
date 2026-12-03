@@ -8,7 +8,7 @@ async function listAccommodationOptions(env, eventId, activeOnly = false) {
       o.id, o.event_id, o.name, o.kind, o.inventory_mode,
       ${env.ADMIN_READ ? "COALESCE((SELECT revision FROM admin_resource_versions WHERE resource_type='accommodation' AND resource_id=o.id),0)" : '0'} AS admin_revision,
       o.units_total, o.capacity_per_unit,
-      o.unit_price_czk, o.person_price_czk,
+      o.nightly_min_people, o.unit_price_czk, o.person_price_czk,
       o.bedding_fee_per_person_czk,
       o.city_tax_per_person_per_night_czk,
       o.active, o.sort_order, o.created_at, o.updated_at,
@@ -21,7 +21,7 @@ async function listAccommodationOptions(env, eventId, activeOnly = false) {
     GROUP BY
       o.id, o.event_id, o.name, o.kind, o.inventory_mode,
       o.units_total, o.capacity_per_unit,
-      o.unit_price_czk, o.person_price_czk,
+      o.nightly_min_people, o.unit_price_czk, o.person_price_czk,
       o.bedding_fee_per_person_czk,
       o.city_tax_per_person_per_night_czk,
       o.active, o.sort_order, o.created_at, o.updated_at
@@ -64,6 +64,7 @@ function mapAccommodationOption(row) {
     pendingConflictUnits: limited ? Math.max(0, pending - free) : 0,
     freeUnits: free,
     capacityPerUnit: Number(row.capacity_per_unit || 1),
+    nightlyMinPeople: Number(row.nightly_min_people || 0),
     unitPriceCzk: Number(row.unit_price_czk || 0),
     personPriceCzk: Number(row.person_price_czk || 0),
     beddingFeePerPersonCzk: Number(row.bedding_fee_per_person_czk || 0),

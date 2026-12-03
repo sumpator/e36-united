@@ -4,6 +4,7 @@
 export const normalizeSql = sql => sql.replace(/\s+/g, ' ').trim();
 export function currentBudgetSql(sql) {
   return normalizeSql(sql)
+    .replaceAll('o.unit_price_czk, o.person_price_czk', 'o.nightly_min_people, o.unit_price_czk, o.person_price_czk')
     .replace('SELECT id, year, registration_status', 'SELECT id, year, title, registration_status')
     .replace('is_current, COALESCE((SELECT', 'is_current, COALESCE(live_enabled,0) AS live_enabled, COALESCE((SELECT')
     .replace('full_weekend_nights, saturday_only_nights, booking_commitment_czk', 'full_weekend_nights, saturday_only_nights, admission_registered_czk, admission_onsite_czk, booking_commitment_czk')

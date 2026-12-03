@@ -25,7 +25,7 @@ export async function getArrival(env,eventId,id) {
   return {...arrivalView(a),payments};
 }
 export async function arrivalList(env,eventId) {
-  const event=await one(env,'SELECT id,year,title,admission_registered_czk,admission_onsite_czk FROM events WHERE id=?',eventId);if(!event)bad('Ročník nebyl nalezen.',404);
+  const event=await one(env,'SELECT id,year,title,admission_early_czk,admission_early_through,admission_registered_czk,admission_onsite_czk FROM events WHERE id=?',eventId);if(!event)bad('Ročník nebyl nalezen.',404);
   const list=(await rows(env,`SELECT a.*,EXISTS(SELECT 1 FROM live_car_photos f WHERE f.event_id=a.event_id AND f.car_id=a.car_key) hasPhoto,${paidSql} paid,o.status invitation_status FROM event_arrivals a LEFT JOIN arrival_invitations i ON i.arrival_id=a.id LEFT JOIN email_outbox o ON o.id=i.outbox_id WHERE a.event_id=? ORDER BY a.arrived_at DESC,a.id`,eventId)).map(arrivalView);
   const expected=await rows(env,`SELECT r.id reservationId,r.member_id memberId,r.car_id carId,r.crew,r.status,m.name,m.nickname,m.email,m.phone,r.car_model model,r.car_body body,r.amount_due_czk due,r.amount_paid_czk paid FROM reservations r JOIN members m ON m.id=r.member_id WHERE r.event_id=? AND r.status IN ('approved','pending') AND NOT EXISTS(SELECT 1 FROM event_arrivals a WHERE a.reservation_id=r.id AND a.arrived_at IS NOT NULL) ORDER BY m.name,r.id`,eventId);
   const cash=await one(env,"SELECT COALESCE(SUM(amount_czk),0) total FROM event_payments WHERE event_id=? AND method='cash' AND arrival_id IS NOT NULL",eventId);

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { arrivalsRuntime, seedArrivals, EVENT } from './helpers/arrivals-runtime.mjs';
 import { routeArrivals,arrivalList,findArrivalMembers,tokenHash } from '../worker/domains/arrivals.js';
@@ -8,9 +9,9 @@ import {searchLiveMembers} from '../worker/domains/live.js';
 import {getAdminMember} from '../worker/admin/members.js';
 import {putCurrentReservation} from '../worker/domains/reservations/index.js';
 const origin='https://example.invalid',auth={uid:'a'};
-async function call(r,body,{part='',method='POST',key=crypto.randomUUID(),revision,actor=auth}={}){
-  if(revision==null)revision=(await arrivalList(r.env,EVENT)).revision;
-  const url=new URL(origin+'/api/admin/events/'+EVENT+'/arrivals'+part);
+async function call(r,body,{part='',method='POST',key=crypto.randomUUID(),revision,actor=auth,eventId=EVENT}={}){
+  if(revision==null)revision=(await arrivalList(r.env,eventId)).revision;
+  const url=new URL(origin+'/api/admin/events/'+eventId+'/arrivals'+part);
   const request=new Request(url,{method,headers:{'Content-Type':'application/json','Idempotency-Key':key,'If-Match':String(revision)},body:JSON.stringify(body)});
   const response=await routeArrivals({request,env:r.env,url,origin,auth:actor});return {status:response.status,...await response.json()};
 }
@@ -103,5 +104,19 @@ test('double click, audited payment reversal, actual-car correction and shared r
   r.db.prepare("INSERT INTO live_entries(id,event_id,discipline,member_id,competition_car_id,category) VALUES('entry-locked',?,'show_shine','fixture-partial',?,'Touring')").run(EVENT,car.arrival.car_key);
   assert.equal((await call(r,{version:car.arrival.version,reason:'Zakázané přepsání soutěže',car:{model:'other',body:'Sedan'}},{method:'PATCH',part:'/'+b.id})).status,409);
   assert.equal(r.db.prepare('PRAGMA foreign_key_check').all().length,0);
+ }finally{r.db.close()}
+});
+
+test('United 2027 charges onsite admission once per car',async()=>{
+ const r=arrivalsRuntime(), eventId='united-2027';
+ try{
+  await seedArrivals(r);
+  r.db.exec(readFileSync(new URL('../db/operations/united-2027-tariffs.sql',import.meta.url),'utf8'));
+  for(const crew of [1,4]){
+   const result=await call(r,{id:'onsite-2027-'+crew,model:'E36',body:'Coupé',crew,cash:800,matchesReviewed:true},{eventId});
+   assert.equal(result.status,200,JSON.stringify(result));
+   assert.equal(result.arrival.admission_czk,800);
+   assert.equal(result.arrival.due,800);
+  }
  }finally{r.db.close()}
 });

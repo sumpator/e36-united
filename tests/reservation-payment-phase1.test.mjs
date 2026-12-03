@@ -15,7 +15,7 @@ function database() {
     CREATE TABLE events (
       id TEXT PRIMARY KEY, year INTEGER NOT NULL, title TEXT NOT NULL DEFAULT 'Isolated event', registration_status TEXT NOT NULL,
       live_enabled INTEGER NOT NULL DEFAULT 0,
-      admission_registered_czk INTEGER DEFAULT 0, admission_onsite_czk INTEGER DEFAULT 0,
+      admission_early_czk INTEGER, admission_early_through TEXT, admission_registered_czk INTEGER DEFAULT 0, admission_onsite_czk INTEGER DEFAULT 0,
       currency TEXT NOT NULL DEFAULT 'CZK', payment_deadline TEXT,
       is_current INTEGER NOT NULL DEFAULT 0, accommodation_capacity INTEGER NOT NULL DEFAULT 0,
       reservation_capacity INTEGER NOT NULL DEFAULT 0, full_weekend_nights INTEGER NOT NULL DEFAULT 2,

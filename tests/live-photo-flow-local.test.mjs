@@ -8,7 +8,8 @@ import {readFileSync} from 'node:fs';
 import {jpegFixture} from './helpers/image-fixtures.mjs';
 const origin='https://example.invalid',request=body=>new Request(origin,{method:'POST',body:JSON.stringify(body)});
 test('apartment migration preserves options, photos, allocations and revision records',()=>{
- const r=memberRuntime();try{
+ const schema=readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8').split('ALTER TABLE events ADD COLUMN admission_early_czk')[0];
+ const r=memberRuntime({schema});try{
   r.db.exec("INSERT INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,capacity_per_unit) VALUES('stay','e','Existing','cabin','limited',4); INSERT INTO event_accommodation_photos(id,option_id,r2_key,mime_type,size_bytes,sort_order) VALUES('stay-photo','stay','existing-object','image/jpeg',123,1); INSERT INTO reservation_accommodation(reservation_id,option_id,option_name,kind,people_count,unit_count,unit_price_czk,person_price_czk,bedding_fee_per_person_czk,city_tax_per_person_per_night_czk,nights,base_total_czk,person_total_czk,bedding_total_czk,city_tax_total_czk,total_czk) VALUES('r','stay','Existing','cabin',2,1,100,20,0,0,2,200,40,0,0,240);");
   const tables=['event_accommodation_options','event_accommodation_photos','reservation_accommodation','admin_resource_versions'],before=tables.map(t=>r.db.prepare('SELECT * FROM '+t+' ORDER BY 1,2').all());
   r.db.exec("DELETE FROM schema_migrations WHERE id='2026-09-28-accommodation-apartment'");

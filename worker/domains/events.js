@@ -2,13 +2,17 @@ import { nextEventPresentation } from '../../public-event-presentation.js';
 import { json } from "../http/responses.js";
 import { clean } from "../utils/text.js";
 
+export const registeredAdmissionSql = (dateSql) =>
+  `CASE WHEN admission_early_czk IS NOT NULL AND ${dateSql} <= admission_early_through
+        THEN admission_early_czk ELSE admission_registered_czk END`;
+
 const eventSelect = env => `
   SELECT
     id, year, title, registration_status, is_current, COALESCE(live_enabled,0) AS live_enabled,
     ${env.ADMIN_READ ? "COALESCE((SELECT revision FROM admin_resource_versions WHERE resource_type='event-settings' AND resource_id='*'),0)" : '0'} AS admin_revision,
     ${env.ADMIN_READ ? "COALESCE((SELECT revision FROM admin_resource_versions WHERE resource_type='accommodation-catalog' AND resource_id=events.id),0)" : '0'} AS accommodation_revision,
     accommodation_capacity, reservation_capacity,
-    full_weekend_nights, saturday_only_nights, admission_registered_czk, admission_onsite_czk,
+    full_weekend_nights, saturday_only_nights, ${env.ADMIN_READ ? "admission_registered_czk" : registeredAdmissionSql("?")+" AS admission_registered_czk"}, admission_onsite_czk,
     booking_commitment_czk, booking_due_at, booking_paid_czk,
     event_end_at, starts_on, ends_on, venue_name,
     currency, payment_deadline,
@@ -17,11 +21,13 @@ const eventSelect = env => `
   FROM events
 `;
 
+const priceDateBindings = env => env.ADMIN_READ ? [] : [pragueToday(env.clock?.())];
+
 async function getCurrentEvent(env) {
   return await env.DB.prepare(`${eventSelect(env)}
     ORDER BY is_current DESC, year DESC
     LIMIT 1
-  `).first();
+  `).bind(...priceDateBindings(env)).first();
 }
 
 export function eventIsPublished(event, today=pragueToday()) {
@@ -37,7 +43,7 @@ async function getEventById(env, eventId) {
   return await env.DB.prepare(`${eventSelect(env)}
     WHERE id = ?
     LIMIT 1
-  `).bind(eventId).first();
+  `).bind(...priceDateBindings(env),eventId).first();
 }
 
 async function getRequestedAdminEvent(env, url) {
@@ -74,7 +80,7 @@ function publicAdminEvent(event) {
 async function getAdminEvents(env, origin) {
   const rows = await env.DB.prepare(`${eventSelect(env)}
     ORDER BY year DESC
-  `).all();
+  `).bind(...priceDateBindings(env)).all();
   return json({ ok: true, events: (rows.results || []).map(publicAdminEvent) }, 200, origin);
 }
 

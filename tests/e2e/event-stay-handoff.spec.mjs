@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {commandFixture} from './command-fixture.mjs';
 import {test,expect} from '@playwright/test';
 import {prepareE2ePage} from './fixtures.mjs';
@@ -19,10 +20,13 @@ const cases=[
   {index:2,type:'saturday_only',departure:'Neděle',nights:1,amount:1460},
   {index:3,type:'day_visit',departure:'Stejný den',nights:0,amount:0},
   {index:0,type:'full_weekend',departure:'Neděle',nights:2,amount:0,without:true},
+  {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-31T22:59:59Z',admission:500,amount:1972},
+  {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-31T23:00:00Z',admission:600,amount:2072},
 ];
 
-for(const entry of cases)test('public planner to approval and mail: '+entry.type+(entry.without?' without lodging':''),async({page,browser})=>{
+for(const entry of cases)test('public planner to approval and mail: '+entry.type+(entry.at?' United 2027 '+entry.at:'')+(entry.without?' without lodging':''),async({page,browser})=>{
   const {db,env}=memberRuntime();
+  const eventId=entry.at?'united-2027':'e';
   const adminPage=await browser.newPage();
   const adminFixture=await commandFixture(adminPage);
   await adminPage.route('https://api.e36united.cz/api/admin/reservations?**',async route=>{
@@ -30,7 +34,18 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     await route.fulfill({status:response.status,headers,body:await response.text()});
   });
   try {
-    db.exec(`UPDATE events SET year=2099,title='United 2099',starts_on='2099-07-03',ends_on='2099-07-05',admission_registered_czk=0,registration_status='${entry.plan?'closed':'open'}' WHERE id='e';
+    if(entry.at){
+      env.clock=()=>new Date(entry.at);
+      const tariffs=readFileSync(new URL('../../db/operations/united-2027-tariffs.sql',import.meta.url),'utf8');
+      db.exec(tariffs);
+      db.exec(`UPDATE events SET is_current=0;
+        INSERT INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,units_total,capacity_per_unit)
+          VALUES('united-2027-brick','united-2027','Chatka zděná','cabin','limited',1,4);
+        UPDATE events SET is_current=1,registration_status='open' WHERE id='united-2027';
+        INSERT INTO cars(id,member_id,model) VALUES('car-001','n','E36');`);
+      db.exec(tariffs);
+      adminFixture.r.db.exec(tariffs);
+    }else db.exec(`UPDATE events SET year=2099,title='United 2099',starts_on='2099-07-03',ends_on='2099-07-05',admission_registered_czk=0,registration_status='${entry.plan?'closed':'open'}' WHERE id='e';
       INSERT INTO event_preliminary_settings(event_id,enabled,write_token) VALUES('e',1,'test');
       INSERT INTO cars(id,member_id,model) VALUES('car-001','n','E36');
       INSERT INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,units_total,capacity_per_unit,unit_price_czk,person_price_czk,bedding_fee_per_person_czk,city_tax_per_person_per_night_czk)
@@ -39,6 +54,12 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     for(const path of ['events/current','reservations/current','preliminary-reservations/current']){
       await page.route('https://api.e36united.cz/api/'+path,async route=>{
         const q=route.request(),method=q.method();if(method==='OPTIONS')return route.fulfill({status:204,headers});
+        if(entry.admission===600 && method==='PUT' && path==='reservations/current'){
+          const stale={...q.postDataJSON(),quotedTotalCzk:1972};
+          const rejected=await putCurrentReservation(request(stale),env,auth,origin);
+          expect(rejected.status).toBe(409);
+          expect((await rejected.json()).error).toBe('quote_changed');
+        }
         let response;
         if(path==='events/current')response=await getPublicCurrentEvent(env,origin);
         else if(path==='reservations/current')response=method==='GET'?await getCurrentReservation(env,auth,origin):await putCurrentReservation(request(q.postDataJSON()),env,auth,origin);
@@ -46,12 +67,13 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
         await route.fulfill({status:response.status,headers,body:await response.text()});
       });
     }
-    const expected=entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
+    const expected=entry.at?entry.admission+2*(660+61+15):entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
     expect(expected).toBe(entry.amount);
     await page.goto('/index.html#planer');
     await page.locator('[data-stay-index="'+entry.index+'"]').click();
     if(entry.without)await page.locator('[data-choice-group=sleep] [data-value="Bez ubytování"]').click();
     await expect(page.locator('[data-public-total]')).toContainText(money(expected)+' Kč');
+    if(entry.at)await expect(page.locator('[data-context-day-meta]').first()).toHaveText('1 noc');
     await page.reload();
     await expect(page.locator('[data-public-total]')).toContainText(money(expected)+' Kč');
     await page.locator('[data-planner-mail]').click();await page.locator('[data-planner-login]').click();
@@ -64,6 +86,10 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     async function checkForm(){await open.click();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     await checkForm();
+    if(entry.at){
+      await expect(modal).toContainText('1 noc');
+      expect(db.prepare('SELECT starts_on,ends_on FROM events WHERE id=?').get(eventId)).toMatchObject({starts_on:'2027-06-11',ends_on:'2027-06-13'});
+    }
     if(entry.plan){
       const saved=await submit('preliminary-reservations/current');expect(saved.preliminary.preferences.departure).toBe(entry.departure);
       expect(db.prepare("SELECT count(*) n FROM reservations WHERE member_id='n'").get().n).toBe(0);
@@ -71,17 +97,19 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await page.reload();await checkForm();
     }
     const saved=(await submit('reservations/current')).reservation;
-    expect(saved).toMatchObject({attendanceType:entry.type,departure:entry.departure,stayNights:entry.nights,amountDueCzk:expected,eventId:'e'});
+    expect(saved).toMatchObject({attendanceType:entry.type,departure:entry.departure,stayNights:entry.nights,amountDueCzk:expected,eventId});
+    if(entry.at)env.clock=()=>new Date('2027-02-02T12:00:00Z');
     const approved=await patchAdminReservation(request({status:'approved'},'PATCH'),env,admin,saved.id,origin);
     expect(approved.status,await approved.clone().text()).toBe(200);
     async function verify(expectedStay,total,template='reservation_approved'){
       const current=(await(await getCurrentReservation(env,auth,origin,saved.id)).json()).reservation;
       expect(current).toMatchObject({status:'approved',departure:expectedStay.departure,stayNights:expectedStay.nights,amountDueCzk:total});
+      expect(current.payment).toMatchObject({amountDueCzk:total,remainingCzk:total});
       const row=db.prepare('SELECT r.attendance_type,r.amount_due_czk,a.nights FROM reservations r LEFT JOIN reservation_accommodation a ON a.reservation_id=r.id WHERE r.id=?').get(saved.id);
       expect(row).toMatchObject({attendance_type:expectedStay.type,amount_due_czk:total,nights:total?expectedStay.nights:null});
-      const items=(await(await getAdminReservations(env,new URL(origin+'/?eventId=e'),origin)).json()).reservations;
+      const items=(await(await getAdminReservations(env,new URL(origin+'/?eventId='+eventId),origin)).json()).reservations;
       expect(items.find(x=>x.id===saved.id)).toMatchObject({departure:expectedStay.departure,stayNights:expectedStay.nights,amountDueCzk:total});
-      await adminPage.goto('/admin.html?section=reservations&event=e&reservation='+saved.id);
+      await adminPage.goto('/admin.html?section=reservations&event='+eventId+'&reservation='+saved.id);
       const card=adminPage.locator('[data-reservation-drawer] article[data-reservation-id="'+saved.id+'"]');
       await expect(card.locator('.command-stay dt').filter({hasText:'Odjezd'}).locator('+ dd')).toHaveText(expectedStay.departure);
       await expect(card.locator('.command-stay dt').filter({hasText:'Počet nocí účasti'}).locator('+ dd')).toHaveText(String(expectedStay.nights));

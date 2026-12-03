@@ -1,7 +1,7 @@
 import { resolveStay, storedStay, stayFitsEvent } from '../../../event-stay.js';
 import { reservationListQuery, reservationFilterSql } from '../../admin/lists.js';
 import { reservationPrice } from '../arrivals.js';
-import { eventIsPublished, pragueToday, getCurrentEvent, getRequestedAdminEvent, publicAdminEvent } from "../events.js";
+import { registeredAdmissionSql, eventIsPublished, pragueToday, getCurrentEvent, getEventById, getRequestedAdminEvent, publicAdminEvent } from "../events.js";
 import { json } from "../../http/responses.js";
 import { clean } from "../../utils/text.js";
 import {
@@ -264,7 +264,7 @@ async function getCurrentReservation(env, auth, origin, requestedId = null) {
   if(requestedId){
     const owned=await env.DB.prepare('SELECT event_id FROM reservations WHERE id=? AND member_id=?').bind(requestedId,auth.uid).first();
     if(!owned)return json({ok:false,error:'reservation_not_found',message:'Požadovaná rezervace není dostupná pro tento účet.'},404,origin);
-    const event=await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(owned.event_id).first();
+    const event=await getEventById(env,owned.event_id);
     const reservation=await findCurrentReservation(env,auth.uid,owned.event_id);
     await hydrateReservationAccommodationVisual(env,reservation);await attachMemberReservationRequest(env,reservation);
     return json({ok:true,event:publicMemberEvent(event),registrationOpen:eventIsPublished(event,pragueToday(env.clock?.()))&&event.registration_status==='open',reservation:publicReservation(reservation),accommodationOptions:await listMemberAccommodationOptions(env,event.id,reservation)},200,origin);
@@ -415,7 +415,7 @@ async function putCurrentReservation(request, env, auth, origin) {
     ${option ? "JOIN event_accommodation_options selected_option ON selected_option.id = ?" : ""}
     WHERE events.id = ?
       AND events.is_current = 1 AND events.starts_on = ? AND events.ends_on = ? AND events.ends_on >= ?
-      AND events.registration_status = 'open' AND events.admission_registered_czk IS ?
+      AND events.registration_status = 'open' AND ${registeredAdmissionSql("?")} IS ?
       ${body.preliminaryId ? "AND EXISTS(SELECT 1 FROM preliminary_reservations p WHERE p.id=? AND p.member_id=? AND p.event_id=events.id AND p.status='active' AND p.revision=?) AND NOT EXISTS(SELECT 1 FROM reservations r WHERE r.member_id=? AND r.event_id=events.id)" : ''}
       ${option ? `AND selected_option.event_id = events.id AND selected_option.active = 1
         AND selected_option.name = ?
@@ -425,7 +425,7 @@ async function putCurrentReservation(request, env, auth, origin) {
         AND selected_option.inventory_mode = ?
         AND selected_option.units_total = ?
         AND selected_option.capacity_per_unit = ?
-        AND selected_option.unit_price_czk = ?
+        AND selected_option.nightly_min_people = ? AND selected_option.unit_price_czk = ?
         AND selected_option.person_price_czk = ?
         AND selected_option.bedding_fee_per_person_czk = ?
         AND selected_option.city_tax_per_person_per_night_czk = ?
@@ -472,12 +472,12 @@ async function putCurrentReservation(request, env, auth, origin) {
     option.name, option.kind,
     Number(event.full_weekend_nights ?? 2), Number(event.saturday_only_nights ?? 1),
     option.inventory_mode, Number(option.units_total || 0), Number(option.capacity_per_unit),
-    Number(option.unit_price_czk || 0), Number(option.person_price_czk || 0),
+    Number(option.nightly_min_people || 0), Number(option.unit_price_czk || 0), Number(option.person_price_czk || 0),
     Number(option.bedding_fee_per_person_czk || 0), Number(option.city_tax_per_person_per_night_czk || 0),
     pricing.unitCount, auth.uid,
   ] : [];
   const preliminaryBindings=body.preliminaryId?[String(body.preliminaryId),auth.uid,Number(body.preliminaryRevision)||0,auth.uid]:[];
-  const statements = [reservationStatement.bind(...baseBindings, ...optionBindings, event.id, event.starts_on,event.ends_on,pragueToday(env.clock?.()),event.admission_registered_czk, ...preliminaryBindings, ...conditionBindings)];
+  const statements = [reservationStatement.bind(...baseBindings, ...optionBindings, event.id, event.starts_on,event.ends_on,pragueToday(env.clock?.()),pragueToday(env.clock?.()),event.admission_registered_czk, ...preliminaryBindings, ...conditionBindings)];
   if (option) {
     statements.push(env.DB.prepare(`
       INSERT INTO reservation_accommodation (
