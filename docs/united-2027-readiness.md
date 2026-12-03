@@ -31,7 +31,7 @@ Produkční schválení vyžaduje seznam konkrétních účtů, databázových s
 
 Opravy 01 a 02 pokrývají ztrátu sobotního odjezdu a nabídku minulého ročníku. Bod 08 má na větvi samostatnou kotvu pro e-mailový kontakt a komunitní sekci. U bodu 03 v registračním formuláři chybí odkaz na úplnou informaci o zpracování údajů. Před veřejným náborem musí pořadatel potvrdit účely, tituly, příjemce, dobu uchování a schválit text. U bodu 05 běžný účet nabízí první zaslání ověření. Opakované zaslání a obnovení stavu z běžného účtu zůstávají otevřené. Emulátor ověřuje funkci odkazu, doručitelnost do externí schránky vyžaduje oddělenou zkoušku.
 
-Body 04 a 09 zůstávají otevřené. Oficiální galerie otevírá náhled kliknutím bez předání a návratu fokusu a víkendový program se po 13 sekundách střídá i při fokusu klávesnice. Body 06, 07, 10 a 11 (malé texty, kontrast, zvětšení galerie a dlouhé přezdívky ve WebKitu) zůstávají bez uzavření původních měření. Úspěch standardní CI sám o sobě tyto nálezy neuzavírá.
+Body 04 a 09 zůstávají otevřené. Oficiální galerie otevírá náhled kliknutím bez předání a návratu fokusu a víkendový program se po 13 sekundách střídá i při fokusu klávesnice. Na 390 px měl pomocný text trasy 8 px (06). Kontrast (07) potřebuje nové měření. Ve WebKitu se galerie při dvojnásobném písmu rozšířila z 390 na 449 px (10) a dlouhá přezdívka v kartě měla 70 px proti limitu 47,8 px (11). Úspěch standardní CI sám o sobě tyto nálezy neuzavírá.
 
 ## Co musí potvrdit pořadatel
 

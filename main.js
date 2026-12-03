@@ -643,8 +643,8 @@ if (showshineDisclosure && showshineDisclosureTrigger) {
 const infoExpanders=qs('.info-expanders');
 const venueInfoExpander=qs('#venue-details-panel');
 if(infoExpanders&&venueInfoExpander)infoExpanders.prepend(venueInfoExpander);
-const legacyContactSection=qsa('section#kontakt').find(section=>section.querySelector('.contact-grid'));
-if(legacyContactSection){legacyContactSection.id='komunita';legacyContactSection.querySelector('.contact-card[href^="mailto:"]')?.remove();legacyContactSection.querySelector('.contact-grid')?.classList.add('contact-grid--community-only')}
+const legacyContactSection=qs('section#komunita');
+if(legacyContactSection){legacyContactSection.querySelector('.contact-card[href^="mailto:"]')?.remove();legacyContactSection.querySelector('.contact-grid')?.classList.add('contact-grid--community-only')}
 const footerCopy=qs('.footer-brand-block .footer-copy');
 if(footerCopy&&!qs('.footer-contact'))footerCopy.insertAdjacentHTML('afterend','<a class="footer-contact" href="mailto:united@e36united.cz">united@e36united.cz</a>');
 

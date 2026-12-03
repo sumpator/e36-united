@@ -22,6 +22,7 @@ const cases=[
   {index:3,type:'day_visit',departure:'Stejný den',nights:0,amount:0},
   {index:0,type:'full_weekend',departure:'Neděle',nights:2,amount:0,without:true},
   {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-31T22:59:59Z',admission:500,amount:1972},
+  {index:0,type:'full_weekend',departure:'Neděle',nights:2,at:'2027-01-15T12:00:00Z',admission:500,amount:3322},
   {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-31T23:00:00Z',admission:600,amount:2072},
 ];
 
@@ -68,13 +69,13 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
         await route.fulfill({status:response.status,headers,body:await response.text()});
       });
     }
-    const expected=entry.at?entry.admission+2*(660+61+15):entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
+    const expected=entry.at?entry.admission+2*(entry.nights*(660+15)+61):entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
     expect(expected).toBe(entry.amount);
     await page.goto('/index.html#planer');
     await page.locator('[data-stay-index="'+entry.index+'"]').click();
     if(entry.without)await page.locator('[data-choice-group=sleep] [data-value="Bez ubytování"]').click();
     await expect(page.locator('[data-public-total]')).toContainText(money(expected)+' Kč');
-    if(entry.at)await expect(page.locator('[data-context-day-meta]').first()).toHaveText('1 noc');
+    if(entry.at)await expect(page.locator('[data-context-day-meta]').first()).toHaveText(entry.nights===1?'1 noc':'2 noci');
     await page.reload();
     await expect(page.locator('[data-public-total]')).toContainText(money(expected)+' Kč');
     await page.locator('[data-planner-mail]').click();await page.locator('[data-planner-login]').click();
@@ -88,7 +89,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     await checkForm();
     if(entry.at){
-      await expect(modal).toContainText('1 noc');
+      await expect(modal).toContainText(entry.nights===1?'1 noc':'2 noci');
       expect(db.prepare('SELECT starts_on,ends_on FROM events WHERE id=?').get(eventId)).toMatchObject({starts_on:'2027-06-11',ends_on:'2027-06-13'});
     }
     if(entry.plan){
@@ -122,7 +123,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await page.reload();await expect(page.locator('[data-reservation-summary]')).toContainText(expectedStay.nights?expectedStay.departure.toLowerCase():'Bez noclehu');
     }
     await verify(entry,expected);
-    if(entry.admission===500){
+    if(entry.admission===500 && entry.nights===1){
       const privateCost=db.prepare('SELECT purchase_total_czk FROM reservation_accommodation WHERE reservation_id=?').get(saved.id);
       expect(privateCost.purchase_total_czk).toBe(1392);
       expect(saved.accommodationSnapshot).not.toHaveProperty('purchaseTotalCzk');
@@ -169,7 +170,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await adminDialog.getByRole('button',{name:'Uložit stravování'}).click();expect((await recorded).status()).toBe(200);
       expect(db.prepare('SELECT amount_due_czk FROM reservations WHERE id=?').get(saved.id).amount_due_czk).toBe(2114);
     }
-    if(entry.type==='full_weekend'&&!entry.without){
+    if(entry.type==='full_weekend'&&!entry.without&&!entry.at){
       const change=await submitReservationRequest(request({type:'change',arrival:'Pátek',departure:'Sobota',quotedTotalCzk:1460,crew:2,accommodation:'Chatka',accommodationOptionId:'brick',accommodationUnits:2,showShine:'Ne',note:''},'POST'),env,auth,saved.id,origin);
       expect(change.status,await change.clone().text()).toBe(201);
       const decision=await reviewReservationRequest(request({decision:'approved'}),env,admin,saved.id,(await change.json()).request.id,origin);
@@ -222,4 +223,19 @@ for(const mode of ['past','preliminary','open','closed','unavailable','unpublish
     expect((await send(body)).status).toBe(409);
     expect(db.prepare("SELECT count(*) n FROM reservations WHERE member_id='n'").get().n).toBe(0);
   }finally{db.close()}
+});
+
+test('footer contact survives navigation and reload, both organizer numbers can be dialled',async({page})=>{
+  await prepareE2ePage(page);
+  await page.goto('/galerie.html');
+  await page.locator('footer a[href="index.html#kontakt"]').click();
+  for(let pass=0;pass<2;pass++){
+    if(pass)await page.reload();
+    await expect(page).toHaveURL(/index\.html#kontakt$/);
+    const contact=page.locator('#kontakt:target');
+    await expect(contact).toHaveCount(1);await expect(page.locator('section#komunita')).toHaveCount(1);
+    await expect(contact).toContainText('United Classic Cars, z.s.');
+    await expect(contact.locator('a[href="tel:+420605561912"]')).toBeVisible();
+    await expect(contact.locator('a[href="tel:+420774163000"]')).toBeVisible();
+  }
 });

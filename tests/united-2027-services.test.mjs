@@ -29,6 +29,16 @@ test('Published edition, bookings closed, calendars and two-night tariffs',async
    assert.deepEqual([p.nights,p.totalCzk,p.beddingTotalCzk,p.cityTaxTotalCzk],[2,sale,bedding,tax]);
    assert.equal(calculateAccommodationPricing({},{...option,person_price_czk:option.purchase_person_night_czk},people,'full_weekend').totalCzk,cost);
   }
+  for(const [type,price,cost] of [
+   ['brick',[1396,1472,2208,2944],[1316,1392,2088,2784]],
+   ['apartment',[3116,3192,3268,3344,4180],[2956,3032,3108,3184,3980]]
+  ]){
+   const option=db.prepare('SELECT * FROM event_accommodation_options WHERE id=?').get(event+'-'+type);
+   for(const [i,sale] of price.entries()){
+    assert.equal(calculateAccommodationPricing({},option,i+1,'friday_only').totalCzk,sale);
+    assert.equal(calculateAccommodationPricing({},{...option,person_price_czk:option.purchase_person_night_czk},i+1,'friday_only').totalCzk,cost[i]);
+   }
+  }
   assert.equal(ambiguousOccupancy({capacity_per_unit:4,nightly_min_people:2},5),true);
   assert.equal(db.prepare('SELECT count(*) n FROM event_meals WHERE available=1').get().n,0);
  }finally{db.close()}
