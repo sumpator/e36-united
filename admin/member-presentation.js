@@ -41,7 +41,7 @@ export function memberOverview(header,club,{headerState,clubState}={}){
 }
 
 export function memberReservation(r){return card(r.title||String(r.year||'Registrace'),`<div class="admin-member-reservation-columns"><div>${reservationFacts(r)}${facts([['Auto',value(r.carModel)],['S&S',value(r.showShine)]])}</div><div>${paymentFacts(r)}${facts([['VS (uložené)',value(r.variableSymbol)],['Uložený platební stav',memberLabel(r.storedPaymentStatus)],['Uhrazeno dne',date(r.paidAt)]])}</div></div>${memberReservationLink(r)}`,'reservations');}
-export function memberPhoto(item){return `<button type="button" class="admin-member-photo" data-member-image="${esc(item.mediaPath)}" aria-label="Otevřít fotografii v plné velikosti"><img alt="Soukromá fotografie člena" width="360" height="240" loading="lazy" data-member-media="${esc(item.mediaPath)}" data-media-version="${esc(item.version||'')}"/></button>`;}
+export function memberPhoto(item){return `<button type="button" class="admin-member-photo" data-member-image="${esc(item.mediaPath)}" aria-label="Otevřít fotografii v plné velikosti"><img alt="Soukromá fotografie člena" width="360" height="240" data-member-media="${esc(item.mediaPath)}" data-media-version="${esc(item.version||'')}"/></button>`;}
 const statusTone=status=>['approved','pending','rejected'].includes(status)?status:'neutral';
 const statusAction=item=>`<button type="button" class="admin-member-status-action is-${statusTone(item.status)}" data-member-photo-moderation data-photo-status="${esc(item.status||'all')}">${memberLabel(item.status)} <span aria-hidden="true">→</span></button>`;
 const historyStatus=(label,status)=>`<span class="admin-member-history-status is-${statusTone(status)}"><small>${esc(label)}</small><b>${memberLabel(status)}</b></span>`;

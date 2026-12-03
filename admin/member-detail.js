@@ -117,10 +117,10 @@ function releaseMemberMedia({preserveHero=false}={}){
  // decoding a private blob. Reattach the empty reusable preview afterwards.
  const imageDialog=$('[data-member-image-dialog]'),fullImage=$('[data-member-full-image]');
  imageDialog?.close();
- document.querySelectorAll('[data-member-dialog] [data-member-media]').forEach(img=>{img.remove();img.removeAttribute('src')});
+ document.querySelectorAll('[data-member-dialog] [data-member-media]').forEach(img=>img.remove());
  if(fullImage){fullImage.remove();fullImage.removeAttribute('src')}
  for(const c of mediaControllers)c.abort();mediaControllers.clear();
- for(const item of media.values())if(item.url)URL.revokeObjectURL(item.url);media.clear();
+ for(const item of media.values())releaseThumbnail(item);media.clear();
  if(fullImage&&imageDialog?.isConnected)imageDialog.append(fullImage);
 }
 function releaseMemberHero(){
@@ -154,15 +154,39 @@ function renderMemberHero(payload){
   }
  })();
 }
+function releaseThumbnail(item){
+ if(!item.url)return;
+ // A detached thumbnail can still be reading its blob in WebKit.
+ if(item.decodes.size)Promise.allSettled(item.decodes).then(()=>URL.revokeObjectURL(item.url));
+ else URL.revokeObjectURL(item.url);
+}
 async function loadMedia(path,version){
  const key=path+'|'+version,existing=media.get(key);if(existing)return existing.promise;
  const generation=mediaGeneration,context=currentKey(),controller=new AbortController();mediaControllers.add(controller);
- const item={url:null,promise:null};media.set(key,item);
- item.promise=apiRequest(path,{consume:'blob',signal:controller.signal}).then(blob=>{if(generation!==mediaGeneration||context!==currentKey()){if(media.get(key)===item)media.delete(key);return null;}item.url=URL.createObjectURL(blob);return item.url}).catch(()=>{media.delete(key);return null}).finally(()=>mediaControllers.delete(controller));return item.promise;
+ const item={url:null,promise:null,decodes:new Set()};media.set(key,item);
+ item.promise=apiRequest(path,{consume:'blob',signal:controller.signal}).then(blob=>{if(generation!==mediaGeneration||context!==currentKey()){if(media.get(key)===item)media.delete(key);return null;}item.url=URL.createObjectURL(blob);return item.url}).catch(()=>{if(media.get(key)===item)media.delete(key);return null}).finally(()=>mediaControllers.delete(controller));return item.promise;
 }
 function hydrateMemberMedia(){
- observer?.disconnect();const active=new Set([...document.querySelectorAll('[data-member-media]')].map(n=>n.dataset.memberMedia+'|'+n.dataset.mediaVersion));for(const[key,item]of media)if(!active.has(key)){if(item.url)URL.revokeObjectURL(item.url);media.delete(key)}
- observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const img=entry.target;observer.unobserve(img);void loadMedia(img.dataset.memberMedia,img.dataset.mediaVersion).then(url=>{if(url&&img.isConnected)img.src=url;else if(img.isConnected)img.alt='Fotografie teď není dostupná'})}},{root:$('[data-member-dialog]')});document.querySelectorAll('[data-member-media]').forEach(img=>observer.observe(img));
+ observer?.disconnect();const active=new Set([...document.querySelectorAll('[data-member-media]')].map(n=>n.dataset.memberMedia+'|'+n.dataset.mediaVersion));for(const[key,item]of media)if(!active.has(key)){releaseThumbnail(item);media.delete(key)}
+ observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   if(!entry.isIntersecting)continue;
+   const img=entry.target;
+   observer.unobserve(img);
+   const {memberMedia:path,mediaVersion:version}=img.dataset;
+   void loadMedia(path,version).then(url=>{
+    if(!img.isConnected)return;
+    const item=media.get(path+'|'+version);
+    if(!url||item?.url!==url){img.alt='Fotografie teď není dostupná';return}
+    img.src=url;
+    const decoding=img.decode();
+    item.decodes.add(decoding);
+    const settled=()=>item.decodes.delete(decoding);
+    decoding.then(settled,settled);
+   });
+  }
+ },{root:$('[data-member-dialog]')});
+ document.querySelectorAll('[data-member-media]').forEach(img=>observer.observe(img));
 }
 export function clearMemberPrivateState(){clearCards();closeMember({route:false});searchSequence++;clearTimeout(searchTimer);searchController?.abort();searchCache.clear();searchFlight=null;adminState.membersPage=1;$('[data-member-search]').value='';$('[data-member-suggestions]').replaceChildren();$('[data-member-list]').replaceChildren()}
 async function searchMembers(){

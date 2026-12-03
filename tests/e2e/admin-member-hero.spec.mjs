@@ -9,9 +9,15 @@ const shot=(p,i,name)=>p.screenshot({path:i.outputPath(name+'.png')});
 async function select(p,tab){tab=({garage:'media',photos:'media',reservations:'event',history:'club',points:'club',mailing:'profile',merch:'event'}[tab]||tab);if(await p.locator('[data-member-section-select]').isVisible())await p.locator('[data-member-section-select]').selectOption(tab);else await p.locator('[data-member-tab="'+tab+'"]').click();}
 async function spyUrls(page){await page.addInitScript(()=>{
  const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
- window.heroUrls={created:[],revoked:[]};
- URL.createObjectURL=blob=>{const url=create(blob);window.heroUrls.created.push(url);return url;};
- URL.revokeObjectURL=url=>{window.heroUrls.revoked.push(url);return revoke(url);};
+ window.heroUrls={created:[],revoked:[],events:[]};
+ const record=(event,url,image)=>window.heroUrls.events.push({event,url,tab:document.querySelector('[data-member-section-select]')?.value,
+  time:performance.now(),photo:image?.dataset.memberMedia||(image?.hasAttribute('data-member-hero-image')?'hero':undefined),
+  width:image?.naturalWidth});
+ for(const type of ['load','error'])document.addEventListener(type,event=>{
+  if(event.target instanceof HTMLImageElement && event.target.src.startsWith('blob:'))record(type,event.target.src,event.target);
+ },true);
+ URL.createObjectURL=blob=>{const url=create(blob);record('create',url);window.heroUrls.created.push(url);return url;};
+ URL.revokeObjectURL=url=>{record('revoke',url);window.heroUrls.revoked.push(url);return revoke(url);};
 });}
 // Search opens the same SPA Member overlay without introducing list-card media
 // into Hero ownership counts, and preserves a real parent entry for Close/Back.
@@ -33,8 +39,28 @@ for(const [width,wideFont] of [[1600,false],[1920,false],[390,false],[390,true]]
  await geometry(page,width);await shot(page,info,'hero-photo-'+width+(wideFont?'-wide':''));const url=await hero(page).getAttribute('src');await hero(page).evaluate(n=>n.dataset.sameNode='yes');
  await select(page,'club');await expect(modal(page)).toContainText('S&S TOP 3');await select(page,'overview');await expect(hero(page)).toHaveAttribute('src',url);
  await page.clock.runFor(61000);await expect.poll(()=>jsonCalls(c).filter(q=>q.startsWith('GET /api/admin/members/m?')).length).toBe(2);await expect(hero(page)).toHaveAttribute('data-same-node','yes');expect(photoCalls(c)).toHaveLength(1);expect((await page.evaluate(()=>window.heroUrls.created))).toEqual([url]);
+ // Exercise leaving the mobile tab while the image decoder still owns the URL.
+ const holdDecode=width===390 && !wideFont;
+ if(holdDecode)await page.evaluate(()=>{
+  const decode=HTMLImageElement.prototype.decode;
+  const gate=new Promise(resolve=>window.finishThumbnailDecode=resolve);
+  HTMLImageElement.prototype.decode=function(){
+   const decoded=decode.call(this);
+   return this.hasAttribute('data-member-media')?decoded.then(()=>gate):decoded;
+  };
+ });
  expect(c.calls.some(q=>q.includes('/garage?'))).toBe(false);await select(page,'garage');await expect(modal(page).locator('[data-member-media]').first()).toHaveAttribute('src',/^blob:/);expect(c.calls.filter(q=>q.includes('/garage?'))).toHaveLength(1);await expect(modal(page)).toContainText('Track');if(width===1600)await shot(page,info,'hero-garage-1600');
- await select(page,'overview');await expect(hero(page)).toHaveAttribute('src',url);await page.locator('[data-member-close]').click();await expect(hero(page)).toHaveCount(0);expect(await page.evaluate(u=>window.heroUrls.revoked.includes(u),url)).toBe(true);clean(c);c.r.db.close();
+ const thumbnail=modal(page).locator('[data-member-media]').first();
+ await expect(thumbnail).toBeVisible();
+ await expect.poll(()=>thumbnail.evaluate(img=>img.complete && img.naturalWidth>0)).toBe(true);
+ const thumbnailUrl=await thumbnail.getAttribute('src');
+ await select(page,'overview');
+ if(holdDecode){
+  expect(await page.evaluate(url=>window.heroUrls.revoked.includes(url),thumbnailUrl)).toBe(false);
+  await page.evaluate(()=>window.finishThumbnailDecode());
+ }
+ await expect.poll(()=>page.evaluate(url=>window.heroUrls.revoked.includes(url),thumbnailUrl)).toBe(true);
+ await expect(hero(page)).toHaveAttribute('src',url);await page.locator('[data-member-close]').click();await expect(hero(page)).toHaveCount(0);expect(await page.evaluate(u=>window.heroUrls.revoked.includes(u),url)).toBe(true);await info.attach('photo-lifetime',{body:JSON.stringify(await page.evaluate(()=>window.heroUrls.events)),contentType:'application/json'});clean(c);c.r.db.close();
 });
 for(const photo of [true,false])for(const wideFont of [false,true])test(`HERO two-line mobile geometry 390 ${photo?'photo':'fallback'} ${wideFont?'wide':'system'}`,async({page},info)=>{
  await page.setViewportSize({width:390,height:844});await page.clock.install();const c=await commandFixture(page);

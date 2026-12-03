@@ -125,7 +125,31 @@ test('PUBLIC NAV standalone links and extensionless entries share the homepage m
  expectNoUnexpectedClientErrors(o);
 });
 
+function tracePublicModules(page, info) {
+ const events = [];
+ const owners = new WeakMap();
+ const record = (event, details) => events.push({time: Date.now(), event, page: page.url(), ...details});
+ page.on('request', request => {
+  if (request.resourceType() !== 'script') return;
+  owners.set(request, request.frame().url());
+  record('request', {url: request.url(), owner: owners.get(request)});
+ });
+ page.on('requestfailed', request => {
+  if (owners.has(request)) record('failed', {url: request.url(), owner: owners.get(request), error: request.failure()?.errorText});
+ });
+ page.on('response', response => {
+  if (owners.has(response.request())) record('response', {url: response.url(), owner: owners.get(response.request()), status: response.status()});
+ });
+ page.on('framenavigated', frame => {
+  if (frame === page.mainFrame()) record('navigation', {url: frame.url()});
+ });
+ page.on('pageerror', error => record('pageerror', {message: error.message, stack: error.stack}));
+ return () => info.attach('public-module-network', {body: JSON.stringify(events, null, 2), contentType: 'application/json'});
+}
+
 for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover focus and basket ${authenticated?'member':'visitor'}`,async({page,browserName},info)=>{
+ const attachNetwork = tracePublicModules(page, info);
+ try {
  const o=await prepareE2ePage(page,{authenticated});
  await page.goto('/merch');await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
  const trigger=page.locator('.site-header .menu-btn'),dialog=page.getByRole('dialog',{name:'Navigace webu'}),nav=page.getByRole('navigation',{name:'Hlavní navigace',exact:true});
@@ -162,13 +186,41 @@ for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover f
    if([360,1100,1440].includes(width))await page.screenshot({path:info.outputPath(`header-${theme}-${width}.png`),animations:'disabled'});
   }
  }
- // Follow the focused anchor using the keyboard, including in WebKit.
- await nav.getByRole('link',{name:'Program',exact:true}).focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(/\/index.html#experience$/);await expect(page.locator('#experience')).toBeInViewport();await page.goBack();await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await page.locator('.shop-header-cart').click();
+ await expect(page.locator('[data-cart-dialog]')).toBeVisible();
+ await page.locator('[data-cart-dialog]').getByRole('button',{name:'Zavřít košík'}).click();
+ // Follow the focused link through normal page startup and Back.
+ await nav.getByRole('link',{name:'Program',exact:true}).focus();
+ await page.keyboard.press('Enter');
+ await expect(page).toHaveURL(/\/index.html#experience$/);
+ await expect(page.locator('#experience')).toBeInViewport();
+ await page.goBack();
+ await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ if(browserName==='webkit' && authenticated){
+  // Also leave during startup, while the old document still needs this module.
+  const requested=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route('**/navigation-icons.js?*',async route=>{
+   if(new URL(route.request().frame().url()).pathname==='/index.html'){
+    requested.resolve();
+    await release.promise;
+   }
+   await route.continue();
+  });
+  try {
+   await page.goto('/index.html#experience',{waitUntil:'commit'});
+   await requested.promise;
+   await page.goBack();
+  } finally { release.resolve(); }
+  await signedIn(page);
+ }
  // An open menu remains usable in Merch's intermediate range and closes when
  // the actual desktop navigation becomes available; no second history manager.
  await page.setViewportSize({width:1100,height:844});await trigger.click();await page.setViewportSize({width:1120,height:844});await expect(dialog).toBeVisible();await page.setViewportSize({width:1440,height:844});await expect(dialog).toBeHidden();await expect(trigger).toHaveAttribute('aria-expanded','false');
  await page.setViewportSize({width:390,height:844});await trigger.click();await dialog.getByRole('link',{name:'Galerie',exact:true}).click();await expect(page).toHaveURL(/\/galerie.html$/);await expect(page.getByRole('dialog',{name:'Navigace webu'})).toBeHidden();
+ await expect(page.locator('.united-mobile-menu')).toBeAttached();
+ await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
  expectNoUnexpectedClientErrors(o);
+ } finally { await attachNetwork(); }
 });
 
 test('PUBLIC NAV portal Merch portal keeps session points and the existing basket',async({page})=>{
