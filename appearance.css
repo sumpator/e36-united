@@ -115,3 +115,21 @@
  :root[data-theme="light"] .gallery-hero{padding-block:110px 32px}
  :root[data-theme="light"] .member-logged-hero[data-hero-state="photo"] .member-logged-hero-shade{background:linear-gradient(0deg,rgba(255,255,255,.97),rgba(255,255,255,.9) 40%,rgba(255,255,255,.1) 85%)}
 }
+
+.reservation-meal-dialog {
+  box-sizing: border-box;
+  width: min(38rem, calc(100% - 2rem));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+}
+.reservation-meal-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+.reservation-meal-dialog label { display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-block: .4rem; }
+.reservation-meal-dialog input[type="number"] { width: 5rem; }
+.reservation-meal-dialog button { min-height: 2.5rem; margin: .25rem; }
+.reservation-meal-dialog form + form { border-top: 1px solid currentColor; padding-block: .6rem; }
+.reservation-meal-dialog strong { display: block; }

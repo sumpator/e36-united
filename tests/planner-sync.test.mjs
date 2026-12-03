@@ -50,7 +50,7 @@ function database(){
     INSERT INTO members (id,name) VALUES ('member-a','A'),('member-b','B');
     INSERT INTO cars (id,member_id,model,body,year) VALUES ('car-a','member-a','328i','Coupé',1996);
   `);
-  db.exec(eventMigration);db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-tariffs.sql',import.meta.url),'utf8'));db.exec(paymentMigration);db.exec(plannerMigration);db.exec(accommodationGalleryMigration);db.exec(preliminaryMigration);
+  db.exec(eventMigration);db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-tariffs.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-services.sql',import.meta.url),'utf8'));db.exec(paymentMigration);db.exec(plannerMigration);db.exec(accommodationGalleryMigration);db.exec(preliminaryMigration);
   return db;
 }
 

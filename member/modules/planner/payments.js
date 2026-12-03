@@ -13,8 +13,8 @@ function paymentTotals(payment){return `<dl class="payment-totals"><div><dt>Cena
 export function reservationPriceBreakdown(reservation){
   const payment=reservation?.payment,total=Number(payment?.amountDueCzk),admission=payment?.admissionCzk??reservation?.admissionCzk,snapshot=reservation?.accommodationSnapshot;
   const lodging=snapshot?.totalCzk??(reservation?.sleep==='Bez ubytování'||reservation?.accommodation==='Bez ubytování'?0:null);
-  if(!Number.isFinite(total)||total<0||admission==null||lodging==null||Number(admission)<0||Number(lodging)<0||!Number.isFinite(Number(admission))||!Number.isFinite(Number(lodging))||Math.abs(Number(admission)+Number(lodging)-total)>.001)return '<p class="payment-breakdown-note">Přesný rozpis vstupného a ubytování není u této rezervace uložený. Celková cena zůstává beze změny.</p>';
-  return `<dl class="payment-price-breakdown"><div><dt>Vstupné</dt><dd>${esc(formatCzk(admission))}</dd></div><div><dt>Ubytování</dt><dd>${esc(formatCzk(lodging))}</dd></div><div><dt>Celková cena</dt><dd>${esc(formatCzk(total))}</dd></div></dl>`;
+  if(!Number.isFinite(total)||total<0||admission==null||lodging==null||Number(admission)<0||Number(lodging)<0||!Number.isFinite(Number(admission))||!Number.isFinite(Number(lodging))||Math.abs(Number(admission)+Number(lodging)+Number(reservation.mealTotalCzk||0)-total)>.001)return '<p class="payment-breakdown-note">Přesný rozpis vstupného a ubytování není u této rezervace uložený. Celková cena zůstává beze změny.</p>';
+  return `<dl class="payment-price-breakdown"><div><dt>Vstupné</dt><dd>${esc(formatCzk(admission))}</dd></div><div><dt>Ubytování</dt><dd>${esc(formatCzk(lodging))}</dd></div>${reservation.mealTotalCzk?`<div><dt>Stravování</dt><dd>${esc(formatCzk(reservation.mealTotalCzk))}</dd></div>`:''}<div><dt>Celková cena</dt><dd>${esc(formatCzk(total))}</dd></div></dl>`;
 }
 
 export function paymentQrSvg(spayd){
@@ -46,7 +46,7 @@ export function createReservationPayments(){
     const detail=$('[data-reservation-payment-detail]'),paymentsList=$('[data-payments-list]');if(!paymentsList)return;
     const payment=reservation?.payment;
     if(!reservation||!payment){if(detail){detail.hidden=true;detail.innerHTML=''}paymentsList.innerHTML='<article class="portal-empty-state"><span aria-hidden="true">✓</span><div><strong>Aktuálně nemáš žádnou platbu k řešení.</strong><p>Platební údaje se zobrazí pouze u skutečné rezervace.</p></div></article>';return}
-    const fullCard=paymentCard(reservation);paymentsList.innerHTML=fullCard;if(detail){detail.hidden=true;detail.replaceChildren()}
+    const fullCard=paymentCard(reservation);paymentsList.innerHTML=fullCard;paymentsList.insertAdjacentHTML("afterbegin",(reservation.eventId==='united-2027'&&reservation.status==='approved'?`<button type="button" data-member-meals="${esc(reservation.id)}">${reservation.mealTotalCzk?'Upravit':'Přidat'} stravování</button>`:''));if(detail){detail.hidden=true;detail.replaceChildren()}
   }
 
   return {renderReservationPayment};

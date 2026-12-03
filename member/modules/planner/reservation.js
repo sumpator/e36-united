@@ -34,6 +34,8 @@ export function normalizeReservation(source){
   return {
     id:source.id||'',
     eventId:source.eventId||'',
+    mealItems:Array.isArray(source.mealItems)?source.mealItems:[],
+    mealTotalCzk:Number(source.mealTotalCzk||0),
     year:source.eventYear||source.year||'NEXT',
     title:source.title||'E36 United',
     carId:source.carId||snapshot.id||'',

@@ -7,6 +7,7 @@ import { runAdminCommand, getAdminOperation } from './admin/commands.js';
 import { getAdminSummary } from './admin/summary.js';
 import {getAdminDashboard,getAdminPreferences,saveAdminPreferences} from './admin/dashboard.js';
 import { isEventJudge } from './auth/judge.js';
+import {reservationMeals,kitchenMeals,mealSettings} from './domains/reservations/meals.js';
 import { requireAdmin } from "./auth/admin.js";
 import { verifyFirebaseRequest } from "./auth/firebase.js";
 import { ACTIVE_MEMBER_STATUS, activeMemberForbidden, findMemberAuthorizationRecord, requireActiveMember } from "./auth/member.js";
@@ -53,6 +54,8 @@ const PROTECTED_MEMBER_EXACT_ROUTES = new Set([
 ]);
 
 const PROTECTED_MEMBER_ROUTE_PATTERNS = [
+  ["GET", /^\/api\/reservations\/[^/]+\/meals$/],
+  ["PUT", /^\/api\/reservations\/[^/]+\/meals$/],
   ["GET", /^\/api\/history\/evidence\/[^/]+$/],
   ["GET", /^\/api\/cars\/media\/[^/]+$/],
   ["PUT", /^\/api\/cars\/[^/]+$/],
@@ -157,6 +160,12 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
         return json({ ok: false, error: "admin_forbidden", message: "Nemáš oprávnění pro United Admin" }, 403, origin);
       }
 
+      const mealRoute=url.pathname.match(/^\/api\/admin\/reservations\/([^/]+)\/meals$/);
+      if(mealRoute && ['GET','PUT'].includes(request.method))return reservationMeals(request,env,auth.uid,mealRoute[1],true,origin);
+      const menu=url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/menu$/);
+      if(menu && ['GET','PUT'].includes(request.method))return mealSettings(request,env,menu[1],origin);
+      const kitchen=url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/kitchen$/);
+      if(kitchen && request.method==='GET')return kitchenMeals(env,kitchen[1],origin);
       if(url.pathname.startsWith('/api/admin/merch/'))return routeMerch({request,env,url,origin,auth,ctx},true);
       if(/^\/api\/admin\/events\/[^/]+\/arrivals(?:\/|$)/.test(url.pathname)){
         const response=await routeArrivals({request,env,url,origin,auth});
@@ -372,6 +381,8 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
     if (url.pathname === "/api/planner-draft" && request.method === "PUT") return await domain.putPlannerDraft(request, env, auth, origin);
     if (url.pathname === "/api/planner-draft" && request.method === "DELETE") return await domain.deletePlannerDraft(env, auth, url, origin);
 
+    const mealRoute=url.pathname.match(/^\/api\/reservations\/([^/]+)\/meals$/);
+    if(mealRoute && ['GET','PUT'].includes(request.method))return reservationMeals(request,env,auth.uid,mealRoute[1],false,origin);
     if (url.pathname === "/api/reservations/current" && request.method === "GET") return await domain.getCurrentReservation(env, auth, origin,url.searchParams.get('reservation'));
     if (url.pathname === "/api/reservations/current" && request.method === "PUT") return await domain.putCurrentReservation(request, env, auth, origin);
     if (url.pathname === "/api/reservations/current/requests" && request.method === "POST") {

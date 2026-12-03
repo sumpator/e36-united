@@ -1,7 +1,7 @@
 import { resolveStay,storedStay,stayFitsEvent } from '../../../event-stay.js';
 import { json } from '../../http/responses.js';
 import { clean } from '../../utils/text.js';
-import { calculateAccommodationPricing } from './pricing.js';
+import { ambiguousOccupancy, calculateAccommodationPricing } from './pricing.js';
 import { accommodationCapacityConflict, getReservationChangeCapacity } from './capacity.js';
 import { paymentStatusFor } from './payments.js';
 
@@ -77,11 +77,14 @@ async function normalizeProposal(env,row,body){
     if(!option){
       if(attendanceType!==row.attendance_type||accommodationUnits!==Number(row.accommodation_units||0))throw Object.assign(new Error('Původní ubytování už není v konfiguraci. Pro změnu pobytu nebo počtu ubytovaných vyber aktuální variantu.'),{code:'retained_accommodation_change_unsupported',status:409});
       pricing={unitCount:stored.unitCount,nights:stored.nights,unitPriceCzk:stored.unitPriceCzk,personPriceCzk:stored.personPriceCzk,beddingFeePerPersonCzk:stored.beddingFeePerPersonCzk,cityTaxPerPersonPerNightCzk:stored.cityTaxPerPersonPerNightCzk,baseTotalCzk:stored.baseTotalCzk,personTotalCzk:stored.personTotalCzk,beddingTotalCzk:stored.beddingTotalCzk,cityTaxTotalCzk:stored.cityTaxTotalCzk,totalCzk:stored.totalCzk};
-    }else pricing=calculateAccommodationPricing(row,option,accommodationUnits,attendanceType);
+    }else if(ambiguousOccupancy(option,accommodationUnits))throw Object.assign(new Error('Upřesni rozdělení posádky mezi jednotky s pořadatelem.'),{status:409});
+    else pricing=calculateAccommodationPricing(row,option,accommodationUnits,attendanceType);
     option=option||{id:stored.optionId,name:stored.optionName,kind:stored.kind,active:0};
   }
+  if(row.meal_total_czk && (attendanceType!==row.attendance_type || crew!==row.crew))
+    throw Object.assign(new Error('Před změnou pobytu nebo posádky uprav stravování.'),{status:409});
   return {arrival,departure:stay.departure,attendanceType,crew,accommodation,accommodationOptionId:option?.id||null,
-    accommodationUnits,showShine,note,amountDueCzk:(pricing?.totalCzk||0)+(row.admission_czk||0),
+    accommodationUnits,showShine,note,amountDueCzk:(pricing?.totalCzk||0)+(row.admission_czk||0)+(row.meal_total_czk||0),
     accommodationSnapshot:option?{optionId:option.id,optionName:option.name,kind:option.kind,
       peopleCount:accommodationUnits,...pricing,...(retainsApproved&&option.active!==1?{retainedApprovedOption:true,configurationMissing}:{})}:null};
 }
@@ -118,9 +121,10 @@ async function submitReservationRequest(request,env,auth,reservationId,origin){
     return json({ok:false,error:'reservation_request_pending',message:'U této rezervace už jedna žádost čeká na vyřízení.'},409,origin);
   }
   const id=crypto.randomUUID();
-  try{await env.DB.prepare(`INSERT INTO reservation_requests
+  try{const write=await env.DB.prepare(`INSERT INTO reservation_requests
     (id,reservation_id,member_id,request_type,status,original_json,proposed_json,member_note)
-    VALUES(?,?,?,?,'pending',?,?,?)`).bind(id,reservationId,auth.uid,type,JSON.stringify(original),payload,memberNote||null).run()}
+    SELECT ?,?,?,?,'pending',?,?,? FROM reservations WHERE id=? AND status=? AND meal_revision=?`).bind(id,reservationId,auth.uid,type,JSON.stringify(original),payload,memberNote||null,reservationId,row.status,row.meal_revision).run();
+    if(!write.meta.changes)return json({ok:false,message:'Rezervace se změnila. Obnov detail.'},409,origin)}
   catch(error){if(/UNIQUE/.test(String(error?.message)))return json({ok:false,error:'reservation_request_pending',message:'U této rezervace už jedna žádost čeká na vyřízení.'},409,origin);throw error}
   const saved=await env.DB.prepare('SELECT * FROM reservation_requests WHERE id=?').bind(id).first();
   return json({ok:true,request:requestView(saved),message:type==='change'?'Žádost o změnu čeká na rozhodnutí United týmu.':'Žádost o zrušení čeká na rozhodnutí United týmu.'},201,origin);
@@ -192,7 +196,7 @@ async function reviewReservationRequest(request,env,auth,reservationId,requestId
   const allowed=new Set(['decision','adminComment']);if(Object.keys(body).some(key=>!allowed.has(key)))return json({ok:false,error:'invalid_fields',message:'Lze změnit pouze rozhodnutí a komentář pro člena.'},400,origin);
   const decision=clean(body.decision),comment=clean(body.adminComment).slice(0,1000);
   if(!['approved','rejected'].includes(decision))return json({ok:false,error:'invalid_decision',message:'Vyber schválení nebo zamítnutí.'},400,origin);
-  const requestRow=await env.DB.prepare(`SELECT rr.*,r.status AS reservation_status,r.event_id,r.member_id,r.amount_paid_czk,r.amount_due_czk,r.admission_czk,
+  const requestRow=await env.DB.prepare(`SELECT rr.*,r.meal_total_czk,r.status AS reservation_status,r.event_id,r.member_id,r.amount_paid_czk,r.amount_due_czk,r.admission_czk,
     r.arrival,r.attendance_type,r.crew,r.accommodation,r.accommodation_units,r.show_shine,r.note,
     e.starts_on,e.ends_on,e.full_weekend_nights,e.saturday_only_nights,ra.option_id AS accommodation_option_id,ra.option_name AS accommodation_option_name,
     ra.kind AS accommodation_option_kind,ra.people_count AS accommodation_people_count,ra.unit_count AS accommodation_unit_count,

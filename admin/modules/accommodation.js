@@ -1,3 +1,4 @@
+import {openMenuSettings} from '../../reservation-services.js?v=20261203-services1';
 import { adminCommand, editorProtected, adminEditorDirty } from '../editors.js?v=20260930-arrivals2';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
 import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
@@ -31,7 +32,7 @@ function accommodationCard(item){
   return `<article class="admin-accommodation-card${inactive}" data-accommodation-id="${escapeHtml(item.id)}">
     <button type="button" class="admin-accommodation-preview" aria-label="Zvětšit náhled: ${escapeHtml(item.name)}" data-accommodation-preview>${accommodationVisualMarkup(item,{apiBaseUrl,className:'admin-accommodation-visual'})}</button>
     <div class="admin-accommodation-head"><div><span class="admin-kicker">${item.kind==='apartment'?'APARTMÁN':item.kind==='cabin'?'CHATKA':'STAN'}${item.active?'':' · NEAKTIVNÍ'}</span><h3>${escapeHtml(item.name)}</h3></div><div class="admin-accommodation-availability">${accommodationAvailability(item)}</div></div>
-    <div class="admin-accommodation-summary"><span>max. <b>${numeric(item.capacityPerUnit)}</b> osob / jednotku</span><span><b>${escapeHtml(formatMoney(item.unitPriceCzk))}</b> / jednotku / noc</span><span><b>${escapeHtml(formatMoney(item.personPriceCzk))}</b> / osobu</span></div>
+    <div class="admin-accommodation-summary"><span>max. <b>${numeric(item.capacityPerUnit)}</b> osob / jednotku</span><span><b>${escapeHtml(formatMoney(item.unitPriceCzk))}</b> / jednotku / noc</span><span><b>${escapeHtml(formatMoney(item.personPriceCzk))}</b> / osobu${item.nightlyMinPeople?" / noc":""}</span></div>
     ${conflict?`<p class="admin-capacity-warning"><b>${conflict} pending</b> ${conflict===1?'požadavek již nebude možné schválit':'požadavky již nebude možné schválit'} bez uvolnění kapacity.</p>`:''}
     <details data-accommodation-disclosure="photos"><summary>Fotografie · ${photoCount} / 5</summary><div class="admin-accommodation-photo">
       <div><span class="admin-kicker">HLAVNÍ FOTOGRAFIE</span><p>${hasPhoto?'Cover je první fotografií galerie. Jeho nahrazení se projeví ve všech rozhraních.':additional.length?'Cover chybí; jako náhled se používá první doplňková fotografie.':'Používá se generovaný přehled z aktuálních parametrů.'}</p></div>
@@ -57,6 +58,8 @@ function accommodationCard(item){
         <label class="admin-field"><span>Počet jednotek</span><input min="0" name="unitsTotal" required type="number" value="${numeric(item.unitsTotal)}"/></label>
         <label class="admin-field"><span>Max. osob / jednotku</span><input max="8" min="1" name="capacityPerUnit" required type="number" value="${numeric(item.capacityPerUnit)}"/></label>
         <label class="admin-field"><span>Cena / jednotku / noc (Kč)</span><input min="0" name="unitPriceCzk" required type="number" value="${numeric(item.unitPriceCzk)}"/></label>
+        <label class="admin-field"><span>Minimum účtovaných osob / jednotku (0 pro sazbu za pobyt)</span><input min="0" name="nightlyMinPeople" required type="number" value="${numeric(item.nightlyMinPeople)}"/></label>
+        <label class="admin-field"><span>Nákup / osobu / noc (Kč)</span><input min="0" name="purchasePersonNightCzk" required type="number" value="${numeric(item.purchasePersonNightCzk)}"/></label>
         <label class="admin-field"><span>Cena / osobu (Kč)</span><input min="0" name="personPriceCzk" required type="number" value="${numeric(item.personPriceCzk)}"/></label>
         <label class="admin-field"><span>Povlečení / osobu (Kč)</span><input min="0" name="beddingFeePerPersonCzk" required type="number" value="${numeric(item.beddingFeePerPersonCzk)}"/></label>
         <label class="admin-field"><span>Taxa / osobu / noc (Kč)</span><input min="0" name="cityTaxPerPersonPerNightCzk" required type="number" value="${numeric(item.cityTaxPerPersonPerNightCzk)}"/></label>
@@ -68,7 +71,22 @@ function accommodationCard(item){
 }
 
 export function renderAccommodation(payload){
-  const createForm=$('[data-accommodation-create-form]');if(createForm)createForm.inert=false;
+  const listRoot=$('[data-accommodation-list]');
+  let menuButton=document.querySelector('[data-event-meal-settings]');
+  if(!menuButton && listRoot){
+    menuButton=document.createElement('button');menuButton.type='button';menuButton.dataset.eventMealSettings='';
+    menuButton.textContent='Nabídka jídel a součet pro kuchyň';listRoot.before(menuButton);
+    menuButton.onclick=()=>openMenuSettings(apiRequest,adminState.selectedEventId);
+  }
+  if(menuButton)menuButton.hidden=adminState.selectedEventId!=='united-2027';
+  const createForm=$('[data-accommodation-create-form]');
+  if(createForm){
+    createForm.inert=false;
+    if(createForm.dataset.eventId!==adminState.selectedEventId){
+      createForm.dataset.eventId=adminState.selectedEventId;
+      createForm.elements.capacityPerUnit.defaultValue=adminState.selectedEventId==='united-2027'?'':'4';
+    }
+  }
   const protectedCards=[...document.querySelectorAll('[data-accommodation-id]')].some(card=>editorProtected(card,payload.options?.find(item=>item.id===card.dataset.accommodationId)?.revision,()=>renderAccommodation(payload)));
   const pendingMedia=[...accommodationPhotoSelections.values(),...accommodationGallerySelections.values()].some(batch=>batch.pending||batch.busy);
   if(protectedCards||pendingMedia){adminState.accommodationItems=payload.options||[];for(const item of adminState.accommodationItems)refreshAccommodationMedia(item);return false}
@@ -88,6 +106,7 @@ function accommodationFormPayload(form){
   return {
     name:String(data.get('name')||'').trim(),kind:String(data.get('kind')||''),inventoryMode:String(data.get('inventoryMode')||''),
     unitsTotal:Number(data.get('unitsTotal')),capacityPerUnit:Number(data.get('capacityPerUnit')),unitPriceCzk:Number(data.get('unitPriceCzk')),
+    purchasePersonNightCzk:Number(data.get('purchasePersonNightCzk')),nightlyMinPeople:Number(data.get('nightlyMinPeople')),
     personPriceCzk:Number(data.get('personPriceCzk')),beddingFeePerPersonCzk:Number(data.get('beddingFeePerPersonCzk')),
     cityTaxPerPersonPerNightCzk:Number(data.get('cityTaxPerPersonPerNightCzk')),active:data.get('active')==='on',
   };

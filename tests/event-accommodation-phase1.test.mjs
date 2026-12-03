@@ -61,7 +61,7 @@ function database(events = [{ id: 'event-2026', year: 2026, status: 'open' }]) {
   const insertEvent = db.prepare('INSERT INTO events (id, year, registration_status) VALUES (?, ?, ?)');
   for (const event of events) insertEvent.run(event.id, event.year, event.status || 'closed');
   db.exec(migration);
-  db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-tariffs.sql',import.meta.url),'utf8'));db.exec(paymentMigration);
+  db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-tariffs.sql',import.meta.url),'utf8'));db.exec(readFileSync(new URL('../db/migrations/2026-12-03-event-services.sql',import.meta.url),'utf8'));db.exec(paymentMigration);
   db.exec(plannerMigration);
   db.exec(reservationRequestMigration);
   db.exec(accommodationGalleryMigration);

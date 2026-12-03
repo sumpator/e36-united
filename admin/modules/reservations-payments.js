@@ -1,3 +1,4 @@
+import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261203-services1';
 import { canonicalMemberLink } from '../member-detail.js?v=20261102-admin1';
 import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20260930-arrivals2';
 import {listChanged,renderListPagination} from '../lists.js?v=20261103-adminfix1';
@@ -159,8 +160,11 @@ function renderReservationDrawer(){
       <section><small>ČLEN</small><b>${canonicalMemberLink(item.memberId||member.id,member.name||'—')}</b><span>${escapeHtml(member.nickname||'Bez přezdívky')} · ${escapeHtml(member.memberCode||'Bez kódu')}</span><span>${escapeHtml(member.email||'—')}</span><span class="command-qr">Členské QR: ${typeof item.reviewContext?.qrIssued==='boolean'?(item.reviewContext.qrIssued?'Vydáno':'Nevydáno'):'Nelze ověřit'}</span><button type="button" data-member-qr-open="${escapeHtml(item.memberId||member.id)}">Otevřít QR identitu člena</button></section>
       <section><small>VŮZ V REGISTRACI</small>${item.reviewContext?.selectedCarPhoto?'<img class="command-selected-car" data-reservation-car-photo alt="Fotografie vozu vybraného v registraci"/>':'<p>Fotografie vybraného vozu není dostupná.</p>'}<b>${escapeHtml([car.body,car.model].filter(Boolean).join(' · ')||'—')}</b><span>${escapeHtml([car.nickname,car.year,car.color].filter(Boolean).join(' · ')||'Bez dalších údajů')}</span></section>
       <section class="command-stay"><small>POBYT</small><dl><div><dt>Příjezd</dt><dd>${escapeHtml(item.arrival||'Neuveden')}</dd></div>${item.departure?`<div><dt>Odjezd</dt><dd>${escapeHtml(item.departure)}</dd></div>`:''}<div><dt>Typ pobytu</dt><dd>${escapeHtml(attendanceLabel(item.attendanceType))}</dd></div><div><dt>Počet osob</dt><dd>${numeric(item.crew)}</dd></div>${Number.isFinite(item.stayNights??snapshot?.nights)?`<div><dt>Počet nocí účasti</dt><dd>${item.stayNights??snapshot.nights}</dd></div>`:''}</dl></section>
-      <section class="admin-drawer-accommodation"><small>UBYTOVÁNÍ</small>${accommodationVisual}<b>${escapeHtml(accommodation)}</b><span>${snapshot?`max. ${numeric(snapshot.capacityPerUnit)} osob / jednotku · ${numeric(snapshot.nights)} ${numeric(snapshot.nights)===1?'noc':'noci'} · ${escapeHtml(formatMoney(snapshot.totalCzk))}`:'Cena ubytování není uložená'}</span>${item.capacityConflict?'<em>Čekající registrace nyní přesahuje potvrzenou dostupnost.</em>':''}</section>
+      <section class="admin-drawer-accommodation"><small>UBYTOVÁNÍ</small>${accommodationVisual}<b>${escapeHtml(accommodation)}</b><span>${snapshot?`max. ${numeric(snapshot.capacityPerUnit)} osob / jednotku · ${numeric(snapshot.nights)} ${numeric(snapshot.nights)===1?'noc':'noci'} · ${escapeHtml(formatMoney(snapshot.totalCzk))}`:'Cena ubytování není uložená'}</span>${snapshot?.purchaseTotalCzk!=null?`<span>Nákup ${escapeHtml(formatMoney(snapshot.purchaseTotalCzk))} · Rozdíl pro klub ${escapeHtml(formatMoney(snapshot.totalCzk-snapshot.purchaseTotalCzk))}</span>`:''}${item.capacityConflict?'<em>Čekající registrace nyní přesahuje potvrzenou dostupnost.</em>':''}</section>
       <section><small>SHOW &amp; SHINE</small><b>${escapeHtml(item.showShine||'Ne')}</b><span>Zájem o účast v soutěži</span></section>
+      ${item.eventId==='united-2027'?contactMarkup():''}
+      ${item.eventId==='united-2027' && snapshot?.kind==='tent'?`<p>${campCharge(snapshot.peopleCount,snapshot.nights)}</p>`:''}
+      ${item.eventId==='united-2027' && item.status==='approved'?'<section data-meal-actions><button type="button">Upravit stravování</button><button type="button" data-kitchen>Součet pro kuchyň</button><output></output></section>':''}
       <section><small>PLATBA</small><b>${escapeHtml(paymentLabel(payment.status))}</b><span>${escapeHtml(reservationDifference(item))}</span></section>
       <section><small>ODESLÁNO</small><b>${escapeHtml(formatDate(item.submittedAt))}</b><span>Aktualizováno ${escapeHtml(formatDate(item.updatedAt))}</span></section>
       <section><small>POSOUZENO</small><b>${escapeHtml(formatDate(item.reviewedAt))}</b><span>Interně: ${escapeHtml(item.reviewNote||'Bez interní poznámky')}</span>${item.memberComment?`<span>Pro člena: ${escapeHtml(item.memberComment)}</span>`:''}</section>
@@ -199,6 +203,16 @@ function renderReservationDrawer(){
     panel.scrollTop=top;return false;
   }
   forgetAdminEditor(editor);$('[data-reservation-drawer-content]').innerHTML=markup;
+  const actions=$('[data-reservation-drawer-content] [data-meal-actions]');
+  if(actions){
+    actions.querySelector('button').onclick=()=>openMealDialog(apiRequest,'/api/admin/reservations/'+encodeURIComponent(item.id)+'/meals',()=>location.reload());
+    actions.querySelector('[data-kitchen]').onclick=async()=>{
+      const out=actions.querySelector('output');
+      try{const data=await apiRequest('/api/admin/events/'+encodeURIComponent(item.eventId)+'/kitchen');
+        out.textContent=data.rows.map(r=>r.day+' · '+mealLabels[r.kind]+' × '+r.quantity+' · '+r.reservations).join(' / ')||'Žádné objednané porce.';}
+      catch(error){out.textContent=error.message}
+    };
+  }
   bindAccommodationVisualFallbacks($('[data-reservation-drawer-content]'));
   showReservationMedia($('[data-reservation-car-photo]'),item.reviewContext?.selectedCarPhoto);
   const photo=$('[data-reservation-car-photo]');if(photo)photo.dataset.mediaKey=JSON.stringify(item.reviewContext?.selectedCarPhoto);

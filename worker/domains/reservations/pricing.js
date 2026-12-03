@@ -30,6 +30,7 @@ function calculateAccommodationPricing(event, option, peopleCount, attendanceTyp
 function mapAccommodationSnapshot(row) {
   if (!row?.accommodation_option_id) return null;
   return {
+    ...(row.private_purchase_total_czk!=null?{purchaseTotalCzk:row.private_purchase_total_czk}:{}),
     optionId: row.accommodation_option_id,
     optionName: row.accommodation_option_name || "",
     kind: row.accommodation_option_kind || "",
@@ -50,4 +51,11 @@ function mapAccommodationSnapshot(row) {
   };
 }
 
+// Compare the most uneven valid split with the lowest billable occupancy.
+export function ambiguousOccupancy(option,people){
+  const max=Number(option.capacity_per_unit),minimum=Number(option.nightly_min_people)||0;
+  if(!minimum || max<=minimum || people<=max)return false;
+  const units=Math.ceil(people/max),last=people-(units-1)*max;
+  return (units-1)*max+Math.max(minimum,last)>Math.max(people,units*minimum);
+}
 export { calculateAccommodationPricing, mapAccommodationSnapshot };

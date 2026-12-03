@@ -1,3 +1,4 @@
+import {organizer,campCharge,mealLabels} from '../../../reservation-services.js';
 import { storedStay,resolveStay } from '../../../event-stay.js';
 function stayFacts(stay,arrival){return stay?[['Příjezd',stay.arrival],['Odjezd',stay.departure],['Počet nocí účasti',String(stay.nights)]]:[['Příjezd',arrival]]}
 import {createSmtp2goAdapter,senderConfig} from './provider/smtp2go.js';
@@ -40,7 +41,7 @@ export async function transactionalContent(env,row){
   const data=JSON.parse(p.preferences_json);return {reference:p.title,facts:[...stayFacts(resolveStay(data),data.arrival),['Posádka',data.crew],['Ubytování',data.accommodation]],url:portalLink('reservation'),next:'Teď nic neplať. Plán je nezávazný; skutečnou rezervaci odešleš samostatně po otevření registrací.'};
  }
  if(row.entity_type==='reservation'||row.entity_type==='request'){
-  const r=await one(env,`SELECT r.*,m.email,e.title,e.year AS event_year,e.currency AS payment_currency,e.payment_deadline,e.payment_recipient_name,e.payment_account_display,e.payment_iban,e.payment_message_prefix,e.payment_test_mode,
+  const r=await one(env,`SELECT r.*,m.email,e.title,e.venue_name,e.starts_on,e.ends_on,e.year AS event_year,e.currency AS payment_currency,e.payment_deadline,e.payment_recipient_name,e.payment_account_display,e.payment_iban,e.payment_message_prefix,e.payment_test_mode,
    (SELECT member_comment FROM reservation_member_comments WHERE reservation_id=r.id) public_comment FROM reservations r JOIN members m ON m.id=r.member_id JOIN events e ON e.id=r.event_id WHERE r.id=?`,row.reservation_id);
   if(!r||r.email.toLowerCase()!==row.recipient_email.toLowerCase())return null;
   let request=null;
@@ -53,6 +54,12 @@ export async function transactionalContent(env,row){
   if((kind==='reservation_submitted'&&r.status!=='pending')||(['reservation_approved','request_approved','reservation_changed'].includes(kind)&&r.status!=='approved')||(kind==='reservation_cancelled'&&r.status!=='cancelled')||(kind==='reservation_rejected'&&r.status!=='rejected'))return null;
   const p=reservationPayment(r),actionable=['reservation_approved','request_approved','reservation_changed','reservation_payment'].includes(kind)&&r.status==='approved';
   const details={reference:r.id,facts:[['Ročník',r.title],['Rezervace',r.id],...stayFacts(storedStay(r.attendance_type),r.arrival),['Posádka',r.crew],['Ubytování',r.accommodation]],comment:request?.admin_comment||r.public_comment,url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation',{reservation:r.id,event:r.event_id})};
+  if(r.event_id==='united-2027'){
+    details.facts.push(['Termín',[r.starts_on,r.ends_on].join(' – ')],['Místo',r.venue_name],['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
+    if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0)]);
+    for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([i.day+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
+    if(r.meal_total_czk)details.facts.push(['Stravování',czk(r.meal_total_czk)]);
+  }
   if(request)details.facts.push(['Žádost',request.id]);
   if(kind==='reservation_payment'){
    details.facts.push([payload.deltaCzk>=0?'Přijatá částka':'Oprava evidence úhrady',czk(payload.deltaCzk)]);

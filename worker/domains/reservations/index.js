@@ -10,7 +10,7 @@ import {
   listMemberAccommodationOptions,
 } from "./capacity.js";
 import { ensureReservationPaymentVs, paymentStatusFor, reservationPayment } from "./payments.js";
-import { calculateAccommodationPricing, mapAccommodationSnapshot } from "./pricing.js";
+import { ambiguousOccupancy, calculateAccommodationPricing, mapAccommodationSnapshot } from "./pricing.js";
 import { linkPlannerReservation } from '../planner/funnel.js';
 import { attachAdminReservationContext, attachMemberReservationRequest, requestView } from './requests.js';
 
@@ -48,7 +48,7 @@ async function getAdminReservations(env, url, origin) {
       r.id, r.member_id, r.event_id, r.car_id, r.car_model, r.car_body, r.car_year, r.car_color, r.car_nickname,
       r.attendance_type, r.arrival, r.crew, r.accommodation, r.accommodation_units,
       r.show_shine, r.note, r.status, r.payment_status, r.payment_vs, r.paid_at,
-      r.admission_czk, r.amount_due_czk, r.amount_paid_czk,
+      r.meal_items, r.meal_total_czk, r.admission_czk, r.amount_due_czk, r.amount_paid_czk,
       ${workflowProjection?`rr.id AS request_id,rr.request_type,rr.status AS request_status,rr.original_json AS request_original_json,
       rr.proposed_json AS request_proposed_json,rr.member_note AS request_member_note,rr.admin_comment AS request_admin_comment,
       rr.created_at AS request_created_at,rr.updated_at AS request_updated_at,rr.decided_at AS request_decided_at,rr.decided_by AS request_decided_by,
@@ -79,7 +79,7 @@ async function getAdminReservations(env, url, origin) {
       ra.person_total_czk AS accommodation_person_total_czk,
       ra.bedding_total_czk AS accommodation_bedding_total_czk,
       ra.city_tax_total_czk AS accommodation_city_tax_total_czk,
-      ra.total_czk AS accommodation_total_czk,
+      ra.total_czk AS accommodation_total_czk, ra.purchase_total_czk AS private_purchase_total_czk,
       m.name AS member_name, m.nickname AS member_nickname,
       m.email AS member_email, m.member_code
     FROM ${env.ADMIN_READ ? 'requested' : 'reservations'} r
@@ -139,6 +139,8 @@ function publicAdminReservation(reservation) {
   return {
     id: reservation.id,
     eventId: reservation.event_id,
+    mealItems:JSON.parse(reservation.meal_items||'[]'),
+    mealTotalCzk:Number(reservation.meal_total_czk||0),
     revision: Number(reservation.admin_revision || 0),
     sourceType: 'reservation', sourceId: reservation.id, memberId: reservation.member_id,
     member: {
@@ -190,7 +192,7 @@ async function findCurrentReservation(env, memberId, eventId) {
       r.car_model, r.car_body, r.car_year, r.car_color, r.car_nickname,
       r.arrival, r.crew, r.accommodation, r.show_shine, r.note, r.status,
       r.attendance_type, r.accommodation_units,
-      r.admission_czk, r.amount_due_czk, r.amount_paid_czk, r.payment_status, r.payment_vs,
+      r.meal_items, r.meal_total_czk, r.admission_czk, r.amount_due_czk, r.amount_paid_czk, r.payment_status, r.payment_vs,
       r.paid_at, r.submitted_at, r.created_at, r.updated_at, r.reviewed_at, r.review_note,
       e.year AS event_year, e.registration_status AS event_registration_status,
       e.currency AS payment_currency, e.payment_deadline,
@@ -228,7 +230,7 @@ async function findLatestReservation(env, memberId) {
       r.car_model, r.car_body, r.car_year, r.car_color, r.car_nickname,
       r.arrival, r.crew, r.accommodation, r.show_shine, r.note, r.status,
       r.attendance_type, r.accommodation_units,
-      r.admission_czk, r.amount_due_czk, r.amount_paid_czk, r.payment_status, r.payment_vs,
+      r.meal_items, r.meal_total_czk, r.admission_czk, r.amount_due_czk, r.amount_paid_czk, r.payment_status, r.payment_vs,
       r.paid_at, r.submitted_at, r.created_at, r.updated_at, r.reviewed_at, r.review_note,
       e.year AS event_year, e.registration_status AS event_registration_status,
       e.currency AS payment_currency, e.payment_deadline,
@@ -373,6 +375,7 @@ async function putCurrentReservation(request, env, auth, origin) {
     const expectedKind = requestedAccommodation === "Apartmán" ? "apartment" : requestedAccommodation === "Chatka" ? "cabin" : "tent";
     if (option.kind !== expectedKind) return json({ ok: false, error: "invalid_accommodation_option", message: "Vybraný typ neodpovídá zvolenému ubytování." }, 400, origin);
     accommodation = option.kind === "apartment" ? "Apartmán" : option.kind === "cabin" ? "Chatka" : "Stan";
+    if(ambiguousOccupancy(option,accommodationUnits))return json({ok:false,error:'room_allocation_required',message:'Cena závisí na rozdělení posádky mezi jednotky. Upřesni rozdělení s pořadatelem před registrací.'},409,origin);
     pricing = calculateAccommodationPricing(event, option, accommodationUnits, attendanceType);
   }
 
@@ -455,6 +458,7 @@ async function putCurrentReservation(request, env, auth, origin) {
       status = 'pending',
       attendance_type = excluded.attendance_type,
       accommodation_units = excluded.accommodation_units,
+      meal_items = '[]', meal_total_czk = 0, meal_revision = reservations.meal_revision + 1,
       amount_due_czk = excluded.amount_due_czk,
       admission_czk = excluded.admission_czk,
       submitted_at = CURRENT_TIMESTAMP,
@@ -586,6 +590,8 @@ function publicReservation(reservation) {
   return {
     id: reservation.id,
     eventId: reservation.event_id,
+    mealItems:JSON.parse(reservation.meal_items||'[]'),
+    mealTotalCzk:Number(reservation.meal_total_czk||0),
     eventYear: Number(reservation.event_year || 0),
     carId: reservation.car_id,
     carSnapshot: {

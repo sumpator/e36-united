@@ -64,6 +64,6 @@ test('LIVE rebuild preserves populated identities, dependent records, constraint
     assert.equal(audit.from_version,1);assert.equal(audit.to_version,2);
     assert.equal(audit.changed_by,'judge');assert.equal(audit.reason,'Isolated explicit correction');
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-    assert.deepEqual(db.prepare('SELECT * FROM reservations').all(), before.get('reservations').map(row=>Object.assign(Object.create(null),row,{admission_czk:null})));
+    assert.deepEqual(db.prepare('SELECT * FROM reservations').all(), before.get('reservations').map(row=>Object.assign(Object.create(null),row,{admission_czk:null,meal_total_czk:0,meal_revision:0,meal_items:"[]"})));
   } finally { db.close(); }
 });

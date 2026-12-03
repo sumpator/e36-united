@@ -228,6 +228,8 @@ function readAccommodationConfig(body, current = null) {
     unitsTotal: Number(value("unitsTotal", current?.units_total ?? 0)),
     capacityPerUnit: Number(value("capacityPerUnit", current?.capacity_per_unit ?? 1)),
     unitPriceCzk: Number(value("unitPriceCzk", current?.unit_price_czk ?? 0)),
+    purchasePersonNightCzk:Number(value("purchasePersonNightCzk",current?.purchase_person_night_czk??0)),
+    nightlyMinPeople:Number(value("nightlyMinPeople",current?.nightly_min_people??0)),
     personPriceCzk: Number(value("personPriceCzk", current?.person_price_czk ?? 0)),
     beddingFeePerPersonCzk: Number(value("beddingFeePerPersonCzk", current?.bedding_fee_per_person_czk ?? 0)),
     cityTaxPerPersonPerNightCzk: Number(value("cityTaxPerPersonPerNightCzk", current?.city_tax_per_person_per_night_czk ?? 0)),
@@ -237,9 +239,10 @@ function readAccommodationConfig(body, current = null) {
   if (config.name.length < 2) return { error: "Název ubytování musí mít alespoň 2 znaky." };
   if (!["cabin", "tent", "apartment"].includes(config.kind)) return { error: "Vyber platný druh ubytování." };
   if (!["limited", "unlimited"].includes(config.inventoryMode)) return { error: "Vyber platný režim kapacity." };
-  for (const key of ["unitsTotal", "capacityPerUnit", "unitPriceCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "sortOrder"]) {
+  for (const key of ["unitsTotal", "capacityPerUnit", "unitPriceCzk", "nightlyMinPeople", "purchasePersonNightCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "sortOrder"]) {
     if (!Number.isInteger(config[key])) return { error: "Číselné hodnoty musí být celá čísla." };
   }
+  if(config.purchasePersonNightCzk<0 || config.nightlyMinPeople<0 || config.nightlyMinPeople>config.capacityPerUnit)return {error:"Zkontroluj nákupní cenu a minimální obsazenost."};
   if (config.unitsTotal < 0 || config.capacityPerUnit < 1 || config.capacityPerUnit > 8) return { error: "Kapacita jednotky musí být 1 až 8 osob a počet jednotek nesmí být záporný." };
   if ([config.unitPriceCzk, config.personPriceCzk, config.beddingFeePerPersonCzk, config.cityTaxPerPersonPerNightCzk].some(amount => amount < 0)) return { error: "Ceny nesmí být záporné." };
   return { config };
@@ -249,7 +252,7 @@ async function createAdminAccommodation(request, env, auth, origin) {
   const parsed = await readJsonObject(request, origin);
   if (parsed.response) return parsed.response;
   const body = parsed.body;
-  const allowedKeys = new Set(["eventId", "name", "kind", "inventoryMode", "unitsTotal", "capacityPerUnit", "unitPriceCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "active", "sortOrder"]);
+  const allowedKeys = new Set(["eventId", "name", "kind", "inventoryMode", "unitsTotal", "capacityPerUnit", "unitPriceCzk", "nightlyMinPeople", "purchasePersonNightCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "active", "sortOrder"]);
   if (Object.keys(body).some(key => !allowedKeys.has(key))) return json({ ok: false, error: "invalid_fields", message: "Požadavek obsahuje nepovolená pole." }, 400, origin);
   const event = await getEventById(env, clean(body.eventId));
   if (!event) return json({ ok: false, error: "event_not_found", message: "Event nebyl nalezen." }, 404, origin);
@@ -266,10 +269,10 @@ async function createAdminAccommodation(request, env, auth, origin) {
     env.DB.prepare(`
       INSERT INTO event_accommodation_options (
         id, event_id, name, kind, inventory_mode, units_total, capacity_per_unit,
-        unit_price_czk, person_price_czk, bedding_fee_per_person_czk,
+        unit_price_czk, nightly_min_people, purchase_person_night_czk, person_price_czk, bedding_fee_per_person_czk,
         city_tax_per_person_per_night_czk, active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, event.id, config.name, config.kind, config.inventoryMode, config.unitsTotal, config.capacityPerUnit, config.unitPriceCzk, config.personPriceCzk, config.beddingFeePerPersonCzk, config.cityTaxPerPersonPerNightCzk, config.active ? 1 : 0, config.sortOrder),
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, event.id, config.name, config.kind, config.inventoryMode, config.unitsTotal, config.capacityPerUnit, config.unitPriceCzk, config.nightlyMinPeople, config.purchasePersonNightCzk, config.personPriceCzk, config.beddingFeePerPersonCzk, config.cityTaxPerPersonPerNightCzk, config.active ? 1 : 0, config.sortOrder),
     env.DB.prepare(`
       INSERT INTO admin_actions (id, admin_member_id, action_type, entity_type, entity_id, old_state_json, new_state_json, note, created_at)
       VALUES (?, ?, 'accommodation_option_created', 'event_accommodation_option', ?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -283,7 +286,7 @@ async function patchAdminAccommodation(request, env, auth, optionId, origin) {
   const parsed = await readJsonObject(request, origin);
   if (parsed.response) return parsed.response;
   const body = parsed.body;
-  const allowedKeys = new Set(["name", "kind", "inventoryMode", "unitsTotal", "capacityPerUnit", "unitPriceCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "active", "sortOrder"]);
+  const allowedKeys = new Set(["name", "kind", "inventoryMode", "unitsTotal", "capacityPerUnit", "unitPriceCzk", "nightlyMinPeople", "purchasePersonNightCzk", "personPriceCzk", "beddingFeePerPersonCzk", "cityTaxPerPersonPerNightCzk", "active", "sortOrder"]);
   if (!Object.keys(body).length || Object.keys(body).some(key => !allowedKeys.has(key))) return json({ ok: false, error: "invalid_fields", message: "Požadavek obsahuje nepovolená pole." }, 400, origin);
   const current = await env.DB.prepare("SELECT * FROM event_accommodation_options WHERE id = ? LIMIT 1").bind(optionId).first();
   if (!current) return json({ ok: false, error: "accommodation_not_found", message: "Typ ubytování nebyl nalezen." }, 404, origin);
@@ -311,7 +314,7 @@ async function patchAdminAccommodation(request, env, auth, optionId, origin) {
     env.DB.prepare(`
       UPDATE event_accommodation_options
       SET name = ?, kind = ?, inventory_mode = ?, units_total = ?, capacity_per_unit = ?,
-          unit_price_czk = ?, person_price_czk = ?, bedding_fee_per_person_czk = ?,
+          unit_price_czk = ?, nightly_min_people = ?, purchase_person_night_czk = ?, person_price_czk = ?, bedding_fee_per_person_czk = ?,
           city_tax_per_person_per_night_czk = ?, active = ?, sort_order = ?, updated_at = ?
       WHERE id = ? AND (
         ? <> 'limited' OR ? >= (
@@ -321,7 +324,7 @@ async function patchAdminAccommodation(request, env, auth, optionId, origin) {
           WHERE ra.option_id = event_accommodation_options.id AND r.status = 'approved'
         )
       )
-    `).bind(config.name, config.kind, config.inventoryMode, config.unitsTotal, config.capacityPerUnit, config.unitPriceCzk, config.personPriceCzk, config.beddingFeePerPersonCzk, config.cityTaxPerPersonPerNightCzk, config.active ? 1 : 0, config.sortOrder, writeToken, optionId, config.inventoryMode, config.unitsTotal),
+    `).bind(config.name, config.kind, config.inventoryMode, config.unitsTotal, config.capacityPerUnit, config.unitPriceCzk, config.nightlyMinPeople, config.purchasePersonNightCzk, config.personPriceCzk, config.beddingFeePerPersonCzk, config.cityTaxPerPersonPerNightCzk, config.active ? 1 : 0, config.sortOrder, writeToken, optionId, config.inventoryMode, config.unitsTotal),
     env.DB.prepare(`
       INSERT INTO admin_actions (id, admin_member_id, action_type, entity_type, entity_id, old_state_json, new_state_json, note, created_at)
       SELECT ?, ?, 'accommodation_option_changed', 'event_accommodation_option', ?, ?, ?, ?, CURRENT_TIMESTAMP
@@ -341,6 +344,7 @@ function accommodationState(row) {
     unitsTotal: Number(row.units_total || 0),
     capacityPerUnit: Number(row.capacity_per_unit || 1),
     unitPriceCzk: Number(row.unit_price_czk || 0),
+    purchasePersonNightCzk:Number(row.purchase_person_night_czk||0),nightlyMinPeople:Number(row.nightly_min_people||0),
     personPriceCzk: Number(row.person_price_czk || 0),
     beddingFeePerPersonCzk: Number(row.bedding_fee_per_person_czk || 0),
     cityTaxPerPersonPerNightCzk: Number(row.city_tax_per_person_per_night_czk || 0),

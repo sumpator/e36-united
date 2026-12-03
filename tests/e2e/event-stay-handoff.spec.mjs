@@ -1,3 +1,4 @@
+import {reservationMeals,kitchenMeals} from '../../worker/domains/reservations/meals.js';
 import {readFileSync} from 'node:fs';
 import {commandFixture} from './command-fixture.mjs';
 import {test,expect} from '@playwright/test';
@@ -121,6 +122,53 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await page.reload();await expect(page.locator('[data-reservation-summary]')).toContainText(expectedStay.nights?expectedStay.departure.toLowerCase():'Bez noclehu');
     }
     await verify(entry,expected);
+    if(entry.admission===500){
+      const privateCost=db.prepare('SELECT purchase_total_czk FROM reservation_accommodation WHERE reservation_id=?').get(saved.id);
+      expect(privateCost.purchase_total_czk).toBe(1392);
+      expect(saved.accommodationSnapshot).not.toHaveProperty('purchaseTotalCzk');
+      const publicOffer=await(await getPublicCurrentEvent(env,origin)).json();
+      expect(publicOffer.accommodationOptions[0]).not.toHaveProperty('purchasePersonNightCzk');
+      db.exec("UPDATE event_meals SET available=1 WHERE event_id='united-2027' AND day='2027-06-12' AND kind='dinner'");
+      await page.route('https://api.e36united.cz/api/reservations/'+saved.id+'/meals',async route=>{
+        const q=route.request();
+        if(q.method()==='OPTIONS')return route.fulfill({status:204,headers});
+        const resp=await reservationMeals(q.method()==='GET'?new Request(origin):request(q.postDataJSON()),env,auth.uid,saved.id,false,origin);
+        await route.fulfill({status:resp.status,headers,body:await resp.text()});
+      });
+      const manage=page.locator('[data-booked-services] button');
+      await expect(manage).toBeVisible();await manage.click();
+      const dialog=page.getByRole('dialog',{name:'Stravování'});
+      await dialog.getByRole('spinbutton').fill('2');
+      await expect(dialog).toContainText('Strava 284 Kč');
+      await dialog.getByRole('button',{name:'Zavřít'}).click();await manage.click();
+      await expect(dialog.getByRole('spinbutton')).toHaveValue('0');
+      await dialog.getByRole('spinbutton').fill('2');await dialog.getByRole('button',{name:'Uložit stravování'}).click();
+      await expect(manage).toHaveText('Upravit stravování');
+      await expect(page.locator('[data-booked-services]')).toContainText('Večeře');
+      await page.goto('/member.html?section=payments');
+      await page.locator('[data-member-panel=payments] [data-member-meals]').click();
+      await expect(dialog.getByRole('spinbutton')).toHaveValue('2');
+      await expect(dialog).toContainText('Celkem 2256 Kč');
+      const drawer=adminPage.locator('[data-reservation-drawer] article[data-reservation-id="'+saved.id+'"]');
+      await expect(drawer).toContainText('Nákup');
+      await adminPage.route('https://api.e36united.cz/api/admin/reservations/'+saved.id+'/meals',async route=>{
+        const q=route.request();
+        if(q.method()==='OPTIONS')return route.fulfill({status:204,headers});
+        const resp=await reservationMeals(q.method()==='GET'?new Request(origin):request(q.postDataJSON()),env,admin.uid,saved.id,true,origin);
+        await route.fulfill({status:resp.status,headers,body:await resp.text()});
+      });
+      await adminPage.route('https://api.e36united.cz/api/admin/events/'+eventId+'/kitchen',async route=>{
+        const resp=await kitchenMeals(env,eventId,origin);
+        await route.fulfill({status:resp.status,headers,body:await resp.text()});
+      });
+      await drawer.getByRole('button',{name:'Součet pro kuchyň'}).click();await expect(drawer.locator('output')).toContainText('Večeře × 2');
+      await drawer.getByRole('button',{name:'Upravit stravování'}).click();
+      const adminDialog=adminPage.getByRole('dialog',{name:'Stravování'});
+      await adminDialog.getByRole('spinbutton').fill('1');
+      const recorded=adminPage.waitForResponse(r=>r.request().method()==='PUT'&&r.url().endsWith('/meals'));
+      await adminDialog.getByRole('button',{name:'Uložit stravování'}).click();expect((await recorded).status()).toBe(200);
+      expect(db.prepare('SELECT amount_due_czk FROM reservations WHERE id=?').get(saved.id).amount_due_czk).toBe(2114);
+    }
     if(entry.type==='full_weekend'&&!entry.without){
       const change=await submitReservationRequest(request({type:'change',arrival:'Pátek',departure:'Sobota',quotedTotalCzk:1460,crew:2,accommodation:'Chatka',accommodationOptionId:'brick',accommodationUnits:2,showShine:'Ne',note:''},'POST'),env,auth,saved.id,origin);
       expect(change.status,await change.clone().text()).toBe(201);
@@ -155,8 +203,12 @@ for(const mode of ['past','preliminary','open','closed','unavailable','unpublish
       expect(ics).toContain('UID:e@e36united.cz');if(mode==='preliminary')await expect(page.locator('[data-planner]')).toContainText('Kapacitu ubytování tím nezískáš.');
     }else{
       await expect(page.locator('[data-event-notice]')).toContainText(mode==='closed'?'nejsou otevřené':'není k dispozici');
-      await expect(page.locator('[data-planner-mail]')).toBeHidden();await expect(page.locator('[data-calendar-button]')).toBeHidden();
-      await expect(page.locator('[data-event-ics]')).not.toHaveAttribute('href',/.+/);await expect(page.locator('[data-planner-unavailable] a')).toBeVisible();
+      await expect(page.locator('[data-planner-mail]')).toBeHidden();if(mode==='closed'){
+        await page.locator('[data-calendar-button]').click();
+        expect(new URL(await page.locator('[data-google-calendar]').getAttribute('href')).searchParams.get('dates')).toBe('20990703/20990706');
+        await expect(page.locator('[data-event-ics]')).toHaveAttribute('href',/20990706/);
+      }else await expect(page.locator('[data-calendar-button]')).toBeHidden();
+      if(mode!=='closed')await expect(page.locator('[data-event-ics]')).not.toHaveAttribute('href',/.+/);await expect(page.locator('[data-planner-unavailable] a')).toBeVisible();
     }
     const existing=(await(await getCurrentReservation(env,{uid:'m'},origin,'r')).json()).reservation;expect(existing.id).toBe('r');
     const body={eventId:'e',arrival:'Pátek',departure:'Sobota',carId:'cn',accommodation:'Bez ubytování',crew:2,showShine:'Ne',quotedTotalCzk:300};

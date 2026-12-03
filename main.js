@@ -942,6 +942,12 @@ if (code) code.textContent = `U36–${slug(plannerState.arrival,'P')}${slug(plan
 renderPlannerPrice(needsAccommodation);
 const total=qs('[data-public-total]',planner), admission=plannerEventData?.admissionRegisteredCzk;
 if(total)total.textContent=admission!=null&&(!needsAccommodation||selectedOption)?'Celkem za posádku: '+plannerMoney.format(Number(admission)+(needsAccommodation?plannerAccommodationPrice(selectedOption).total:0)):'';
+if(total && needsAccommodation && plannerEventData?.id==='united-2027' && selectedOption?.kind==='tent'){
+  const people=plannerState.accommodationUnits, note=document.createElement('span');
+  total.textContent='K úhradě klubu: '+plannerMoney.format(Number(admission));
+  total.append(document.createElement('br'),note);
+  note.dataset.tentPeople=people;note.dataset.tentNights=nights;
+}
 document.dispatchEvent(new CustomEvent('e36:planner',{detail:{...plannerState}}));
 };
 
@@ -968,9 +974,18 @@ function showEventOffer(event,helper){
   const notice=qs('[data-event-notice]');
   if(!open)notice.textContent=calendar?'Termín je zveřejněný. Registrace zatím nejsou otevřené.':'Termín příštího srazu zatím není k dispozici.';
   helper?.renderNextEvent(calendar?event:null);
-  if(open){
+  const ics=qs('[data-event-ics]');
+  const container=calendar&&!open?qs('[data-planner-unavailable]'):qs('.planner-actions',planner);
+  container.append(calendarButton);
+  container.after(calendarPopover);
+  calendarButton.hidden=!calendar;
+  calendarPopover.hidden=true;
+  calendarButton.setAttribute('aria-expanded','false');
+  if(calendar){
     googleCalendar.href=calendar.google;
-    const ics=qs('[data-event-ics]',planner);ics.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar.ics);ics.download=event.id+'.ics';
+    ics.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar.ics);ics.download=event.id+'.ics';
+  }else{ googleCalendar.removeAttribute('href');ics.removeAttribute('href'); }
+  if(open){
     qs('.planner-intro-v8 .section-title',planner).textContent=event.registrationOpen?'Registruj se na United':'Předběžná registrace';
     qs('.planner-intro-v8 .section-lead',planner).textContent=helper.nextEventPresentation(event).dateLabel+' · '+(event.registrationOpen?'Vyber pobyt a zkontroluj cenu před odesláním.':'Ulož si nezávazný plán. Kapacitu ubytování tím nezískáš.');
   }
