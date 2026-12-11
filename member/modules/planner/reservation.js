@@ -3,7 +3,7 @@ export function normalizeAccommodationOption(source){
     id:String(source?.id||''),eventId:String(source?.eventId||''),name:String(source?.name||''),kind:source?.kind==='apartment'?'apartment':source?.kind==='tent'?'tent':'cabin',
     inventoryMode:source?.inventoryMode==='unlimited'?'unlimited':'limited',unitsTotal:Number(source?.unitsTotal||0),blockedUnits:Number(source?.blockedUnits||0),approvedUnits:Number(source?.approvedUnits||source?.blockedUnits||0),pendingUnits:Number(source?.pendingUnits||0),
     freeUnits:source?.freeUnits==null?null:Number(source.freeUnits),capacityPerUnit:Math.max(1,Number(source?.capacityPerUnit||1)),unitPriceCzk:Number(source?.unitPriceCzk||0),
-    nightlyMinPeople:Number(source?.nightlyMinPeople||0),personPriceCzk:Number(source?.personPriceCzk||0),beddingFeePerPersonCzk:Number(source?.beddingFeePerPersonCzk||0),cityTaxPerPersonPerNightCzk:Number(source?.cityTaxPerPersonPerNightCzk||0),
+    cityTaxBasis:source?.cityTaxBasis||'night',nightlyMinPeople:Number(source?.nightlyMinPeople||0),personPriceCzk:Number(source?.personPriceCzk||0),beddingFeePerPersonCzk:Number(source?.beddingFeePerPersonCzk||0),cityTaxPerPersonPerNightCzk:Number(source?.cityTaxPerPersonPerNightCzk||0),
     active:source?.active!==false,soldOut:source?.soldOut===true,visual:source?.visual||{hasCustomPhoto:false,imageUrl:null,version:null},photos:Array.isArray(source?.photos)?source.photos.filter(photo=>photo?.imageUrl).slice(0,5):[],
   };
 }

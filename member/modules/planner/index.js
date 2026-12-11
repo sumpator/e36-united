@@ -217,7 +217,7 @@ export function createMemberPlanner({
     const without=p.arrival==='Jen na otočku'||p.accommodation==='Bez ubytování',option=without?null:currentPreliminaryAccommodationOption(),people=Number(p.accommodationUnits||0),estimate=option?.active&&people>0?priceAccommodation(option,people,resolveStay(p)?.nights):null;
     if(without){container.innerHTML='<div class="reservation-preliminary-price-head"><span>UBYTOVÁNÍ A CENA</span><b>Bez ubytování</b><strong>Orientačně 0 Kč</strong></div>';return}
     if(!option||!option.active){container.innerHTML=`<div class="reservation-preliminary-price-head"><span>UBYTOVÁNÍ</span><b>${esc(preliminaryAccommodationName(p))}</b><strong>Cenu teď nelze určit</strong></div><p>Vybraná varianta už není v aktuální nabídce. Při úpravě zvol dostupnou možnost.</p>`;return}
-    const photos=accommodationPhotos(option),rows=estimate?[[`${estimate.unitCount}× ${option.name} · ${estimate.nights} ${estimate.nights===1?'noc':'noci'}`,estimate.baseTotalCzk],['Poplatek za osoby',estimate.personTotalCzk],['Povlečení',estimate.beddingTotalCzk],[`Pobytová taxa · ${estimate.nights} ${estimate.nights===1?'noc':'noci'}`,estimate.cityTaxTotalCzk]].filter(([,value])=>value>0):[];
+    const photos=accommodationPhotos(option),rows=estimate?[[`${estimate.unitCount}× ${option.name} · ${estimate.nights} ${estimate.nights===1?'noc':'noci'}`,estimate.baseTotalCzk],['Poplatek za osoby',estimate.personTotalCzk],['Povlečení',estimate.beddingTotalCzk],[option.cityTaxBasis==='calendar_day'?'Místní poplatek · včetně dne odjezdu':'Místní poplatek',estimate.cityTaxTotalCzk]].filter(([,value])=>value>0):[];
     container.innerHTML=`<button class="accommodation-gallery-trigger" data-preliminary-accommodation-gallery type="button">${accommodationVisualMarkup(option,{apiBaseUrl,nights:estimate?.nights||reservationNights(p.arrival),className:'accommodation-visual--compact member-saved-accommodation-visual'})}${accommodationGalleryCue(photos.length)}</button><div class="reservation-preliminary-price-head"><span>UBYTOVÁNÍ A CENA</span><b>${esc(peopleText(people))} · ${esc(estimate?.unitCount||0)}× ${esc(option.name)}</b><strong>${estimate?`Orientačně ${esc(formatCzk(estimate.totalCzk))}`:'Cena není dostupná'}</strong></div>${rows.length?`<details class="reservation-saved-price-details"><summary>Orientační rozpis ceny <span aria-hidden="true">＋</span></summary><div>${rows.map(([label,value])=>`<small><span>${esc(label)}</span><b>${esc(formatCzk(value))}</b></small>`).join('')}<strong><span>ORIENTAČNĚ CELKEM</span><b>${esc(formatCzk(estimate.totalCzk))}</b></strong></div></details>`:''}`;
     bindAccommodationVisualFallbacks(container);bindAccommodationGalleryTrigger($('[data-preliminary-accommodation-gallery]',container),option,{apiBaseUrl});
   }
@@ -302,7 +302,7 @@ export function createMemberPlanner({
     const current=getData().reservation,stored=current?.accommodationSnapshot;
     if(approvedChangeMode&&stored&&option?.id===stored.optionId&&people===stored.peopleCount&&nights===stored.nights)return stored;
     const unitCount=accommodationUnitCount(people,option);
-    const baseTotalCzk=unitCount*numericValue(option?.unitPriceCzk)*nights,personTotalCzk=(option?.nightlyMinPeople?Math.max(people,unitCount*option.nightlyMinPeople)*nights:people)*numericValue(option?.personPriceCzk),beddingTotalCzk=people*numericValue(option?.beddingFeePerPersonCzk),cityTaxTotalCzk=people*nights*numericValue(option?.cityTaxPerPersonPerNightCzk);
+    const baseTotalCzk=unitCount*numericValue(option?.unitPriceCzk)*nights,personTotalCzk=(option?.nightlyMinPeople?Math.max(people,unitCount*option.nightlyMinPeople)*nights:people)*numericValue(option?.personPriceCzk),beddingTotalCzk=people*numericValue(option?.beddingFeePerPersonCzk),cityTaxTotalCzk=people*(nights+(option?.cityTaxBasis==='calendar_day'?1:0))*numericValue(option?.cityTaxPerPersonPerNightCzk);
     return {unitCount,nights,baseTotalCzk,personTotalCzk,beddingTotalCzk,cityTaxTotalCzk,totalCzk:baseTotalCzk+personTotalCzk+beddingTotalCzk+cityTaxTotalCzk};
   }
   function renderAccommodationOptionChoices(preferredId=''){
@@ -346,7 +346,7 @@ export function createMemberPlanner({
       [`${pricing.unitCount}× ${option.name} · ${pricing.nights} ${pricing.nights===1?'noc':'noci'}`,pricing.baseTotalCzk],
       ['Poplatek za osoby',pricing.personTotalCzk],
       ['Povlečení',pricing.beddingTotalCzk],
-      [`Pobytová taxa · ${pricing.nights} ${pricing.nights===1?'noc':'noci'}`,pricing.cityTaxTotalCzk],
+      [option.cityTaxBasis==='calendar_day'?'Místní poplatek · včetně dne odjezdu':'Místní poplatek',pricing.cityTaxTotalCzk],
     ].filter(([,value])=>value>0);
     const detailOpen=$('[data-reservation-price-details]',accommodationPreview)?.open===true;
     accommodationPreview.hidden=false;
@@ -606,7 +606,7 @@ export function createMemberPlanner({
       [`${snapshot.unitCount}× ${snapshot.optionName} · ${snapshot.nights} ${snapshot.nights===1?'noc':'noci'}`,snapshot.baseTotalCzk],
       ['Poplatek za osoby',snapshot.personTotalCzk],
       ['Povlečení',snapshot.beddingTotalCzk],
-      [`Pobytová taxa · ${snapshot.nights} ${snapshot.nights===1?'noc':'noci'}`,snapshot.cityTaxTotalCzk],
+      ['Místní poplatek',snapshot.cityTaxTotalCzk],
     ].filter(([,value])=>value>0);
     const liveOption=reservationState.accommodationOptions.find(option=>option.id===snapshot.optionId),mediaOption={...snapshot,...liveOption,id:snapshot.optionId,name:snapshot.optionName,visual:liveOption?.visual||snapshot.visual,photos:liveOption?.photos||[]},photos=accommodationPhotos(mediaOption);
     container.hidden=false;

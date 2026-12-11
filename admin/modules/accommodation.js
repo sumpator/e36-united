@@ -62,7 +62,8 @@ function accommodationCard(item){
         <label class="admin-field"><span>Nákup / osobu / noc (Kč)</span><input min="0" name="purchasePersonNightCzk" required type="number" value="${numeric(item.purchasePersonNightCzk)}"/></label>
         <label class="admin-field"><span>Cena / osobu (Kč)</span><input min="0" name="personPriceCzk" required type="number" value="${numeric(item.personPriceCzk)}"/></label>
         <label class="admin-field"><span>Povlečení / osobu (Kč)</span><input min="0" name="beddingFeePerPersonCzk" required type="number" value="${numeric(item.beddingFeePerPersonCzk)}"/></label>
-        <label class="admin-field"><span>Taxa / osobu / noc (Kč)</span><input min="0" name="cityTaxPerPersonPerNightCzk" required type="number" value="${numeric(item.cityTaxPerPersonPerNightCzk)}"/></label>
+        <label class="admin-field"><span>Účtování místního poplatku</span><select name="cityTaxBasis"><option value="night" ${item.cityTaxBasis!=='calendar_day'?'selected':''}>Za noc</option><option value="calendar_day" ${item.cityTaxBasis==='calendar_day'?'selected':''}>Kalendářní den včetně odjezdu</option></select></label>
+        <label class="admin-field"><span>Taxa / osobu / ${item.cityTaxBasis==='calendar_day'?'kalendářní den včetně odjezdu':'noc'} (Kč)</span><input min="0" name="cityTaxPerPersonPerNightCzk" required type="number" value="${numeric(item.cityTaxPerPersonPerNightCzk)}"/></label>
         <label class="admin-check"><input name="active" type="checkbox" ${item.active?'checked':''}/><span>Aktivní nabídka</span></label>
         <button class="admin-button" data-accommodation-save type="submit">Uložit změny</button>
       </form>
@@ -89,6 +90,7 @@ export function renderAccommodation(payload){
     createForm.elements.name.placeholder=edition2027?'Zděná chatka / Hotelový apartmán':'Např. Chatka A';
     if(createForm.dataset.eventId!==adminState.selectedEventId){
       createForm.dataset.eventId=adminState.selectedEventId;
+      createForm.elements.cityTaxBasis.value=edition2027?'calendar_day':'night';
       createForm.elements.capacityPerUnit.defaultValue=adminState.selectedEventId==='united-2027'?'':'4';
     }
   }
@@ -114,7 +116,7 @@ function accommodationFormPayload(form){
     unitsTotal:Number(data.get('unitsTotal')),capacityPerUnit:Number(data.get('capacityPerUnit')),unitPriceCzk:Number(data.get('unitPriceCzk')),
     purchasePersonNightCzk:Number(data.get('purchasePersonNightCzk')),nightlyMinPeople:Number(data.get('nightlyMinPeople')),
     personPriceCzk:Number(data.get('personPriceCzk')),beddingFeePerPersonCzk:Number(data.get('beddingFeePerPersonCzk')),
-    cityTaxPerPersonPerNightCzk:Number(data.get('cityTaxPerPersonPerNightCzk')),active:data.get('active')==='on',
+    cityTaxBasis:data.get('cityTaxBasis')||'night',cityTaxPerPersonPerNightCzk:Number(data.get('cityTaxPerPersonPerNightCzk')),active:data.get('active')==='on',
   };
 }
 

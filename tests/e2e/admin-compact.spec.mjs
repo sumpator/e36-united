@@ -101,7 +101,8 @@ for(const width of [390,1600])test('COMPACT accommodation, photo actions and pop
  await page.locator('[data-reservation-drawer] [data-member-open]').click();await expect(page.locator('[data-member-dialog]')).toBeVisible();await page.locator('[data-member-close]').click();await expect(page.locator('[data-member-dialog]')).toBeHidden();await expect(page.locator('[data-payment-amount]')).toHaveValue('333');expect(c.writes).toEqual([]);clean(c);c.r.db.close();
 });
 
-test('COMPACT gallery long identity cannot widen its grid track or clip moderation actions',async({page},info)=>{
+for(const theme of ['light','dark'])test('COMPACT gallery long identity cannot widen its grid track or clip moderation actions '+theme,async({page},info)=>{
+ await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('e36UnitedAppearance',theme)},theme);
  const c=await fixture(page);c.r.db.prepare('UPDATE members SET name=? WHERE id=?').run('Alexandr Dlouhý Příjmení Člena s dalším příjmením','m');
  try{
   await page.setViewportSize({width:390,height:844});await page.goto('/admin.html?section=community&view=gallery&event=e');

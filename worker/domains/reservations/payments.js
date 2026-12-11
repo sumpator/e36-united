@@ -130,7 +130,7 @@ async function findReservationPayment(env, reservationId) {
     SELECT
       r.id, r.status, r.amount_due_czk, r.amount_paid_czk, r.payment_status,
       r.payment_vs, r.paid_at,
-      e.year AS event_year, e.currency AS payment_currency, e.payment_deadline,
+      e.year AS event_year, e.currency AS payment_currency, COALESCE(r.payment_due_at,e.payment_deadline) AS payment_deadline,
       e.payment_recipient_name, e.payment_account_display, e.payment_iban,
       e.payment_message_prefix, e.payment_test_mode
     FROM reservations r

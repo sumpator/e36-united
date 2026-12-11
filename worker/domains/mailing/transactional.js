@@ -42,7 +42,7 @@ export async function transactionalContent(env,row){
   const data=JSON.parse(p.preferences_json);return {reference:p.title,facts:[...stayFacts(resolveStay(data),data.arrival),['Posádka',data.crew],['Ubytování',data.accommodation]],url:portalLink('reservation'),next:'Teď nic neplať. Plán je nezávazný; skutečnou rezervaci odešleš samostatně po otevření registrací.'};
  }
  if(row.entity_type==='reservation'||row.entity_type==='request'){
-  const r=await one(env,`SELECT r.*,m.email,e.title,e.venue_name,e.starts_on,e.ends_on,e.year AS event_year,e.currency AS payment_currency,e.payment_deadline,e.payment_recipient_name,e.payment_account_display,e.payment_iban,e.payment_message_prefix,e.payment_test_mode,
+  const r=await one(env,`SELECT r.*,m.email,e.title,e.venue_name,e.starts_on,e.ends_on,e.year AS event_year,e.currency AS payment_currency,COALESCE(r.payment_due_at,e.payment_deadline) AS payment_deadline,e.payment_recipient_name,e.payment_account_display,e.payment_iban,e.payment_message_prefix,e.payment_test_mode,
    (SELECT member_comment FROM reservation_member_comments WHERE reservation_id=r.id) public_comment FROM reservations r JOIN members m ON m.id=r.member_id JOIN events e ON e.id=r.event_id WHERE r.id=?`,row.reservation_id);
   if(!r||r.email.toLowerCase()!==row.recipient_email.toLowerCase())return null;
   let request=null;

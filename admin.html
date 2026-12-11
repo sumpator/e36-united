@@ -207,7 +207,8 @@
                 <label class="admin-field"><span>Cena / jednotku / noc (Kč)</span><input min="0" name="unitPriceCzk" required type="number" value="0"/></label>
                 <label class="admin-field"><span>Cena / osobu (Kč)</span><input min="0" name="personPriceCzk" required type="number" value="0"/></label>
                 <label class="admin-field"><span>Povlečení / osobu (Kč)</span><input min="0" name="beddingFeePerPersonCzk" required type="number" value="0"/></label>
-                <label class="admin-field"><span>Taxa / osobu / noc (Kč)</span><input min="0" name="cityTaxPerPersonPerNightCzk" required type="number" value="0"/></label>
+                <label class="admin-field"><span>Účtování místního poplatku</span><select name="cityTaxBasis"><option value="night">Za noc</option><option value="calendar_day">Kalendářní den včetně odjezdu</option></select></label>
+                <label class="admin-field"><span>Místní poplatek / osobu (Kč)</span><input min="0" name="cityTaxPerPersonPerNightCzk" required type="number" value="0"/></label>
                 <label class="admin-check"><input checked name="active" type="checkbox"/><span>Aktivní nabídka</span></label>
                 <button class="admin-button admin-button--primary" type="submit">Přidat ubytování <span>→</span></button>
                 </form>

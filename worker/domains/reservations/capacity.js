@@ -11,7 +11,7 @@ async function listAccommodationOptions(env, eventId, activeOnly = false) {
       o.units_total, o.capacity_per_unit, ${env.ADMIN_READ?"o.purchase_person_night_czk,":""}
       o.nightly_min_people, o.unit_price_czk, o.person_price_czk,
       o.bedding_fee_per_person_czk,
-      o.city_tax_per_person_per_night_czk,
+      o.city_tax_per_person_per_night_czk, o.city_tax_basis,
       o.active, o.sort_order, o.created_at, o.updated_at,
       COALESCE(SUM(CASE WHEN r.status = 'approved' THEN ra.unit_count ELSE 0 END), 0) AS approved_units,
       COALESCE(SUM(CASE WHEN r.status = 'pending' THEN ra.unit_count ELSE 0 END), 0) AS pending_units
@@ -24,7 +24,7 @@ async function listAccommodationOptions(env, eventId, activeOnly = false) {
       o.units_total, o.capacity_per_unit, ${env.ADMIN_READ?"o.purchase_person_night_czk,":""}
       o.nightly_min_people, o.unit_price_czk, o.person_price_czk,
       o.bedding_fee_per_person_czk,
-      o.city_tax_per_person_per_night_czk,
+      o.city_tax_per_person_per_night_czk, o.city_tax_basis,
       o.active, o.sort_order, o.created_at, o.updated_at
     ORDER BY o.sort_order ASC, o.name COLLATE NOCASE ASC
   `).bind(eventId, activeOnly ? 1 : 0).all();
@@ -70,6 +70,7 @@ function mapAccommodationOption(row) {
     unitPriceCzk: Number(row.unit_price_czk || 0),
     personPriceCzk: Number(row.person_price_czk || 0),
     beddingFeePerPersonCzk: Number(row.bedding_fee_per_person_czk || 0),
+    cityTaxBasis: row.city_tax_basis || 'night',
     cityTaxPerPersonPerNightCzk: Number(row.city_tax_per_person_per_night_czk || 0),
     active: !!row.active,
     sortOrder: Number(row.sort_order || 0),

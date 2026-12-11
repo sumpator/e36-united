@@ -15,7 +15,7 @@ const eventSelect = env => `
     full_weekend_nights, saturday_only_nights, ${env.ADMIN_READ ? "admission_registered_czk" : registeredAdmissionSql("?")+" AS admission_registered_czk"}, admission_onsite_czk,
     booking_commitment_czk, booking_due_at, booking_paid_czk,
     event_end_at, starts_on, ends_on, venue_name,
-    currency, payment_deadline,
+    currency, payment_deadline, payment_due_days,
     payment_recipient_name, payment_account_display, payment_iban,
     payment_message_prefix, payment_test_mode
   FROM events
@@ -70,7 +70,7 @@ function publicAdminEvent(event) {
     bookingDueAt: event.booking_due_at || null,
     bookingPaidCzk: Number(event.booking_paid_czk || 0),
     currency: event.currency || "CZK",
-    paymentDeadline: event.payment_deadline || null,
+    paymentDeadline: event.payment_deadline || null, paymentDueDays:event.payment_due_days || null,
     eventEndAt: event.event_end_at || null,
     venueName: event.venue_name || null,
     paymentTestMode: event.payment_test_mode !== 0,

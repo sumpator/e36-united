@@ -1,7 +1,7 @@
 import {cleanDrill} from '../../admin/destinations.js';
 // SQL counterparts of the existing Admin list filters. Values are always bound.
 export const PAYMENT_STATE_SQL="CASE WHEN r.amount_paid_czk>r.amount_due_czk THEN 'overpaid' WHEN r.amount_paid_czk=r.amount_due_czk THEN CASE WHEN r.amount_due_czk=0 THEN 'not_required' ELSE 'paid' END WHEN r.amount_paid_czk>0 THEN 'underpaid' ELSE 'unpaid' END";
-export const OVERDUE_SQL="(r.status='approved' AND r.amount_due_czk>r.amount_paid_czk AND julianday(CASE WHEN length(e.payment_deadline)=10 THEN e.payment_deadline||'T23:59:59Z' ELSE e.payment_deadline END)<julianday('now'))";
+export const OVERDUE_SQL="(r.status='approved' AND r.amount_due_czk>r.amount_paid_czk AND julianday(CASE WHEN length(COALESCE(r.payment_due_at,e.payment_deadline))=10 THEN COALESCE(r.payment_due_at,e.payment_deadline)||'T23:59:59Z' ELSE COALESCE(r.payment_due_at,e.payment_deadline) END)<julianday('now'))";
 export function reservationFilterSql(filter,payments=false){
  const pay=PAYMENT_STATE_SQL,attention=`(${OVERDUE_SQL} OR r.amount_paid_czk>r.amount_due_czk)`;
  const pendingRequest="EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending')";

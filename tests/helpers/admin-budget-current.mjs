@@ -4,6 +4,12 @@
 export const normalizeSql = sql => sql.replace(/\s+/g, ' ').trim();
 export function currentBudgetSql(sql) {
   return normalizeSql(sql)
+    // Per-reservation due date and configurable fee basis: no new joins or scans.
+    .replaceAll('(SELECT payment_deadline FROM selected)','COALESCE(payment_due_at,(SELECT payment_deadline FROM selected))')
+    .replaceAll('e.payment_deadline','COALESCE(r.payment_due_at,e.payment_deadline)')
+    .replaceAll('COALESCE(r.payment_due_at,e.payment_deadline),','COALESCE(r.payment_due_at,e.payment_deadline) AS payment_deadline,')
+    .replaceAll('currency, payment_deadline,','currency, payment_deadline, payment_due_days,')
+    .replaceAll('o.city_tax_per_person_per_night_czk,','o.city_tax_per_person_per_night_czk, o.city_tax_basis,')
     .replaceAll('o.units_total, o.capacity_per_unit, o.unit_price','o.units_total, o.capacity_per_unit, o.purchase_person_night_czk, o.unit_price')
     .replaceAll('o.unit_price_czk, o.person_price_czk', 'o.nightly_min_people, o.unit_price_czk, o.person_price_czk')
     .replace('SELECT id, year, registration_status', 'SELECT id, year, title, registration_status')

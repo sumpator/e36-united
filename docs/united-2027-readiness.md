@@ -15,34 +15,36 @@ Hosté se rovnoměrně rozdělí do nejmenšího potřebného počtu jednotek. N
 
 | Skuteční hosté | Chatka, 1 noc včetně poplatků | Apartmán, 1 noc včetně poplatků |
 |---|---:|---:|
-| 1 | 1 436 Kč | 3 236 Kč |
-| 2 | 1 512 Kč | 3 312 Kč |
-| 3 | 2 268 Kč | 3 388 Kč |
-| 4 | 3 024 Kč | 3 464 Kč |
-| 5 | 3 780 Kč (dvě jednotky) | 4 330 Kč |
+| 1 | 1 451 Kč | 3 251 Kč |
+| 2 | 1 542 Kč | 3 342 Kč |
+| 3 | 2 313 Kč | 3 433 Kč |
+| 4 | 3 084 Kč | 3 524 Kč |
+| 5 | 3 855 Kč (dvě jednotky) | 4 405 Kč |
 
-**Poplatky jsou podmíněné nastavením:** 61 Kč za hosta jednou za pobyt a 15 Kč za hosta a noc. [Ceník kempu](https://www.zbraslavice.eu/cenik-aktualni-rok/) uvádí lůžkoviny za pobyt, ale místní poplatek za **kalendářní den**. Nedokládá, zda se započítává den odjezdu. Částka 2 902 Kč za dvě osoby / dvě noci proto ověřuje dosavadní nastavení za noc, nikoli schválený výklad kalendářních dnů. Před placenými rezervacemi musí pořadatel tento rozdíl vyřešit.
+**Potvrzeno pořadatelem 11. 12. 2026:** lůžkoviny 61 Kč za skutečného hosta jednou za pobyt; místní poplatek 15 Kč za každý kalendářní den **včetně odjezdu**. Jedna noc tedy zahrnuje dva dny, dvě noci tři dny. Ubytování dvou osob v chatce na dvě noci stojí **2 932 Kč**. Historických 2 902 Kč zůstává pouze podmíněnou kontrolou starého nastavení za noc. [Ceník kempu](https://www.zbraslavice.eu/cenik-aktualni-rok/) uvádí lůžkoviny za pobyt a místní poplatek za kalendářní den; nejasnost odjezdu vyřešilo přímé rozhodnutí pořadatele.
+
+Potvrzená kapacita: **20 zděných chatek a 5 hotelových apartmánů**, tedy nejvýše 80 + 25 ubytovaných. Nejde o schválenou kapacitu aut nebo jednodenních návštěvníků.
 
 Vstupné se přičte jednou za auto: registrace do 31. 1. 2027 včetně 500 Kč, od 1. 2. 600 Kč, na místě 800 Kč. Rozhoduje okamžik registrace v českém čase; pozdější přihlášení či schválení sazbu nemění.
 
 | Nezávislý kontrolní scénář | Ubytování | Vstupné | Celkem |
 |---|---:|---:|---:|
-| Pá–So, 2 hosté, chatka, leden | 1 512 Kč | 500 Kč | **2 012 Kč** |
-| Pá–So, 2 hosté, chatka, únor | 1 512 Kč | 600 Kč | **2 112 Kč** |
-| Pá–Ne, 2 hosté, chatka, leden | 2 902 Kč | 500 Kč | **3 402 Kč** |
-| Pá–So, 1 host, chatka, leden | 1 436 Kč | 500 Kč | **1 936 Kč** |
-| Pá–So, 4 hosté, chatka, leden | 3 024 Kč | 500 Kč | **3 524 Kč** |
-| Pá–So, 5 hostů, dvě chatky, leden | 3 780 Kč | 500 Kč | **4 280 Kč** |
-| Pá–So, 1 host, apartmán, leden | 3 236 Kč | 500 Kč | **3 736 Kč** |
-| Pá–So, 5 hostů, apartmán, leden | 4 330 Kč | 500 Kč | **4 830 Kč** |
+| Pá–So, 2 hosté, chatka, leden | 1 542 Kč | 500 Kč | **2 042 Kč** |
+| Pá–So, 2 hosté, chatka, únor | 1 542 Kč | 600 Kč | **2 142 Kč** |
+| Pá–Ne, 2 hosté, chatka, leden | 2 932 Kč | 500 Kč | **3 432 Kč** |
+| Pá–So, 1 host, chatka, leden | 1 451 Kč | 500 Kč | **1 951 Kč** |
+| Pá–So, 4 hosté, chatka, leden | 3 084 Kč | 500 Kč | **3 524 Kč** |
+| Pá–So, 5 hostů, dvě chatky, leden | 3 855 Kč | 500 Kč | **4 355 Kč** |
+| Pá–So, 1 host, apartmán, leden | 3 251 Kč | 500 Kč | **3 751 Kč** |
+| Pá–So, 5 hostů, apartmán, leden | 4 405 Kč | 500 Kč | **4 905 Kč** |
 
 Očekávané částky v testech vycházejí ze schválených čísel nezávisle na cenové funkci. Prohlížečové scénáře porovnávají veřejný Planner, formulář po přihlášení, skutečný handler, SQLite zápis, schválení, administraci, předpis platby, generovaný e-mail a opětovné načtení. Původní auditní sazby a regresní případy 1 460 / 2 300 Kč zůstávají odděleně.
 
 ## Strava, finance a konfigurace
 
-Strava zůstává u rezervace a plateb, nikoli v Weekend Planneru. Snídaně 150 Kč, oběd 164 Kč, večeře 142 Kč. Cenová operace připraví jídla jako **nedostupná**; dny, uzávěrky a splatnost nejsou domyšlené.
+Strava zůstává u rezervace a plateb, nikoli v Weekend Planneru. Snídaně 150 Kč, oběd 164 Kč, večeře 142 Kč. Nabídka: sobota 12. 6. snídaně, oběd a večeře; neděle 13. 6. pouze snídaně. Objednání do 31. 5. 2027 včetně českého času (uzavření 31. 5. ve 22:00 UTC). Splatnost je 14 dní od potvrzení konkrétní rezervace; ukládá se při prvním schválení a změna stravy, poznámky ani nastavení ročníku ji nepřepisuje.
 
-Izolovaná zkouška skutečných handlerů ověřila: zaplacený základ 3 402 Kč; odebrání zaplacené porce = přeplatek 142 Kč; zaznamenané vrácení = vyrovnaná rezervace; přidání dvou večeří správcem = doplatek 284 Kč. QR dekódované ze skutečného obrázku obsahuje pouze tento doplatek, správný účet a původní variabilní symbol. Kuchyň obsahuje dvě porce; zrušená rezervace v součtu není. Kontroly zahrnují souběžnou změnu, cizí rezervaci a neaktivního člena.
+Izolovaná zkouška skutečných handlerů ověřila: zaplacený základ 3 432 Kč; odebrání zaplacené porce = přeplatek 142 Kč; zaznamenané vrácení = vyrovnaná rezervace; přidání dvou večeří správcem = doplatek 284 Kč. QR dekódované ze skutečného obrázku obsahuje pouze tento doplatek, správný účet a původní variabilní symbol. Kuchyň obsahuje dvě porce; zrušená rezervace v součtu není. Kontroly zahrnují souběžnou změnu, cizí rezervaci a neaktivního člena.
 
 Pořadatel: United Classic Cars, z.s., IČO 30216761. Telefon +420 605 561 912 a +420 774 163 000. Fio banka 3636363601/2010, IBAN CZ0220100000003636363601. Datum, kalendáře, web, portál a potvrzení používají konfiguraci ročníku. Registrace zůstávají zavřené.
 
@@ -68,7 +70,9 @@ Zkouška čistého startu obnovila říjnový export do paměťové SQLite, zach
 
 ## Produkce — skutečně zjištěný stav
 
-Čtení Cloudflare a Firebase přes již přihlášený prohlížeč 11. 12. 2026 funguje. CLI přístup není obnoven: Wrangler hlásí neplatné obnovení přihlášení, Firebase CLI nemá přihlášený účet. Produkční admin stránka vyžaduje přihlášení. Firebase identita majitele existuje a odpovídající D1 profil má `admin / active`, ale D1 `email_verified=0`; čerstvé skutečné přihlášení a účinná role po něm zatím nejsou prokázány.
+Čtení Cloudflare a Firebase přes přihlášený Chrome 11. 12. 2026 funguje. Také skutečná relace majitele **jos.dolezel@gmail.com** prošla opětovným načtením produkční administrace; server v 15:26:29 Praha vrátil aktuální administrátorská data. Identita odpovídá dříve spárovanému Firebase UID a aktivní roli admin v D1 (soukromý inventář). Obnova relace sama o sobě nedokládá ověření e-mailové adresy, D1 při inventáři uváděla email_verified=0.
+
+Úplný export zatím blokuje přístup pro zálohování: CLI přihlášení není platné; prověřené konzole nemají úplný export D1 a obnovitelných Auth identit. Automatická kontrola odmítla OAuth Wrangleru s právy d1:write/workers:write jako širší přístup než read-only inventář. Tento požadavek se neobchází. Uživatel nemusí nic spouštět v PowerShellu.
 
 Worker **2e92d1de**, 100 % provozu, nasazen 3. 11. 2026 12:46:22 UTC (13:46:22 Praha), zpráva nasazení odkazuje na `215d91d522f242ebc26c7e55d743b489a5547645`. To není tato pracovní větev. Přímé HTTP čtení produkčních vstupů `main.js`, `member.js` a `admin.js` doložilo shodu jejich Git blob otisků s `origin/main` `17af00e058ad55d5204b64cccc65cefb563661d7`; nejde o tuto pracovní větev. Porovnány byly tyto tři soubory, nikoli celý statický deployment.
 
@@ -95,17 +99,15 @@ Chybí nový konzistentní export D1, obnovitelný export Firebase Auth, kopie v
 
 ## Jediný seznam rozhodnutí a chybějících podkladů
 
-1. Počty dostupných zděných chatek a hotelových apartmánů pro 2027. Maxima 4 a 5 osob jsou již schválená.
-2. Výklad 15 Kč za kalendářní den: počítá se i den odjezdu? Potvrdit použití lůžkovin 61 Kč jednou za pobyt. Do vyjasnění neotvírat placené rezervace.
-3. Dostupná jídla po dnech, jejich uzávěrky, splatnost a povolení skutečných plateb (platební testovací režim).
-4. Schválení informace o údajích: sídlo a kontaktní místo správce; účely a právní tituly veřejných profilů/fotografií a kampaní; lhůty uchování včetně záloh; zpracovatelé, předání mimo EHP a měření otevření.
-5. Obnovení CLI přihlášení Cloudflare/Firebase a skutečné přihlášení majitele do administrace pro dokončení záloh, obnovy a potvrzení zachovávaného UID.
-6. Klasifikace evidovaných 4 200 Kč, tří veřejných členských snímků a LIVE historie; po aktuální záloze předložit jmenovitý seznam identit a přesné klíče objektů k samostatnému schválení resetu.
+1. Schválit informaci o údajích: sídlo a kontaktní místo správce; účely a právní tituly veřejných profilů/fotografií a kampaní; lhůty uchování včetně záloh; zpracovatelé, předání mimo EHP a měření otevření.
+2. Dokončit oprávněný přístup k úplnému exportu D1, Firebase Auth a R2 a provést aktuální společnou obnovu. Přihlášený majitel a UID jsou doloženi; inventář sám není obnovitelná záloha.
+3. Klasifikovat evidovaných 4 200 Kč, tři veřejné členské snímky a LIVE historii. Po záloze předložit jmenovitý seznam identit a přesné klíče objektů ke schválení resetu.
+4. Samostatně rozhodnout o nasazení, skutečných platbách (vypnutí platebního testovacího režimu) a otevření rezervací. Kapacita ubytování, kalendářní poplatek, jídla, uzávěrka a 14denní splatnost již jsou potvrzeny.
 
 ## Pořadí vydání
 
 1. Dokončit výše uvedené přístupy a ověřit aktuální zálohu; schválit text informace před náborem.
-2. Po samostatném schválení nasazení aplikovat chybějící migrace na základě aktuálního `schema_migrations`, včetně prosincových tarifů/služeb a `2026-12-11-purchase-snapshot.sql`. Poté cenovou operaci `united-2027-tariffs.sql`; nedoplňovat testovací kapacity.
+2. Po samostatném schválení nasazení aplikovat chybějící migrace na základě aktuálního `schema_migrations`, včetně prosincových tarifů/služeb, `2026-12-11-purchase-snapshot.sql` a `2026-12-11-operation-settings.sql`. Poté cenovou operaci `united-2027-tariffs.sql`; použít potvrzených 20 chatek a 5 apartmánů.
 3. Nasadit výsledný ověřený Worker a statický web jako související vydání. `united-2027-publish-closed.sql` zveřejní termín se zavřenou předběžnou i ostrou registrací a vypnutým LIVE. Transport ani Merch nepřepínat.
 4. Reset provést pouze po schválení přesného manifestu a úspěšné obnově. Otevření registrací je další samostatné rozhodnutí až po kapacitách, poplatcích, stravě a platbách.
 
@@ -116,3 +118,8 @@ Lokální ověření: úplná sada Node 704/704; následné cílené kontroly up
 CI #186: Firefox 281/283, dvě selhání galerie při 390 px a dvojnásobném písmu. Uložená geometrie z trace doložila odkaz `.youtube-channel-link` široký 377,8 px s pravým okrajem 391,8 px. Příčina: `flex:0 0 auto` zakazoval zmenšení odkazu uvnitř užšího kontejneru. Oprava povoluje zmenšení a zalomení; cílené kontroly hranic odkazu doplňují původní nezměněnou kontrolu šířky stránky. Chromium/WebKit po opravě 8/8. Výsledná CI musí ověřit i Firefox.
 
 CI #186 dále: Chromium 679/682 a WebKit 418/421. Kromě stejného přesahu galerie oba odhalily posun párových sekcí administrace o 120,6875 px. Nový text rozdělení jednotek byl přímým potomkem gridu a změnil pořadí používané pravidly `nth-child`. Text nyní patří dovnitř sekce ubytování; kontakty a ovládání stravy jsou uvnitř sekce financí. Původní scénář prošel po opravě 2/2; nové rozložení 2027 v obou motivech 4/4; cenové průchody 2027 v Chromium/WebKit 16/16. Kontroly původní geometrie ani neočekávaných chyb se nezmírnily.
+
+
+Doplnění po rozhodnutí pořadatele: 705/705 Node testů, 16/16 cenových průchodů Chromium/WebKit. Explicitní test porovnává sklady 20/5, jednonocní tabulku všech obsazeností, tři kalendářní dny při dvou nocích, uzávěrku těsně před/na české půlnoci a splatnost potvrzenou na hranici 31. 1./1. 2. Ta je shodná v D1, QR, portálu, administraci a e-mailu a nemění se při editaci stravy.
+
+CI #188: Node 704/704, Firefox 283/283 a WebKit 423/423 prošly. Chromium 683/684: geometrie z trace zachytila výšku mobilních moderačních tlačítek 43,99993896484375 px při CSS min-height 44 px a desetinných souřadnicích karty. Mobilní hit area nyní má minimum 46 × 46 px; původní kontrola >=44 px a hranice karty zůstávají. Oba motivy v Chromium/WebKit po změně 4/4. Nové provozní nastavení a tato oprava vyžadují novou finální CI nad společným commitem.

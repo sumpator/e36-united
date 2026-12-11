@@ -11,8 +11,8 @@ WITH selected AS (
 ), r AS (
  SELECT reservations.*,
    (status='approved' AND amount_due_czk>amount_paid_czk AND
-    (SELECT payment_deadline FROM selected) IS NOT NULL AND
-    julianday(CASE WHEN length((SELECT payment_deadline FROM selected))=10 THEN (SELECT payment_deadline FROM selected)||'T23:59:59Z' ELSE (SELECT payment_deadline FROM selected) END)<julianday(?)) AS overdue
+    COALESCE(payment_due_at,(SELECT payment_deadline FROM selected)) IS NOT NULL AND
+    julianday(CASE WHEN length(COALESCE(payment_due_at,(SELECT payment_deadline FROM selected)))=10 THEN COALESCE(payment_due_at,(SELECT payment_deadline FROM selected))||'T23:59:59Z' ELSE COALESCE(payment_due_at,(SELECT payment_deadline FROM selected)) END)<julianday(?)) AS overdue
  FROM reservations WHERE event_id=(SELECT id FROM selected)
 ), occupancy AS (
  SELECT o.id, o.name, o.kind, o.inventory_mode, o.units_total, o.capacity_per_unit,
@@ -136,8 +136,8 @@ SELECT
   COUNT(CASE WHEN pending_request.request_type='cancellation' THEN 1 END) AS approval_cancellations,
   COUNT(CASE WHEN r.status='pending' OR pending_request.id IS NOT NULL THEN 1 END) AS approval_total,
   COUNT(CASE WHEN r.status='pending' OR pending_request.id IS NOT NULL OR r.amount_paid_czk>r.amount_due_czk OR
-    (r.status='approved' AND r.amount_due_czk>r.amount_paid_czk AND e.payment_deadline IS NOT NULL AND
-      julianday(CASE WHEN length(e.payment_deadline)=10 THEN e.payment_deadline||'T23:59:59Z' ELSE e.payment_deadline END)<julianday((SELECT generated_at FROM runtime)))
+    (r.status='approved' AND r.amount_due_czk>r.amount_paid_czk AND COALESCE(r.payment_due_at,e.payment_deadline) IS NOT NULL AND
+      julianday(CASE WHEN length(COALESCE(r.payment_due_at,e.payment_deadline))=10 THEN COALESCE(r.payment_due_at,e.payment_deadline)||'T23:59:59Z' ELSE COALESCE(r.payment_due_at,e.payment_deadline) END)<julianday((SELECT generated_at FROM runtime)))
     THEN 1 END) AS attention_total,
   (SELECT json_group_array(json_object('id',id,'memberId',member_id,'memberName',name,'memberNickname',nickname,'year',year,'type',request_type,'activityAt',activity_at)) FROM reservation_preview) AS reservation_previews_json,
   (SELECT json_group_array(json_object('id',id,'memberId',member_id,'memberName',name,'memberNickname',nickname,'year',year,'attendanceStatus',attendance_status,'showShineStatus',sns_status,'activityAt',submitted_at)) FROM history_preview) AS history_previews_json,
