@@ -102,6 +102,30 @@ test('CONFIRMED reservation notes save independently, clear cleanly and keep his
  }finally{c.r.db.close()}
 });
 
+for(const theme of ['light','dark'])test(`2027 reservation services preserve paired detail layout ${theme}`,async({page},info)=>{
+ await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('e36UnitedAppearance',theme)},theme);
+ const c=await commandFixture(page);
+ c.r.db.exec("INSERT INTO events(id,year,title,starts_on,ends_on) VALUES('united-2027',2027,'United 2027','2027-06-11','2027-06-13'); UPDATE reservations SET event_id='united-2027' WHERE id='r'");
+ try{
+  await page.goto('/admin.html?section=reservations&event=united-2027');
+  await page.locator('[data-reservation-open="r"]').last().click();
+  const drawer=page.locator('[data-reservation-drawer]'),grid=drawer.locator('.admin-reservation-drawer-grid');
+  await expect(grid.locator('> section')).toHaveCount(8);
+  await expect(grid.locator('> :not(section)')).toHaveCount(0);
+  await expect(grid.locator('.admin-drawer-accommodation [data-unit-allocation]')).toContainText('2 osoby');
+  await expect(drawer.locator('.admin-payment-editor [data-meal-actions]')).toBeVisible();
+  await expect(drawer.locator('.admin-payment-editor')).toContainText('30216761');
+  const rows=await grid.locator('> section').evaluateAll(sections=>sections.map(section=>{const r=section.getBoundingClientRect();return {y:r.y,height:r.height}}));
+  for(let i=0;i<rows.length;i+=2){expect(Math.abs(rows[i].y-rows[i+1].y)).toBeLessThanOrEqual(1);expect(Math.abs(rows[i].height-rows[i+1].height)).toBeLessThanOrEqual(1)}
+  await drawer.locator('.admin-reservation-drawer-panel').evaluate(panel=>panel.scrollTop=0);
+  await page.screenshot({path:info.outputPath('2027-reservation-desktop.png')});
+  await page.setViewportSize({width:390,height:844});
+  expect(await drawer.locator('.admin-reservation-drawer-panel').evaluate(panel=>panel.scrollWidth<=panel.clientWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('2027-reservation-mobile.png')});
+  clean(c);
+ }finally{c.r.db.close()}
+});
+
 function holdResponse(c,predicate){const b=barrier();c.response=async({request,response})=>{if(predicate(request)){b.arrive();await b.gate;}return response};return b;}
 const article=page=>page.locator('[data-reservation-drawer-content] article');
 const approved=page=>page.locator('[data-review-action="approved"]');

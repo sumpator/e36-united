@@ -76,7 +76,7 @@ D1: `e36-united-db`, EU / Eastern Europe, cca 1,51 MB. Všech sedm ročníků m�
 
 | Oblast | Aktuální zjištěný rozsah | Navrhovaný osud — zatím neprovedeno |
 |---|---|---|
-| Identity a profily | Firebase 21 identit; D1 20 profilů | Zachovat ověřenou identitu majitele; kandidáti k odstranění 20 ostatních identit a 19 ostatních profilů. Rozdíl mezi Auth a D1 musí být jmenovitě spárován. |
+| Identity a profily | Firebase 21 identit; D1 20 profilů | Zachovat ověřenou identitu majitele; kandidáti k odstranění 20 ostatních identit a 19 ostatních profilů. Porovnáním UID spárováno všech 20 profilů; jedna další Auth identita nemá profil. Jmenovitý soupis je v soukromém předání. |
 | Osobní data včetně majitele | 15 aut, 14 fotografií aut, 26 dokladů historie, 26 nároků historie, 29 bodových záznamů, 20 QR identit, 21 onboardingů, 5 rozepsaných plánů | Vyčistit osobní testovací historii, ne definice rolí/bodů/odznaků. |
 | Rezervace | 2 schválené, 12 předběžných, 14 změnových žádostí, 2 komentáře, 22 předání Planneru | Kandidáti k vyčištění až po vyřešení financí a seznamu vlastníků. |
 | Finance | Platební kniha 0 řádků, ale rezervace obsahuje **uhrazeno 4 200 Kč**, předpis 2 280 Kč; druhá má předpis 2 670 Kč, uhrazeno 0 Kč | Není pravda, že nejsou žádné úhrady. Částku 4 200 Kč a případný přeplatek 1 920 Kč musí pořadatel klasifikovat. Do té doby nic finančního neodstraňovat. |
@@ -114,3 +114,5 @@ Výsledek jediné finální CI a výsledný commit jsou součástí předání v
 Lokální ověření: úplná sada Node 704/704; následné cílené kontroly upravených konfigurací a oprávnění prošly. WebKit: 38/38 scénářů fotografií, přezdívek a veřejné navigace; cenové průchody a opravené scénáře auditu prošly v Chromium/WebKit. Lokální Firefox selhává už při otevření prázdné stránky v Playwrightu (stejně po novém stažení runtime), ještě před načtením aplikace; ověření Firefoxu musí dodat standardní linuxová CI bez vypnutí kontrol.
 
 CI #186: Firefox 281/283, dvě selhání galerie při 390 px a dvojnásobném písmu. Uložená geometrie z trace doložila odkaz `.youtube-channel-link` široký 377,8 px s pravým okrajem 391,8 px. Příčina: `flex:0 0 auto` zakazoval zmenšení odkazu uvnitř užšího kontejneru. Oprava povoluje zmenšení a zalomení; cílené kontroly hranic odkazu doplňují původní nezměněnou kontrolu šířky stránky. Chromium/WebKit po opravě 8/8. Výsledná CI musí ověřit i Firefox.
+
+CI #186 dále: Chromium 679/682 a WebKit 418/421. Kromě stejného přesahu galerie oba odhalily posun párových sekcí administrace o 120,6875 px. Nový text rozdělení jednotek byl přímým potomkem gridu a změnil pořadí používané pravidly `nth-child`. Text nyní patří dovnitř sekce ubytování; kontakty a ovládání stravy jsou uvnitř sekce financí. Původní scénář prošel po opravě 2/2; nové rozložení 2027 v obou motivech 4/4; cenové průchody 2027 v Chromium/WebKit 16/16. Kontroly původní geometrie ani neočekávaných chyb se nezmírnily.
