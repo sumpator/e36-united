@@ -33,7 +33,7 @@ Vstupné se přičte jednou za auto: registrace do 31. 1. 2027 včetně 500 Kč,
 | Pá–So, 2 hosté, chatka, únor | 1 542 Kč | 600 Kč | **2 142 Kč** |
 | Pá–Ne, 2 hosté, chatka, leden | 2 932 Kč | 500 Kč | **3 432 Kč** |
 | Pá–So, 1 host, chatka, leden | 1 451 Kč | 500 Kč | **1 951 Kč** |
-| Pá–So, 4 hosté, chatka, leden | 3 084 Kč | 500 Kč | **3 524 Kč** |
+| Pá–So, 4 hosté, chatka, leden | 3 084 Kč | 500 Kč | **3 584 Kč** |
 | Pá–So, 5 hostů, dvě chatky, leden | 3 855 Kč | 500 Kč | **4 355 Kč** |
 | Pá–So, 1 host, apartmán, leden | 3 251 Kč | 500 Kč | **3 751 Kč** |
 | Pá–So, 5 hostů, apartmán, leden | 4 405 Kč | 500 Kč | **4 905 Kč** |
@@ -66,13 +66,13 @@ Doplňková nalezená chyba: změna pouhé poznámky mohla po úpravě ceníku p
 | Fotografie a veřejná navigace | Zachovány opravy životnosti blob URL, jednoho sdíleného požadavku, odloženého načtení garáže a rozlišení navigací přerušených požadavků. |
 | Role | Skutečný Worker s ověřeným testovacím tokenem: host 401, člen jen vlastní data, cizí rezervace 404, administrační akce člena 403; správce může upravit stravu a číst kuchyň. |
 
-Zkouška čistého startu obnovila říjnový export do paměťové SQLite, zachovala jediného správce a odstranila osobní testovací historii. Následně proběhlo vytvoření nového účtu, ověřovací e-mail a přihlášení proti **lokálnímu Firebase Auth emulátoru**, rezervace, strava, úhrady, potvrzení a skutečné dekódování QR. Nový účet má roli člena, nulové body, základní úroveň 316i a odznak UNITED MEMBER. Žádné skutečné e-maily se kvůli testu neposílaly.
+Zkouška čistého startu nejprve obnovila říjnový export a následně i aktuální export z 11. 12. 2026 do oddělené SQLite, zachovala jediného správce a odstranila osobní testovací historii. Následně proběhlo vytvoření nového účtu, ověřovací e-mail a přihlášení proti **lokálnímu Firebase Auth emulátoru**, rezervace, strava, úhrady, potvrzení a skutečné dekódování QR. Nový účet má roli člena, nulové body, základní úroveň 316i a odznak UNITED MEMBER. Žádné skutečné e-maily se kvůli testu neposílaly.
 
 ## Produkce — skutečně zjištěný stav
 
 Čtení Cloudflare a Firebase přes přihlášený Chrome 11. 12. 2026 funguje. Také skutečná relace majitele **jos.dolezel@gmail.com** prošla opětovným načtením produkční administrace; server v 15:26:29 Praha vrátil aktuální administrátorská data. Identita odpovídá dříve spárovanému Firebase UID a aktivní roli admin v D1 (soukromý inventář). Obnova relace sama o sobě nedokládá ověření e-mailové adresy, D1 při inventáři uváděla email_verified=0.
 
-Úplný export zatím blokuje přístup pro zálohování: CLI přihlášení není platné; prověřené konzole nemají úplný export D1 a obnovitelných Auth identit. Automatická kontrola odmítla OAuth Wrangleru s právy d1:write/workers:write jako širší přístup než read-only inventář. Tento požadavek se neobchází. Uživatel nemusí nic spouštět v PowerShellu.
+Po schválení dočasného přístupu vznikl aktuální export D1 a kopie všech 91 médií. Omezený R2 token byl po ověření odvolán; izolované přihlášení Wrangleru odhlášeno. Firebase Auth export stále chybí: jeho souhlas požaduje zobrazení a správu všech Firebase dat a nastavení. Automatická kontrola tento konkrétní širší rozsah odmítla; čeká se na výslovné rozhodnutí uživatele. Uživatel nemusí spouštět žádné příkazy.
 
 Worker **2e92d1de**, 100 % provozu, nasazen 3. 11. 2026 12:46:22 UTC (13:46:22 Praha), zpráva nasazení odkazuje na `215d91d522f242ebc26c7e55d743b489a5547645`. To není tato pracovní větev. Přímé HTTP čtení produkčních vstupů `main.js`, `member.js` a `admin.js` doložilo shodu jejich Git blob otisků s `origin/main` `17af00e058ad55d5204b64cccc65cefb563661d7`; nejde o tuto pracovní větev. Porovnány byly tyto tři soubory, nikoli celý statický deployment.
 
@@ -93,14 +93,18 @@ D1: `e36-united-db`, EU / Eastern Europe, cca 1,51 MB. Všech sedm ročníků m�
 
 ### Záloha a obnova
 
-Doložená obnovitelná kopie D1 je **31. 10. 2026**, SHA-256 `440284a06f1e136f128aee1e99b5ea3f9bd2ea349c48e498d3f21ecba165964b`. Její integrita, cizí klíče, obnova a čistý průchod s aktuálními sazbami byly ověřeny izolovaně. **Není to aktuální záloha celé produkce.** Má 18 profilů, 16 příspěvků a 2 mediální řádky Merche, zatímco produkce nyní 20 / 18 / 11.
+**Aktuální D1 export z 11. 12. 2026** má 560 943 bajtů, SHA-256 `e5804212e26bdb7cac3399690456adec740f311f23350321af34221c6d1243c8`. Obnova do samostatné SQLite prošla kontrolou integrity i cizích klíčů. Obsahuje 67 aplikačních tabulek (68 včetně interní `sqlite_sequence`). Na této aktuální kopii prošla také izolovaná zkouška čistého startu s jediným správcem a celý nový členský průchod: lokální Auth ověření, rezervace, strava, úhrady, zachycené potvrzení a skutečně dekódované QR. Jde o nový testovací Auth účet, nikoli obnovu produkčních Auth identit.
 
-Chybí nový konzistentní export D1, obnovitelný export Firebase Auth, kopie všech 91 R2 objektů včetně manifestu a otisků a zkouška jejich společné obnovy. Prohlížečový inventář nenahrazuje zálohu. Produkční reset proto **není připraven ke schválení ani provedení**; výše uvedená tabulka je aktuální rozsah pro dopracování, nikoli prováděcí příkaz.
+**R2:** staženo 91 objektů, 71 560 699 bajtů. Každý má otisk SHA-256 a metadata; do samostatného místního adresáře byla obnovena další kopie a všech 91 otisků souhlasí. Všech 91 obrázků prošlo kontrolou dekódování. Vazby zahrnují 87 přímých databázových klíčů a čtyři odvozené klíče titulních fotografií ubytování: žádný chybějící ani neodkazovaný objekt. Skutečné aplikační handlery nad obnovenou D1 a médii vrátily shodné bajty a MIME pro všech 73 fotografií ubytování, aut, členské galerie a osobních dokladů; ověřeny také privátní hlavičky. Zbývajících 18 objektů Merche/LIVE má ověřenou kopii a dekódování. Nejde o obnovu do nového cloudového R2 bucketu.
+
+Soukromá záloha obsahuje D1 SQL, média, manifest s otisky, vazby na databázi, výsledky obnovy a přesný návrh osudu všech databázových řádků a R2 klíčů. Osobní data ani záloha nepatří do veřejného repozitáře.
+
+**Stále chybí obnovitelný export Firebase Auth včetně heslových hashů, solí a parametrů a jeho izolovaná obnova.** Současná záloha proto není označena za úplnou zálohu produkce. Reset zůstává zastaven před prvním destruktivním krokem. Jmenovitý soupis identit a médií je návrh ke klasifikaci; není schválením odstranění skutečných úhrad, veřejných fotografií nebo LIVE historie.
 
 ## Jediný seznam rozhodnutí a chybějících podkladů
 
 1. Schválit informaci o údajích: sídlo a kontaktní místo správce; účely a právní tituly veřejných profilů/fotografií a kampaní; lhůty uchování včetně záloh; zpracovatelé, předání mimo EHP a měření otevření.
-2. Dokončit oprávněný přístup k úplnému exportu D1, Firebase Auth a R2 a provést aktuální společnou obnovu. Přihlášený majitel a UID jsou doloženi; inventář sám není obnovitelná záloha.
+2. Dokončit schválený export a izolovanou obnovu Firebase Auth. Aktuální D1 a R2 záloha a jejich obnova již prošly; přihlášený majitel a UID jsou doloženi.
 3. Klasifikovat evidovaných 4 200 Kč, tři veřejné členské snímky a LIVE historii. Po záloze předložit jmenovitý seznam identit a přesné klíče objektů ke schválení resetu.
 4. Samostatně rozhodnout o nasazení, skutečných platbách (vypnutí platebního testovacího režimu) a otevření rezervací. Kapacita ubytování, kalendářní poplatek, jídla, uzávěrka a 14denní splatnost již jsou potvrzeny.
 
@@ -123,3 +127,12 @@ CI #186 dále: Chromium 679/682 a WebKit 418/421. Kromě stejného přesahu gale
 Doplnění po rozhodnutí pořadatele: 705/705 Node testů, 16/16 cenových průchodů Chromium/WebKit. Explicitní test porovnává sklady 20/5, jednonocní tabulku všech obsazeností, tři kalendářní dny při dvou nocích, uzávěrku těsně před/na české půlnoci a splatnost potvrzenou na hranici 31. 1./1. 2. Ta je shodná v D1, QR, portálu, administraci a e-mailu a nemění se při editaci stravy.
 
 CI #188: Node 704/704, Firefox 283/283 a WebKit 423/423 prošly. Chromium 683/684: geometrie z trace zachytila výšku mobilních moderačních tlačítek 43,99993896484375 px při CSS min-height 44 px a desetinných souřadnicích karty. Mobilní hit area nyní má minimum 46 × 46 px; původní kontrola >=44 px a hranice karty zůstávají. Oba motivy v Chromium/WebKit po změně 4/4. Nové provozní nastavení a tato oprava vyžadují novou finální CI nad společným commitem.
+
+
+## Výsledná CI a hranice závěru
+
+Aplikační commit `64d9ca45d4f6f0eb800a2891d87e8aa4169bd258`, [CI #189](https://github.com/sumpator/e36-united/actions/runs/48805258117): Node 705/705, Chromium 685/685, Firefox 283/283 a WebKit 424/424. Všechny joby včetně souhrnného výsledku jsou úspěšné. Pages ani produkční Worker se touto CI nenasazovaly.
+
+První pokus WebKitu skončil 423/424; jediný neúspěch byl snímek profilu v galerii (`member-club-profiles.spec.mjs`). Uložený trace obsahuje `Target crashed`. Čtyři vzorky před pádem měly stejnou geometrii dialogu (x 240, y 122.140625, šířka 960, výška 735.71875), scrollY 4335 a oba obrázky dokončené s naturalWidth 266. Záznam nepodporuje chybu rozložení ani nehotový obrázek; přesný důvod nativního pádu procesu však neobsahuje. Opakován byl pouze tento neúspěšný job nad nezměněným commitem; úspěšné joby se neopakovaly a žádná kontrola se neoslabila. Lokální opakování na Windows nedokončilo závěrečný úklid runneru, a proto se nepočítá jako úspěšná opakovaná zkouška.
+
+Následné změny tohoto dokumentu pouze aktualizují zálohu, výsledky a opravují překlep v součtu čtyř hostů (3 084 + 500 = 3 584 Kč; aplikační test již očekával správných 3 584). Aplikace, konfigurace ani testy se od úspěšné CI #189 nemění. Poslední dokumentační commit se ověřuje standardní CI s pravdivě deklarovaným dokumentačním dopadem.
