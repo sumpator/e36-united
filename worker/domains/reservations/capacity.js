@@ -1,3 +1,4 @@
+import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { accommodationMediaMetadata, hydrateAccommodationMedia, listAccommodationGalleryRows } from "../accommodation.js";
 import { json } from "../../http/responses.js";
 import { mapAccommodationSnapshot } from "./pricing.js";
@@ -27,7 +28,7 @@ async function listAccommodationOptions(env, eventId, activeOnly = false) {
       o.active, o.sort_order, o.created_at, o.updated_at
     ORDER BY o.sort_order ASC, o.name COLLATE NOCASE ASC
   `).bind(eventId, activeOnly ? 1 : 0).all();
-  const options = (rows.results || []).map(mapAccommodationOption);
+  const options = (rows.results || []).map(row=>({...row,active:row.active&&offeredAccommodation(eventId,row)?1:0})).filter(row=>!activeOnly||row.active).map(mapAccommodationOption);
   return hydrateAccommodationMedia(env, eventId, options);
 }
 

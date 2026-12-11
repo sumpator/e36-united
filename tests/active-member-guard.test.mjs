@@ -325,3 +325,37 @@ test('Stage 3 dashboard/preferences routes enforce active Admin before any dashb
   const r=createRuntime({role:'admin',status:'active'});assert.equal((await worker.fetch(new Request('https://api.e36united.cz'+path,{method,headers:{Origin:allowedOrigin}}),r.env)).status,401);assert.equal(r.queries.length,0);r.database.close();
  }
 });
+
+test('guest, member and admin authorization for 2027 meals, reservations and personal data',async()=>{
+ const runtime=createRuntime({status:'active'}),db=runtime.database,env=runtime.env;
+ try{
+ db.exec("INSERT INTO members(id,member_code,email,name,nickname,role,status) VALUES('other','EU-OTHER','other@example.invalid','Other','Other','member','active');");
+ db.exec("INSERT INTO events(id,year,title,starts_on,ends_on,is_current,registration_status) VALUES('united-2027',2027,'United 2027','2027-06-11','2027-06-13',1,'closed')");
+ db.prepare("INSERT INTO reservations(id,member_id,event_id,arrival,crew,accommodation,status,attendance_type,admission_czk,amount_due_czk) VALUES('own',?,'united-2027','Pátek',2,'Bez ubytování','approved','full_weekend',500,500)").run(memberId);
+ db.exec("INSERT INTO reservations(id,member_id,event_id,arrival,crew,accommodation,status,attendance_type,admission_czk,amount_due_czk) VALUES('other-res','other','united-2027','Pátek',2,'Bez ubytování','approved','full_weekend',500,500)");
+ db.exec("INSERT INTO event_meals(event_id,day,kind,price_czk,available) VALUES('united-2027','2027-06-12','dinner',142,1)");
+ env.clock=()=>new Date('2027-01-15T12:00:00Z');
+ const req=(path,body,guest=false)=>new Request('https://api.e36united.cz'+path,{method:body?'PUT':'GET',headers:{Origin:allowedOrigin,...(!guest?{Authorization:'Bearer '+firebaseToken}:{}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const send=(path,body,guest=false)=>worker.fetch(req(path,body,guest),env);
+ const order={items:[{day:'2027-06-12',kind:'dinner',quantity:2}],total:284,revision:0};
+ for(const [path,body] of [['/api/reservations/own/meals',null],['/api/reservations/own/meals',order],['/api/reservations/current',null],['/api/cars',null],['/api/admin/reservations',null]]){
+   assert.equal((await send(path,body,true)).status,401,path);
+ }
+ assert.equal((await send('/api/reservations/other-res/meals')).status,404);
+ assert.equal((await send('/api/reservations/other-res/meals',order)).status,404);
+ assert.equal((await send('/api/admin/reservations/other-res/meals',order)).status,403);
+ assert.equal((await send('/api/admin/events/united-2027/kitchen')).status,403);
+ assert.equal((await send('/api/admin/members')).status,403);
+ assert.equal((await send('/api/reservations/own/meals',{...order,total:1})).status,409);
+ assert.equal((await send('/api/reservations/own/meals',order)).status,200);
+ assert.equal(db.prepare("SELECT amount_due_czk FROM reservations WHERE id='own'").get().amount_due_czk,784);
+ db.prepare("UPDATE members SET role='admin' WHERE id=?").run(memberId);
+ assert.equal((await send('/api/admin/reservations/other-res/meals',order)).status,200);
+ const kitchen=await send('/api/admin/events/united-2027/kitchen');assert.equal(kitchen.status,200);
+ assert.equal((await kitchen.json()).rows[0].quantity,4);
+ assert.equal(db.prepare("SELECT amount_due_czk FROM reservations WHERE id='other-res'").get().amount_due_czk,784);
+ db.prepare("UPDATE members SET role='member',status='inactive' WHERE id=?").run(memberId);
+ assert.equal((await send('/api/reservations/own/meals')).status,403);
+ assert.equal(db.prepare('SELECT count(*) n FROM event_payments').get().n,0);
+ }finally{db.close()}
+});

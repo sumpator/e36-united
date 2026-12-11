@@ -1,3 +1,4 @@
+import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
 import {reservationStatusPresentation} from '../../reservation-status.js?v=20261031-pixel1';
 import qrcode from '../../../vendor/qrcode-generator.mjs?v=20260924-merch2';
 import { $, esc } from '../../ui.js?v=20260924-merch2';
@@ -14,7 +15,7 @@ export function reservationPriceBreakdown(reservation){
   const payment=reservation?.payment,total=Number(payment?.amountDueCzk),admission=payment?.admissionCzk??reservation?.admissionCzk,snapshot=reservation?.accommodationSnapshot;
   const lodging=snapshot?.totalCzk??(reservation?.sleep==='Bez ubytování'||reservation?.accommodation==='Bez ubytování'?0:null);
   if(!Number.isFinite(total)||total<0||admission==null||lodging==null||Number(admission)<0||Number(lodging)<0||!Number.isFinite(Number(admission))||!Number.isFinite(Number(lodging))||Math.abs(Number(admission)+Number(lodging)+Number(reservation.mealTotalCzk||0)-total)>.001)return '<p class="payment-breakdown-note">Přesný rozpis vstupného a ubytování není u této rezervace uložený. Celková cena zůstává beze změny.</p>';
-  return `<dl class="payment-price-breakdown"><div><dt>Vstupné</dt><dd>${esc(formatCzk(admission))}</dd></div><div><dt>Ubytování</dt><dd>${esc(formatCzk(lodging))}</dd></div>${reservation.mealTotalCzk?`<div><dt>Stravování</dt><dd>${esc(formatCzk(reservation.mealTotalCzk))}</dd></div>`:''}<div><dt>Celková cena</dt><dd>${esc(formatCzk(total))}</dd></div></dl>`;
+  return `${snapshot?`<p data-unit-allocation>${allocationLabel(snapshot.peopleCount,snapshot.unitCount)}</p>`:'' }<dl class="payment-price-breakdown"><div><dt>Vstupné</dt><dd>${esc(formatCzk(admission))}</dd></div><div><dt>Ubytování</dt><dd>${esc(formatCzk(lodging))}</dd></div>${reservation.mealTotalCzk?`<div><dt>Stravování</dt><dd>${esc(formatCzk(reservation.mealTotalCzk))}</dd></div>`:''}<div><dt>Celková cena</dt><dd>${esc(formatCzk(total))}</dd></div></dl>`;
 }
 
 export function paymentQrSvg(spayd){

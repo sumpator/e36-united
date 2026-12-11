@@ -137,6 +137,7 @@ export async function prepareE2ePage(page, {
   // default/legacy-profile scenarios pass false and start without this key.
   showProgramLive = true,
   authMemoryOnly = false,
+  verificationHarness = false,
   carsFailure = false,
   memberStatus = 'active',
   registrationOpen = false,
@@ -216,7 +217,11 @@ export async function prepareE2ePage(page, {
   await page.route('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js', route => route.fulfill({
     status: 200,
     contentType: 'text/javascript; charset=utf-8',
-    body: firebaseAuthModule.replace('const restrictedPersistence=false;',`const restrictedPersistence=${JSON.stringify(authMemoryOnly)};`)
+    body: firebaseAuthModule
+      .replace('emailVerified: true,','emailVerified: '+JSON.stringify(memberProfile.emailVerified)+',')
+      .replace("export async function sendEmailVerification() { throw new Error('Unexpected verification email'); }",verificationHarness?`export async function sendEmailVerification(){window.__verificationSends=(window.__verificationSends||0)+1;if(window.__verificationFailure)throw Object.assign(new Error('Captured provider rejection'),{code:'auth/too-many-requests'})}
+export async function reload(user){user.emailVerified=window.__emailVerified===true}`:"export async function sendEmailVerification() { throw new Error('Unexpected verification email'); }")
+      .replace('const restrictedPersistence=false;',`const restrictedPersistence=${JSON.stringify(authMemoryOnly)};`)
       .replace(JSON.stringify(memberId), JSON.stringify(memberProfile.id))
       .replace("'eva@example.test'", JSON.stringify(memberProfile.email))
       .replace("'Eva Nováková'", JSON.stringify(memberProfile.name)),

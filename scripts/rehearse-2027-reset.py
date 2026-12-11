@@ -64,7 +64,7 @@ def rehearse(path, email, journey=False):
     print('Public member submissions requiring classification before any reset:',
           source.execute("select count(*) from gallery_submissions where status='approved'").fetchone()[0])
     root = pathlib.Path(__file__).resolve().parents[1]
-    for filename in ['migrations/2026-12-03-event-tariffs.sql','migrations/2026-12-03-event-services.sql','operations/united-2027-tariffs.sql','operations/united-2027-publish-closed.sql']:
+    for filename in ['migrations/2026-12-03-event-tariffs.sql','migrations/2026-12-03-event-services.sql','migrations/2026-12-11-purchase-snapshot.sql','operations/united-2027-tariffs.sql','operations/united-2027-publish-closed.sql']:
         clean.executescript((root / 'db' / filename).read_text(encoding='utf-8'))
     verify(clean)
     assert clean.execute('select id,registration_status,live_enabled from events where is_current=1').fetchall() == [('united-2027','closed',0)]

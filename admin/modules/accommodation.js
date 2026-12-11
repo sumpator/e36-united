@@ -82,6 +82,11 @@ export function renderAccommodation(payload){
   const createForm=$('[data-accommodation-create-form]');
   if(createForm){
     createForm.inert=false;
+    const edition2027=adminState.selectedEventId==='united-2027';
+    const tent=createForm.elements.kind.querySelector('[value=tent]'),unlimited=createForm.elements.inventoryMode.querySelector('[value=unlimited]');
+    for(const option of [tent,unlimited]){option.hidden=edition2027;option.disabled=edition2027}
+    if(edition2027){if(createForm.elements.kind.value==='tent')createForm.elements.kind.value='cabin';createForm.elements.inventoryMode.value='limited'}
+    createForm.elements.name.placeholder=edition2027?'Zděná chatka / Hotelový apartmán':'Např. Chatka A';
     if(createForm.dataset.eventId!==adminState.selectedEventId){
       createForm.dataset.eventId=adminState.selectedEventId;
       createForm.elements.capacityPerUnit.defaultValue=adminState.selectedEventId==='united-2027'?'':'4';
@@ -98,6 +103,7 @@ export function renderAccommodation(payload){
   list.dataset.eventId=adminState.selectedEventId;
   list.innerHTML=adminState.accommodationItems.length?adminState.accommodationItems.map(accommodationCard).join(''):'<div class="admin-empty">Pro tento event zatím nejsou nastavené žádné typy ubytování.</div>';
   list.querySelectorAll('[data-accommodation-disclosure]').forEach(detail=>{detail.open=accommodationDisclosureState.get(`${list.dataset.eventId}:${detail.closest('[data-accommodation-id]').dataset.accommodationId}:${detail.dataset.accommodationDisclosure}`)===true;});
+  if(adminState.selectedEventId==='united-2027')list.querySelectorAll('select[name=kind] option[value=tent],select[name=inventoryMode] option[value=unlimited]').forEach(option=>{option.disabled=true;option.hidden=!option.selected});
   bindAccommodationVisualFallbacks(list);
 }
 

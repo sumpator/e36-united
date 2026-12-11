@@ -1,0 +1,98 @@
+import {waitForScreenshotContent} from './screenshot-readiness.mjs';
+import {commandFixture} from './command-fixture.mjs';
+import {test,expect} from '@playwright/test';
+import {memberRuntime} from '../helpers/admin-member-runtime.mjs';
+import {bootstrapMember,getMember} from '../../worker/domains/members.js';
+import {prepareE2ePage,expectNoUnexpectedClientErrors} from './fixtures.mjs';
+
+for(const theme of ['light','dark'])for(const width of [390,1440])test(`audit gallery keyboard and doubled text ${width} ${theme}`,async({page},info)=>{
+ const obs=await prepareE2ePage(page);
+ await page.setViewportSize({width,height:844});await page.goto('/galerie.html');
+ await page.locator('[data-appearance-select]').selectOption(theme);
+ const photo=page.locator('#official-photos figure[data-lightbox]').first();
+ await photo.focus();await page.keyboard.press('Enter');
+ await expect(page.locator('.lightbox')).toHaveClass(/open/);await expect(page.locator('.lightbox-close')).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(page.locator('.lightbox-next')).toBeFocused();
+ await page.keyboard.press('ArrowRight');await expect(page.locator('[data-lightbox-counter]')).toContainText('02');
+ await page.keyboard.press('Escape');await expect(photo).toBeFocused();
+ await page.evaluate(()=>{const items=[...document.querySelectorAll('body *')].map(e=>[e,parseFloat(getComputedStyle(e).fontSize)]);for(const [e,size] of items)e.style.fontSize=size*2+'px'});
+ const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&getComputedStyle(e).position!=='fixed'}).map(e=>({tag:e.tagName,class:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right})).slice(0,20)}));
+ await info.attach('doubled-font-geometry',{body:JSON.stringify(geometry),contentType:'application/json'});
+ await photo.scrollIntoViewIfNeeded();await waitForScreenshotContent(page,{label:'gallery-200-percent'});
+ await page.screenshot({path:info.outputPath('gallery-200-percent.png')});
+ const tabs=await page.locator('.gallery-media-nav a').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right}}));
+ for(let i=1;i<tabs.length;i++)expect(tabs[i].left).toBeGreaterThanOrEqual(tabs[i-1].right);
+ const headerOverflow=await page.locator('.site-header .nav').evaluate(e=>e.scrollWidth-e.clientWidth);
+ expect(headerOverflow).toBeLessThanOrEqual(1);
+ expect(geometry.scroll).toBeLessThanOrEqual(width+1);expectNoUnexpectedClientErrors(obs);
+});
+
+test('audit keyboard pauses program rotation',async({page})=>{
+ const obs=await prepareE2ePage(page);await page.clock.install();await page.goto('/index.html');
+ const friday=page.locator('[data-day=friday]'),saturday=page.locator('[data-day=saturday]');
+ await friday.focus();await page.clock.fastForward(14000);await expect(friday).toHaveAttribute('aria-selected','true');
+ await page.keyboard.press('ArrowRight');await expect(saturday).toBeFocused();await expect(saturday).toHaveAttribute('aria-selected','true');
+ await page.clock.fastForward(14000);await expect(saturday).toHaveAttribute('aria-selected','true');
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('audit member resends verification with cooldown and refreshes verified profile',async({page})=>{
+ const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
+ let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
+ const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified});
+ for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
+  if(route.request().method()==='OPTIONS')return route.fallback();
+  const response=path==='bootstrap'?await bootstrapMember(new Request('https://test.invalid',{method:'POST',body:route.request().postData()}),runtime.env,auth(),'https://e36united.cz'):await getMember(runtime.env,auth(),'https://e36united.cz');
+  await route.fulfill({status:response.status,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body:await response.text()});
+ });
+ try{
+ await page.goto('/member.html?section=account');
+ const send=page.locator('[data-verification-send]'),status=page.locator('[data-verification-status]');
+ await expect(send).toBeVisible();await send.click();await expect(status).toContainText('byl odeslán');
+ await send.click();await expect(status).toContainText('sekund');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ await page.reload();await send.click();await expect(status).toContainText('sekund');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ await page.locator('[data-verification-refresh]').click();await expect(status).toContainText('zatím není ověřená');
+ verified=true;await page.evaluate(()=>window.__emailVerified=true);
+ await page.locator('[data-verification-refresh]').click();await expect(status).toHaveText('E-mail je ověřený.');
+ await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');await expect(send).toBeHidden();
+ expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(1);
+ await page.reload();await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
+ expectNoUnexpectedClientErrors(obs);
+ }finally{runtime.db.close()}
+});
+
+async function contrastSamples(page,selector){
+ return page.locator(selector).evaluateAll(elements=>{
+  const rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number),mix=(top,bottom)=>top.slice(0,3).map((v,i)=>v*(top[3]??1)+bottom[i]*(1-(top[3]??1)));
+  const light=c=>c.slice(0,3).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);
+  return elements.filter(e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&e.childElementCount===0&&e.textContent.trim()).map(e=>{
+   const style=getComputedStyle(e),chain=[];for(let p=e;p;p=p.parentElement)chain.push(p);
+   let background=[255,255,255];for(const p of chain.reverse())background=mix(rgb(getComputedStyle(p).backgroundColor),background);
+   const ink=mix(rgb(style.color),background),a=light(ink),b=light(background);
+   return {text:e.textContent.trim().slice(0,60),class:e.className,font:parseFloat(style.fontSize),color:style.color,background,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+  });
+ });
+}
+for(const theme of ['light','dark'])test('audit small text contrast '+theme,async({page},info)=>{
+ await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('e36UnitedAppearance',theme)},theme);
+ const obs=await prepareE2ePage(page);await page.setViewportSize({width:390,height:844});await page.goto('/index.html');
+ await page.locator('.route-note').scrollIntoViewIfNeeded();await expect(page.locator('.info-expanders')).toHaveClass(/is-visible/);
+ await expect.poll(async()=>(await contrastSamples(page,'.route-note,.route-result small,.info-contact small')).length).toBeGreaterThan(0);
+ const samples=await contrastSamples(page,'.route-note,.route-result small,.info-contact small');
+ await page.screenshot({path:info.outputPath('public-contrast.png')});
+ await info.attach('public-contrast',{body:JSON.stringify(samples,null,2),contentType:'application/json'});
+ expect(samples.length).toBeGreaterThan(0);for(const s of samples){expect.soft(s.ratio,JSON.stringify(s)).toBeGreaterThanOrEqual(4.5);expect.soft(s.font,s.text).toBeGreaterThanOrEqual(12)}
+ expectNoUnexpectedClientErrors(obs);
+});
+
+for(const theme of ['light','dark'])test('audit member detail small text contrast '+theme,async({page},info)=>{
+ await page.addInitScript(theme=>{if(window===window.top)localStorage.setItem('e36UnitedAppearance',theme)},theme);
+ const c=await commandFixture(page);try{
+ await page.goto('/admin.html?section=members&event=e&member=m');await expect(page.locator('[data-member-overview]')).toBeVisible();
+ const samples=await contrastSamples(page,'[data-member-dialog] small,[data-member-dialog] dt,[data-member-dialog] span,[data-member-dialog] p,[data-member-dialog] button,[data-member-dialog] a');
+ await expect.poll(()=>page.locator('[data-member-hero-image]').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:info.outputPath('admin-contrast.png')});
+ await info.attach('admin-contrast',{body:JSON.stringify(samples,null,2),contentType:'application/json'});
+ expect(samples.length).toBeGreaterThan(0);for(const s of samples)expect.soft(s.ratio,JSON.stringify(s)).toBeGreaterThanOrEqual(4.5);
+ expect(c.observations.pageErrors).toEqual([]);expect(c.observations.consoleErrors).toEqual([]);
+ }finally{c.r.db.close()}
+});

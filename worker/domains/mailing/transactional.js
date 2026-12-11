@@ -1,3 +1,4 @@
+import {allocationLabel} from '../../../accommodation-allocation.js';
 import {organizer,campCharge,mealLabels} from '../../../reservation-services.js';
 import { storedStay,resolveStay } from '../../../event-stay.js';
 function stayFacts(stay,arrival){return stay?[['Příjezd',stay.arrival],['Odjezd',stay.departure],['Počet nocí účasti',String(stay.nights)]]:[['Příjezd',arrival]]}
@@ -54,6 +55,8 @@ export async function transactionalContent(env,row){
   if((kind==='reservation_submitted'&&r.status!=='pending')||(['reservation_approved','request_approved','reservation_changed'].includes(kind)&&r.status!=='approved')||(kind==='reservation_cancelled'&&r.status!=='cancelled')||(kind==='reservation_rejected'&&r.status!=='rejected'))return null;
   const p=reservationPayment(r),actionable=['reservation_approved','request_approved','reservation_changed','reservation_payment'].includes(kind)&&r.status==='approved';
   const details={reference:r.id,facts:[['Ročník',r.title],['Rezervace',r.id],...stayFacts(storedStay(r.attendance_type),r.arrival),['Posádka',r.crew],['Ubytování',r.accommodation]],comment:request?.admin_comment||r.public_comment,url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation',{reservation:r.id,event:r.event_id})};
+  const lodging=await one(env,'SELECT * FROM reservation_accommodation WHERE reservation_id=?',r.id);
+  if(lodging)details.facts.push(['Rozdělení hostů',allocationLabel(lodging.people_count,lodging.unit_count)],['Ubytování',czk(lodging.total_czk)],['Sazba za osobu',czk(lodging.person_price_czk)],['Lůžkoviny',czk(lodging.bedding_total_czk)],['Místní poplatek',czk(lodging.city_tax_total_czk)]);
   if(r.event_id==='united-2027'){
     details.facts.push(['Termín',[r.starts_on,r.ends_on].join(' – ')],['Místo',r.venue_name],['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
     if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0)]);

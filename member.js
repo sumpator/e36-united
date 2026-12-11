@@ -419,6 +419,7 @@ memberPlanner=createMemberPlanner({
 });
 
 const memberAccount=createMemberAccount({
+  getFirebase:()=>memberSession.firebase,
   apiRequest,
   getCurrentUser:()=>memberSession.currentUser,
   getData:()=>data,

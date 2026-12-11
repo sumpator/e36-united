@@ -1,7 +1,8 @@
+import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay,storedStay,stayFitsEvent } from '../../../event-stay.js';
 import { json } from '../../http/responses.js';
 import { clean } from '../../utils/text.js';
-import { ambiguousOccupancy, calculateAccommodationPricing } from './pricing.js';
+import { calculateAccommodationPricing } from './pricing.js';
 import { accommodationCapacityConflict, getReservationChangeCapacity } from './capacity.js';
 import { paymentStatusFor } from './payments.js';
 
@@ -73,12 +74,12 @@ async function normalizeProposal(env,row,body){
     if(option&&option.active!==1&&!retainsApproved)throw Object.assign(new Error('Vybrané ubytování už není dostupné.'),{code:'accommodation_option_not_found',status:409});
     if((option?.kind||stored?.kind)!==kind)throw Object.assign(new Error('Vybraný typ neodpovídá zvolenému ubytování.'),{code:'invalid_accommodation_option'});
     accommodation=kind==='apartment'?'Apartmán':kind==='cabin'?'Chatka':'Stan';
+    if(option&&!offeredAccommodation(row.event_id,option)&&!retainsApproved)throw Object.assign(new Error('Tento typ ubytování není v nabídce ročníku.'),{status:409});
     configurationMissing=!option;
-    if(!option){
+    if(!option || (retainsApproved&&attendanceType===row.attendance_type&&accommodationUnits===Number(row.accommodation_units))){
       if(attendanceType!==row.attendance_type||accommodationUnits!==Number(row.accommodation_units||0))throw Object.assign(new Error('Původní ubytování už není v konfiguraci. Pro změnu pobytu nebo počtu ubytovaných vyber aktuální variantu.'),{code:'retained_accommodation_change_unsupported',status:409});
       pricing={unitCount:stored.unitCount,nights:stored.nights,unitPriceCzk:stored.unitPriceCzk,personPriceCzk:stored.personPriceCzk,beddingFeePerPersonCzk:stored.beddingFeePerPersonCzk,cityTaxPerPersonPerNightCzk:stored.cityTaxPerPersonPerNightCzk,baseTotalCzk:stored.baseTotalCzk,personTotalCzk:stored.personTotalCzk,beddingTotalCzk:stored.beddingTotalCzk,cityTaxTotalCzk:stored.cityTaxTotalCzk,totalCzk:stored.totalCzk};
-    }else if(ambiguousOccupancy(option,accommodationUnits))throw Object.assign(new Error('Upřesni rozdělení posádky mezi jednotky s pořadatelem.'),{status:409});
-    else pricing=calculateAccommodationPricing(row,option,accommodationUnits,attendanceType);
+    }else pricing=calculateAccommodationPricing(row,option,accommodationUnits,attendanceType);
     option=option||{id:stored.optionId,name:stored.optionName,kind:stored.kind,active:0};
   }
   if(row.meal_total_czk && (attendanceType!==row.attendance_type || crew!==row.crew))

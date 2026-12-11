@@ -1,3 +1,4 @@
+import {offeredAccommodation} from '../accommodation-allocation.js';
 import { validatePlannerDraft as validateSharedPlannerDraft } from '../planner-state.js';
 import {
   accommodationVisualMetadata,
@@ -259,6 +260,8 @@ async function createAdminAccommodation(request, env, auth, origin) {
   const result = readAccommodationConfig(body);
   if (result.error) return json({ ok: false, error: "invalid_accommodation", message: result.error }, 400, origin);
   const config = result.config;
+  if(event.id==='united-2027'&&config.inventoryMode!=='limited')return json({ok:false,error:'invalid_accommodation',message:'Pro United 2027 zadej skutečný počet dostupných jednotek.'},400,origin);
+  if(!offeredAccommodation(event.id,config))return json({ok:false,error:'invalid_accommodation',message:'United 2027 nabízí pouze Zděnou chatku a Hotelový apartmán.'},400,origin);
   const duplicate = await env.DB.prepare("SELECT id FROM event_accommodation_options WHERE event_id = ? AND name = ? COLLATE NOCASE LIMIT 1").bind(event.id, config.name).first();
   if (duplicate) return json({ ok: false, error: "duplicate_accommodation", message: "Ubytování s tímto názvem už u eventu existuje." }, 409, origin);
 
@@ -293,6 +296,8 @@ async function patchAdminAccommodation(request, env, auth, optionId, origin) {
   const result = readAccommodationConfig(body, current);
   if (result.error) return json({ ok: false, error: "invalid_accommodation", message: result.error }, 400, origin);
   const config = result.config;
+  if(config.active&&current.event_id==='united-2027'&&config.inventoryMode!=='limited')return json({ok:false,error:'invalid_accommodation',message:'Pro United 2027 zadej skutečný počet dostupných jednotek.'},400,origin);
+  if(config.active&&!offeredAccommodation(current.event_id,{...config,id:current.id}))return json({ok:false,error:'invalid_accommodation',message:'United 2027 nabízí pouze Zděnou chatku a Hotelový apartmán.'},400,origin);
   const duplicate = await env.DB.prepare("SELECT id FROM event_accommodation_options WHERE event_id = ? AND name = ? COLLATE NOCASE AND id <> ? LIMIT 1").bind(current.event_id, config.name, optionId).first();
   if (duplicate) return json({ ok: false, error: "duplicate_accommodation", message: "Ubytování s tímto názvem už u eventu existuje." }, 409, origin);
   const usage = await getAccommodationUsage(env, optionId);

@@ -1,3 +1,4 @@
+import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay, storedStay, stayFitsEvent } from '../../../event-stay.js';
 import { reservationListQuery, reservationFilterSql } from '../../admin/lists.js';
 import { reservationPrice } from '../arrivals.js';
@@ -10,7 +11,7 @@ import {
   listMemberAccommodationOptions,
 } from "./capacity.js";
 import { ensureReservationPaymentVs, paymentStatusFor, reservationPayment } from "./payments.js";
-import { ambiguousOccupancy, calculateAccommodationPricing, mapAccommodationSnapshot } from "./pricing.js";
+import { calculateAccommodationPricing, mapAccommodationSnapshot } from "./pricing.js";
 import { linkPlannerReservation } from '../planner/funnel.js';
 import { attachAdminReservationContext, attachMemberReservationRequest, requestView } from './requests.js';
 
@@ -371,11 +372,10 @@ async function putCurrentReservation(request, env, auth, origin) {
       WHERE id = ? AND event_id = ? AND active = 1
       LIMIT 1
     `).bind(accommodationOptionId, event.id).first();
-    if (!option) return json({ ok: false, error: "accommodation_option_not_found", message: "Vybrané ubytování už není dostupné." }, 409, origin);
+    if (!option || !offeredAccommodation(event.id,option)) return json({ ok: false, error: "accommodation_option_not_found", message: "Vybrané ubytování už není dostupné." }, 409, origin);
     const expectedKind = requestedAccommodation === "Apartmán" ? "apartment" : requestedAccommodation === "Chatka" ? "cabin" : "tent";
     if (option.kind !== expectedKind) return json({ ok: false, error: "invalid_accommodation_option", message: "Vybraný typ neodpovídá zvolenému ubytování." }, 400, origin);
     accommodation = option.kind === "apartment" ? "Apartmán" : option.kind === "cabin" ? "Chatka" : "Stan";
-    if(ambiguousOccupancy(option,accommodationUnits))return json({ok:false,error:'room_allocation_required',message:'Cena závisí na rozdělení posádky mezi jednotky. Upřesni rozdělení s pořadatelem před registrací.'},409,origin);
     pricing = calculateAccommodationPricing(event, option, accommodationUnits, attendanceType);
   }
 

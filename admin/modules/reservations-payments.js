@@ -1,3 +1,4 @@
+import {allocationLabel} from '../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261203-services1';
 import { canonicalMemberLink } from '../member-detail.js?v=20261102-admin1';
 import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20260930-arrivals2';
@@ -163,7 +164,7 @@ function renderReservationDrawer(){
       <section class="admin-drawer-accommodation"><small>UBYTOVÁNÍ</small>${accommodationVisual}<b>${escapeHtml(accommodation)}</b><span>${snapshot?`max. ${numeric(snapshot.capacityPerUnit)} osob / jednotku · ${numeric(snapshot.nights)} ${numeric(snapshot.nights)===1?'noc':'noci'} · ${escapeHtml(formatMoney(snapshot.totalCzk))}`:'Cena ubytování není uložená'}</span>${snapshot?.purchaseTotalCzk!=null?`<span>Nákup ${escapeHtml(formatMoney(snapshot.purchaseTotalCzk))} · Rozdíl pro klub ${escapeHtml(formatMoney(snapshot.totalCzk-snapshot.purchaseTotalCzk))}</span>`:''}${item.capacityConflict?'<em>Čekající registrace nyní přesahuje potvrzenou dostupnost.</em>':''}</section>
       <section><small>SHOW &amp; SHINE</small><b>${escapeHtml(item.showShine||'Ne')}</b><span>Zájem o účast v soutěži</span></section>
       ${item.eventId==='united-2027'?contactMarkup():''}
-      ${item.eventId==='united-2027' && snapshot?.kind==='tent'?`<p>${campCharge(snapshot.peopleCount,snapshot.nights)}</p>`:''}
+      ${snapshot?`<p data-unit-allocation>${allocationLabel(snapshot.peopleCount,snapshot.unitCount)}</p>`:'' }${item.eventId==='united-2027' && snapshot?.kind==='tent'?`<p>${campCharge(snapshot.peopleCount,snapshot.nights)}</p>`:''}
       ${item.eventId==='united-2027' && item.status==='approved'?'<section data-meal-actions><button type="button">Upravit stravování</button><button type="button" data-kitchen>Součet pro kuchyň</button><output></output></section>':''}
       <section><small>PLATBA</small><b>${escapeHtml(paymentLabel(payment.status))}</b><span>${escapeHtml(reservationDifference(item))}</span></section>
       <section><small>ODESLÁNO</small><b>${escapeHtml(formatDate(item.submittedAt))}</b><span>Aktualizováno ${escapeHtml(formatDate(item.updatedAt))}</span></section>

@@ -7,7 +7,7 @@ import {bootstrapMember} from '../../worker/domains/members.js';
 import {paymentStatement} from '../../worker/domains/arrivals.js';
 import {transactionalContent} from '../../worker/domains/mailing/transactional.js';
 import {renderTransactionalEmail} from '../../worker/domains/mailing/transactional-template.js';
-import {campCharge} from '../../reservation-services.js';
+
 
 const origin='https://test.invalid',event='united-2027';
 const request=(body,method='PUT')=>new Request(origin,{method,body:JSON.stringify(body)});
@@ -24,17 +24,17 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.equal(db.prepare('SELECT role FROM members WHERE id=?').get(auth.uid).role,'member');
   db.prepare("INSERT INTO cars(id,member_id,model) VALUES('driver-car',?,'BMW')").run(auth.uid);
   db.exec(`UPDATE events SET registration_status='open' WHERE id='united-2027';
-   INSERT INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,capacity_per_unit) VALUES('tent2027','united-2027','Stan','tent','unlimited',2)`);
+   INSERT INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,capacity_per_unit,units_total) VALUES('united-2027-brick','united-2027','Zděná chatka','cabin','limited',4,2)`);
   db.exec(read('tariffs'));
-  const payload={eventId:event,arrival:'Pátek',departure:'Neděle',carId:'driver-car',crew:2,accommodation:'Stan',accommodationOptionId:'tent2027',accommodationUnits:2,showShine:'Ne',quotedTotalCzk:500};
+  const payload={eventId:event,arrival:'Pátek',departure:'Neděle',carId:'driver-car',crew:2,accommodation:'Chatka',accommodationOptionId:'united-2027-brick',accommodationUnits:2,showShine:'Ne',quotedTotalCzk:3402};
   const submitted=await putCurrentReservation(request(payload),env,auth,origin);
   assert.equal(submitted.status,200,await submitted.clone().text());
   const id=(await submitted.json()).reservation.id;
   assert.equal((await patchAdminReservation(request({status:'approved'},'PATCH'),env,{uid:owner},id,origin)).status,200);
   const current=async()=>(await(await getCurrentReservation(env,auth,origin,id)).json()).reservation;
-  const before=await current();assert.equal(before.accommodationSnapshot.totalCzk,0);
-  assert.match(campCharge(before.accommodationSnapshot.peopleCount,before.stayNights),/840 Kč/);
-  assert.equal(before.payment.amountDueCzk,500);
+  const before=await current();assert.equal(before.accommodationSnapshot.totalCzk,2902);
+  assert.deepEqual(before.accommodationSnapshot.unitGuests,[2]);
+  assert.equal(before.payment.amountDueCzk,3402);
   const club=(await(await getUnitedClub(env,auth,origin)).json());
   assert.deepEqual(club.points,{available:0,lifetime:0});assert.equal(club.rating.key,'316i');
   assert.deepEqual(club.achievements.map(a=>a.name),['UNITED MEMBER']);
@@ -49,7 +49,7 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.equal((await meals(null,'n')).status,404);
   assert.equal((await meals(order(3,0))).status,400);
   const applied=await meals(order(1,0));assert.equal(applied.status,200,await applied.clone().text());
-  await pay(500);await pay(142,'first-dinner');
+  await pay(3402);await pay(142,'first-dinner');
   assert.equal((await current()).payment.spayd,null);
   assert.equal((await meals(order(0,1))).status,200);
   assert.equal((await current()).payment.overpaymentCzk,142);
@@ -58,7 +58,7 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.equal((await meals(order(2,2),owner,true)).status,200);
   assert.equal((await meals(order(1,2))).status,409);
   const updated=await current(),payment=updated.payment;
-  assert.deepEqual([updated.mealTotalCzk,payment.amountPaidCzk,payment.remainingCzk],[284,500,284]);
+  assert.deepEqual([updated.mealTotalCzk,payment.amountPaidCzk,payment.remainingCzk],[284,3402,284]);
   assert.match(payment.spayd,/ACC:CZ0220100000003636363601\*AM:284\.00\*CC:CZK\*X-VS:/);
   assert.ok(payment.spayd.includes('X-VS:'+before.payment.variableSymbol+'*'));
   if(checkQr)await checkQr(payment);
@@ -69,8 +69,8 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.deepEqual(await sums(),[{day,kind,quantity:2,reservations:id}]);
   assert.equal(db.prepare("SELECT count(*) n FROM admin_actions WHERE action_type='reservation_meals' AND admin_member_id=?").get(owner).n,1);
   const outbox=db.prepare("SELECT * FROM email_outbox WHERE reservation_id=? AND template_key='reservation_approved'").get(id);
-  const mail=renderTransactionalEmail(outbox.template_key,await transactionalContent(env,outbox)).text;
-  for(const value of ['3636363601/2010','840 Kč','United Classic Cars','Zbraslavice','2027-06-12','284'])assert.ok(mail.includes(value),value);
+  const mail=renderTransactionalEmail(outbox.template_key,await transactionalContent(env,outbox)).text.replace(/\u00a0/g,' ');
+  for(const value of ['3636363601/2010','2 902,00 Kč','United Classic Cars','Zbraslavice','2027-06-12','284'])assert.ok(mail.includes(value),value);
   await pay(100);assert.equal((await current()).payment.remainingCzk,184);
   await pay(184);assert.equal((await current()).payment.spayd,null);
   db.prepare("UPDATE reservations SET status='cancelled' WHERE id=?").run(id);assert.deepEqual(await sums(),[]);

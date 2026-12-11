@@ -81,3 +81,18 @@ html[data-theme=light] body:has(.public-site-header) .united-mobile-menu a[href*
  .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav a{justify-content:center;min-height:44px;padding:0 4px;gap:0;font-size:11px}
  .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav a span{display:none}
 }
+
+/* Enlarged gallery text must not overlap the fixed header or equal-width tabs. */
+.gallery-page .public-site-header .nav{height:auto;min-height:82px}
+.gallery-page .public-site-header .nav-links{min-width:0;flex-shrink:1;flex-wrap:wrap;justify-content:flex-end;white-space:normal;row-gap:2px}
+.gallery-page .public-gallery-hero{padding-top:var(--gallery-header-height,82px)}
+.gallery-page .gallery-media-nav-wrap{top:var(--gallery-header-height,82px);background:var(--appearance-page,#090a0c)}
+@media(max-width:680px){
+ .gallery-page .public-site-header .nav{min-height:70px}
+ .gallery-page .public-site-header .brand{min-width:0;flex:1 1 0;white-space:normal}
+ .gallery-page .public-site-header .brand>span:last-child{overflow-wrap:anywhere}
+ .gallery-page .public-site-header .mobile-auth-link{flex:0 1 auto;min-width:0;max-width:45%;white-space:normal}
+ .gallery-page .public-site-header .mobile-auth-link .nav-member-label{overflow-wrap:anywhere}
+ .gallery-page .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav{display:flex;justify-content:flex-start;overflow-x:auto;gap:8px}
+ .gallery-page .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav a{flex:0 0 auto;min-width:max-content;padding-inline:8px}
+}

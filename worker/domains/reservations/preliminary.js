@@ -1,3 +1,4 @@
+import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay,stayFitsEvent } from '../../../event-stay.js';
 import { eventIsPublished, pragueToday,getCurrentEvent, getRequestedAdminEvent } from '../events.js';
 import { json } from '../../http/responses.js';
@@ -43,8 +44,8 @@ async function validatePreferences(env,uid,event,body){
   if(wants){
     if(!Number.isInteger(body.accommodationUnits)||body.accommodationUnits<1||body.accommodationUnits>body.crew)return 'Počet ubytovaných nesmí překročit posádku.';
     if(typeof body.accommodationOptionId!=='string')return 'Vyber typ ubytování.';
-    const option=await env.DB.prepare('SELECT kind FROM event_accommodation_options WHERE id=? AND event_id=? AND active=1').bind(body.accommodationOptionId,event.id).first();
-    if(!option||option.kind!==(body.accommodation==='Apartmán'?'apartment':body.accommodation==='Chatka'?'cabin':'tent'))return 'Vybraný typ ubytování není v nabídce eventu.';
+    const option=await env.DB.prepare('SELECT id,name,kind FROM event_accommodation_options WHERE id=? AND event_id=? AND active=1').bind(body.accommodationOptionId,event.id).first();
+    if(!option||!offeredAccommodation(event.id,option)||option.kind!==(body.accommodation==='Apartmán'?'apartment':body.accommodation==='Chatka'?'cabin':'tent'))return 'Vybraný typ ubytování není v nabídce eventu.';
   }
   const stay=resolveStay(body);
   if(!stayFitsEvent(stay,event))return 'Upřesni příjezd a odjezd v termínu ročníku.';

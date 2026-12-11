@@ -1,3 +1,4 @@
+import {allocateGuests} from '../../../accommodation-allocation.js';
 import { storedStay } from '../../../event-stay.js';
 function calculateAccommodationPricing(event, option, peopleCount, attendanceType) {
   const capacityPerUnit = Math.max(1, Number(option.capacity_per_unit || 1));
@@ -8,12 +9,13 @@ function calculateAccommodationPricing(event, option, peopleCount, attendanceTyp
   const beddingFeePerPersonCzk = Number(option.bedding_fee_per_person_czk || 0);
   const cityTaxPerPersonPerNightCzk = Number(option.city_tax_per_person_per_night_czk || 0);
   const baseTotalCzk = unitCount * unitPriceCzk * nights;
-  const billedPeople = option.nightly_min_people ? Math.max(peopleCount, unitCount * option.nightly_min_people) : peopleCount;
+  const billedPeople = option.nightly_min_people ? allocateGuests(peopleCount,unitCount).reduce((sum,n)=>sum+Math.max(n,option.nightly_min_people),0) : peopleCount;
   const personTotalCzk = billedPeople * personPriceCzk * (option.nightly_min_people ? nights : 1);
   const beddingTotalCzk = peopleCount * beddingFeePerPersonCzk;
   const cityTaxTotalCzk = peopleCount * nights * cityTaxPerPersonPerNightCzk;
   return {
     unitCount,
+    unitGuests: allocateGuests(peopleCount,unitCount),
     nights,
     unitPriceCzk,
     personPriceCzk,
@@ -31,6 +33,7 @@ function mapAccommodationSnapshot(row) {
   if (!row?.accommodation_option_id) return null;
   return {
     ...(row.private_purchase_total_czk!=null?{purchaseTotalCzk:row.private_purchase_total_czk}:{}),
+    unitGuests: allocateGuests(Number(row.accommodation_people_count),Number(row.accommodation_unit_count)),
     optionId: row.accommodation_option_id,
     optionName: row.accommodation_option_name || "",
     kind: row.accommodation_option_kind || "",
@@ -51,11 +54,4 @@ function mapAccommodationSnapshot(row) {
   };
 }
 
-// Compare the most uneven valid split with the lowest billable occupancy.
-export function ambiguousOccupancy(option,people){
-  const max=Number(option.capacity_per_unit),minimum=Number(option.nightly_min_people)||0;
-  if(!minimum || max<=minimum || people<=max)return false;
-  const units=Math.ceil(people/max),last=people-(units-1)*max;
-  return (units-1)*max+Math.max(minimum,last)>Math.max(people,units*minimum);
-}
 export { calculateAccommodationPricing, mapAccommodationSnapshot };

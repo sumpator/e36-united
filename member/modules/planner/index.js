@@ -1,3 +1,4 @@
+import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,contactMarkup,campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
 import { resolveStay } from '../../../event-stay.js';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../../accommodation-visual.js?v=20260928-flow1';
@@ -298,6 +299,8 @@ export function createMemberPlanner({
   function formStay(){return resolveStay({arrival:arrivalSelect.value,departure:reservationForm.elements.departure.value})}
   function reservationNights(){return formStay()?.nights??0}
   function priceAccommodation(option,people,nights=reservationNights()){
+    const current=getData().reservation,stored=current?.accommodationSnapshot;
+    if(approvedChangeMode&&stored&&option?.id===stored.optionId&&people===stored.peopleCount&&nights===stored.nights)return stored;
     const unitCount=accommodationUnitCount(people,option);
     const baseTotalCzk=unitCount*numericValue(option?.unitPriceCzk)*nights,personTotalCzk=(option?.nightlyMinPeople?Math.max(people,unitCount*option.nightlyMinPeople)*nights:people)*numericValue(option?.personPriceCzk),beddingTotalCzk=people*numericValue(option?.beddingFeePerPersonCzk),cityTaxTotalCzk=people*nights*numericValue(option?.cityTaxPerPersonPerNightCzk);
     return {unitCount,nights,baseTotalCzk,personTotalCzk,beddingTotalCzk,cityTaxTotalCzk,totalCzk:baseTotalCzk+personTotalCzk+beddingTotalCzk+cityTaxTotalCzk};
@@ -349,7 +352,7 @@ export function createMemberPlanner({
     accommodationPreview.hidden=false;
     const photos=accommodationPhotos(option);
     const pricingLabel=option.configurationMissing?'Původní schválená cena':'Orientačně celkem';
-    accommodationPreview.innerHTML=`<button class="accommodation-gallery-trigger" data-member-accommodation-gallery type="button">${accommodationVisualMarkup(option,{apiBaseUrl,nights:pricing.nights,className:'accommodation-visual--compact member-accommodation-preview'})}${accommodationGalleryCue(photos.length)}</button><div class="reservation-price-head"><span>${pricingPeople} ${pricingPeople===1?'osoba':pricingPeople<=4?'osoby':'osob'} · ${pricing.unitCount}× ${esc(option.name)}</span></div><div class="reservation-price-estimate"><span>${pricingLabel}</span><b>${esc(formatCzk(pricing.totalCzk))}</b></div><details class="reservation-price-details" data-reservation-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="reservation-price-breakdown">${rows.map(([label,value])=>`<div><span>${esc(label)}</span><b>${esc(formatCzk(value))}</b></div>`).join('')}<div class="reservation-price-total"><strong>Celkem</strong><b>${esc(formatCzk(pricing.totalCzk))}</b></div><small>${option.configurationMissing?'Cena vychází z uloženého schváleného snapshotu.':'Konečnou cenu ověříme při odeslání registrace.'}</small></div></details>`;
+    accommodationPreview.innerHTML=`<button class="accommodation-gallery-trigger" data-member-accommodation-gallery type="button">${accommodationVisualMarkup(option,{apiBaseUrl,nights:pricing.nights,className:'accommodation-visual--compact member-accommodation-preview'})}${accommodationGalleryCue(photos.length)}</button><div class="reservation-price-head"><span>${pricingPeople} ${pricingPeople===1?'osoba':pricingPeople<=4?'osoby':'osob'} · ${pricing.unitCount}× ${esc(option.name)}</span></div><p data-unit-allocation>${allocationLabel(pricingPeople,pricing.unitCount)}${option.nightlyMinPeople?` · Účtujeme nejméně ${option.nightlyMinPeople} osoby za jednotku a noc.`:''}</p><div class="reservation-price-estimate"><span>${pricingLabel}</span><b>${esc(formatCzk(pricing.totalCzk))}</b></div><details class="reservation-price-details" data-reservation-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="reservation-price-breakdown">${rows.map(([label,value])=>`<div><span>${esc(label)}</span><b>${esc(formatCzk(value))}</b></div>`).join('')}<div class="reservation-price-total"><strong>Celkem</strong><b>${esc(formatCzk(pricing.totalCzk))}</b></div><small>${option.configurationMissing?'Cena vychází z uloženého schváleného snapshotu.':'Konečnou cenu ověříme při odeslání registrace.'}</small></div></details>`;
     bindAccommodationVisualFallbacks(accommodationPreview);
     bindAccommodationGalleryTrigger($('[data-member-accommodation-gallery]',accommodationPreview),option,{apiBaseUrl});
     const priceDetails=$('[data-reservation-price-details]',accommodationPreview);if(priceDetails)priceDetails.open=detailOpen;
@@ -370,6 +373,7 @@ export function createMemberPlanner({
         ? `Tato starší registrace má ${rawCrew} osob. Před uložením sniž posádku nejvýše na ${MAX_RESERVATION_CREW}.`
         : `Posádka může mít nejvýše ${MAX_RESERVATION_CREW} osob.`;
     }
+    const tent=[...sleepSelect.options].find(o=>o.value==='Stan');if(tent){tent.hidden=reservationState.event?.id==='united-2027';tent.disabled=tent.hidden}
     sleepField.hidden=dayPass;if(dayPass)sleepSelect.value='Bez ubytování';
     const withoutAccommodation=dayPass||sleepSelect.value==='Bez ubytování';
     if(source==='accommodation')renderAccommodationOptionChoices();
@@ -643,7 +647,7 @@ export function createMemberPlanner({
     const services=$('[data-booked-services]');
     if(services){
       services.hidden=r?.eventId!=='united-2027';
-      services.innerHTML=services.hidden?'':contactMarkup()+(r.accommodationSnapshot?.kind==='tent'?'<p>'+campCharge(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.nights)+'</p>':'')
+      services.innerHTML=services.hidden?'':contactMarkup()+(r.accommodationSnapshot?'<p data-unit-allocation>'+allocationLabel(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.unitCount)+'</p>':'')+(r.accommodationSnapshot?.kind==='tent'?'<p>'+campCharge(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.nights)+'</p>':'')
         +(r.mealItems||[]).map(i=>`<p>${esc(i.day)} · ${esc(mealLabels[i.kind])} · ${numericValue(i.quantity)} × ${formatCzk(i.price)}</p>`).join('')
         +(r.status==='approved'?`<button type="button" data-member-meals="${esc(r.id)}">${r.mealTotalCzk?'Upravit':'Přidat'} stravování</button>`:'');
     }

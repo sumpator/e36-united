@@ -39,6 +39,9 @@ const accommodationStyles=document.createElement('link');accommodationStyles.rel
 const header = qs('.site-header');
 const menuBtn = qs('.menu-btn');
 const navLinks = qsa('.nav-links a');
+if(header&&document.body.classList.contains('gallery-page')&&'ResizeObserver' in window){
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--gallery-header-height',header.getBoundingClientRect().height+'px')).observe(header);
+}
 const updateHeader = () => header?.classList.toggle('scrolled', window.scrollY > 24);
 updateHeader();
 window.addEventListener('scroll', updateHeader, { passive: true });
@@ -173,6 +176,12 @@ const lightboxTitle = lightbox ? qs('[data-lightbox-title]', lightbox) : null;
 const lightboxThumbs = lightbox ? qs('[data-lightbox-thumbs]', lightbox) : null;
 let lightboxItems = [];
 let lightboxIndex = 0;
+let lightboxOpener=null,lightboxBackground=[];
+function prepareLightboxItems(){
+  qsa('figure[data-lightbox]').forEach(item=>{item.tabIndex=0;item.setAttribute('role','button');item.setAttribute('aria-label','Otevřít fotografii: '+(item.querySelector('img')?.alt||'United'))});
+}
+prepareLightboxItems();
+if(lightbox)new MutationObserver(prepareLightboxItems).observe(document.querySelector('main')||document.body,{childList:true,subtree:true});
 const collectLightboxItems = () => qsa('[data-lightbox]');
 const rebuildLightboxThumbs = () => {
   if (!lightboxThumbs) return;
@@ -202,9 +211,18 @@ const openLightboxItem = item => {
   const index = Math.max(0, lightboxItems.indexOf(item));
   rebuildLightboxThumbs();
   paintLightbox(index, false);
-  lightbox?.classList.add('open'); document.body.style.overflow='hidden';
+  if(!lightbox)return;
+  lightboxOpener=item;
+  lightboxBackground=[...document.body.children].filter(el=>el!==lightbox&&!el.contains(lightbox)).map(el=>[el,el.inert]);
+  lightboxBackground.forEach(([el])=>el.inert=true);
+  lightbox.classList.add('open'); document.body.style.overflow='hidden';
+  lightbox.querySelector('.lightbox-close')?.focus({preventScroll:true});
 };
-const closeLightbox = () => { lightbox?.classList.remove('open'); document.body.style.overflow=''; };
+const closeLightbox = () => {
+  lightbox?.classList.remove('open'); document.body.style.overflow='';
+  lightboxBackground.forEach(([el,inert])=>el.inert=inert);lightboxBackground=[];
+  lightboxOpener?.focus({preventScroll:true});lightboxOpener=null;
+};
 document.addEventListener('click', e => {
   const item = e.target.closest?.('[data-lightbox]');
   if (!item || !document.body.contains(item)) return;
@@ -215,7 +233,17 @@ lightbox?.querySelector('.lightbox-next')?.addEventListener('click',()=>paintLig
 lightbox?.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
 lightbox?.querySelector('.lightbox-close')?.addEventListener('click', closeLightbox);
 document.addEventListener('keydown', e => {
-  if (!lightbox?.classList.contains('open')) return;
+  if (!lightbox?.classList.contains('open')){
+    const item=e.target.closest?.('figure[data-lightbox]');
+    if(item===e.target&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openLightboxItem(item)}
+    return;
+  }
+  if(e.key==='Tab'){
+    const controls=qsa('button',lightbox).filter(el=>!el.disabled),first=controls[0],last=controls.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+  }
+  if(['Escape','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
   if (e.key === 'Escape') closeLightbox();
   if (e.key === 'ArrowLeft') paintLightbox(lightboxIndex-1);
   if (e.key === 'ArrowRight') paintLightbox(lightboxIndex+1);
@@ -316,6 +344,7 @@ tabs.forEach(tab => {
 const active = tab.dataset.day === day;
 tab.classList.toggle('is-active', active);
 tab.setAttribute('aria-selected', String(active));
+tab.tabIndex=active?0:-1;
 });
 panels.forEach(panel => panel.classList.toggle('is-active', panel.dataset.dayPanel === day));
 copies.forEach(copy => copy.classList.toggle('is-active', copy.dataset.copy === day));
@@ -323,7 +352,7 @@ if (index) index.textContent = `0${order.indexOf(day) + 1} / 03`;
 };
 const resetAuto = () => {
 if (autoTimer) clearInterval(autoTimer);
-if (!reduceMotion) autoTimer = setInterval(() => {
+if (!reduceMotion && !weekend.matches(':hover') && !weekend.contains(document.activeElement)) autoTimer = setInterval(() => {
 const next = order[(order.indexOf(activeDay) + 1) % order.length];
 setDay(next);
 }, 13000);
@@ -331,6 +360,12 @@ setDay(next);
 tabs.forEach(tab => tab.addEventListener('click', () => { setDay(tab.dataset.day); resetAuto(); }));
 weekend.addEventListener('pointerenter', () => { if (autoTimer) clearInterval(autoTimer); });
 weekend.addEventListener('pointerleave', resetAuto);
+weekend.addEventListener('focusin',()=>{if(autoTimer)clearInterval(autoTimer)});
+weekend.addEventListener('focusout',()=>queueMicrotask(resetAuto));
+tabs.forEach((tab,i)=>tab.addEventListener('keydown',event=>{
+  const next=event.key==='ArrowRight'?(i+1)%tabs.length:event.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;
+  if(next===null)return;event.preventDefault();setDay(tabs[next].dataset.day);tabs[next].focus();
+}));
 resetAuto();
 }
 
@@ -750,6 +785,7 @@ void Promise.all([import('./accommodation-visual.js?v=20260928-flow1'),import('.
 const plannerAccommodationKind = () => plannerState.sleep === 'Apartmán' ? 'apartment' : plannerState.sleep === 'Chatka' ? 'cabin' : plannerState.sleep === 'Stan' ? 'tent' : null;
 const matchingPlannerAccommodation = () => plannerAccommodationOptions.filter(option => option.active && option.kind === plannerAccommodationKind()).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,'cs'));
 const selectedPlannerAccommodation = () => matchingPlannerAccommodation().find(option => option.id === plannerState.accommodationOptionId) || null;
+const plannerAllocationLabel=(people,units)=>Array.from({length:units},(_,i)=>'Jednotka '+(i+1)+': '+(Math.floor(people/units)+(i<people%units?1:0))+' osob').join(' · ');
 const plannerAccommodationPrice = option => {
   const people=plannerState.accommodationUnits,unitCount=Math.ceil(people/Math.max(1,Number(option?.capacityPerUnit||1))),nights=plannerNights();
   const base=unitCount*Number(option?.unitPriceCzk||0)*nights,person=(option?.nightlyMinPeople?Math.max(people,unitCount*option.nightlyMinPeople)*nights:people)*Number(option?.personPriceCzk||0),bedding=people*Number(option?.beddingFeePerPersonCzk||0),cityTax=people*nights*Number(option?.cityTaxPerPersonPerNightCzk||0);
@@ -794,7 +830,7 @@ const renderPlannerPrice = (needsAccommodation) => {
   const rows=[[`${price.unitCount}× ${option.name} · ${price.nights} ${price.nights===1?'noc':'noci'}`,price.base],['Poplatek za osoby',price.person],['Povlečení',price.bedding],[`Pobytová taxa · ${price.nights} ${price.nights===1?'noc':'noci'}`,price.cityTax]].filter(([,value])=>value>0);
   const detailOpen=qs('[data-planner-price-details]',plannerPricePreview)?.open===true;
   plannerPricePreview.hidden=false;
-  plannerPricePreview.innerHTML=`<div class="planner-price-title"><span>${price.people} ${personLabel(price.people)} · ${price.unitCount}× ${plannerEscapeHtml(option.name)}</span><small>Orientační cena</small></div><div class="planner-price-estimate"><b>${plannerMoney.format(price.total)}</b></div><details class="planner-price-details" data-planner-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="planner-price-breakdown">${rows.map(([label,value])=>`<div><span>${plannerEscapeHtml(label)}</span><b>${plannerMoney.format(value)}</b></div>`).join('')}<div class="planner-price-total"><strong>Celkem</strong><b>${plannerMoney.format(price.total)}</b></div><small>Cenu při rezervaci znovu ověříme podle aktuální dostupnosti.</small></div></details>`;
+  plannerPricePreview.innerHTML=`<div class="planner-price-title"><span>${price.people} ${personLabel(price.people)} · ${price.unitCount}× ${plannerEscapeHtml(option.name)}</span><small>Orientační cena</small></div><p data-unit-allocation>${plannerAllocationLabel(price.people,price.unitCount)}${option.nightlyMinPeople?` · Účtujeme nejméně ${option.nightlyMinPeople} osoby za jednotku a noc.`:''}</p><div class="planner-price-estimate"><b>${plannerMoney.format(price.total)}</b></div><details class="planner-price-details" data-planner-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="planner-price-breakdown">${rows.map(([label,value])=>`<div><span>${plannerEscapeHtml(label)}</span><b>${plannerMoney.format(value)}</b></div>`).join('')}<div class="planner-price-total"><strong>Celkem</strong><b>${plannerMoney.format(price.total)}</b></div><small>Cenu při rezervaci znovu ověříme podle aktuální dostupnosti.</small></div></details>`;
   const priceDetails=qs('[data-planner-price-details]',plannerPricePreview);if(priceDetails)priceDetails.open=detailOpen;
 };
 
@@ -964,7 +1000,7 @@ setPlannerChoice(group.dataset.choiceGroup, choice.dataset.value);
 qs('[data-people-minus]', planner)?.addEventListener('click', () => { plannerState.people = Math.max(1, plannerState.people - 1);updatePlanner(); });
 qs('[data-people-plus]', planner)?.addEventListener('click', () => { plannerState.people = Math.min(5, plannerState.people + 1);updatePlanner(); });
 accommodationOptionSelect?.addEventListener('change',()=>{plannerState.accommodationOptionId=accommodationOptionSelect.value||null;updatePlanner()});
-accommodationOptionCards?.addEventListener('click',event=>{const card=event.target.closest('[data-accommodation-option-id]');if(!card||card.disabled)return;plannerState.accommodationOptionId=card.dataset.accommodationOptionId;accommodationOptionSelect.value=plannerState.accommodationOptionId;qsa('[data-accommodation-option-id]',accommodationOptionCards).forEach(option=>{const selected=option===card;option.classList.toggle('is-active',selected);option.setAttribute('aria-pressed',String(selected))});updatePlanner()});
+accommodationOptionCards?.addEventListener('click',event=>{const card=event.target.closest('[data-accommodation-option-id]');if(!card||card.disabled)return;card.focus({preventScroll:true});plannerState.accommodationOptionId=card.dataset.accommodationOptionId;accommodationOptionSelect.value=plannerState.accommodationOptionId;qsa('[data-accommodation-option-id]',accommodationOptionCards).forEach(option=>{const selected=option===card;option.classList.toggle('is-active',selected);option.setAttribute('aria-pressed',String(selected))});updatePlanner()});
 
 function showEventOffer(event,helper){
   const calendar=helper?.eventCalendar(event),open=Boolean(calendar&&(event.registrationOpen||event.preliminaryEnabled));
@@ -997,6 +1033,7 @@ const loadPlannerCurrentEvent=async()=>{
     const response=await fetch(`${base}/api/events/current`,{cache:'no-store'});if(!response.ok)throw new Error(`Event API ${response.status}`);
     const payload=await response.json(),helper=await eventPresentation;
     plannerEventData=showEventOffer(payload?.event,helper)?payload.event:null;
+    const tentChoice=qs('[data-choice-group=sleep] [data-value="Stan"]');if(tentChoice){tentChoice.hidden=payload?.event?.id==='united-2027';tentChoice.disabled=tentChoice.hidden}
     plannerAccommodationOptions=(Array.isArray(payload?.accommodationOptions)?payload.accommodationOptions:[]).map((option,index)=>({
       id:String(option.id||''),name:String(option.name||''),kind:option.kind==='apartment'?'apartment':option.kind==='tent'?'tent':'cabin',inventoryMode:option.inventoryMode==='unlimited'?'unlimited':'limited',
       unitsTotal:Number(option.unitsTotal||0),freeUnits:option.freeUnits==null?null:Number(option.freeUnits),capacityPerUnit:Math.max(1,Number(option.capacityPerUnit||1)),
