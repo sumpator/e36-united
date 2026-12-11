@@ -1567,7 +1567,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 /* Gallery controls share a row; spacing belongs to each adjacent section. */
 .gallery-video-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin-top:12px;min-width:0}
 .gallery-video-navigation .gallery-video-years{flex:1 1 720px;min-width:0;padding:0 2px 4px}
-.gallery-video-navigation .youtube-channel-link{flex:0 0 auto;margin-left:auto;grid-column:auto}
+.gallery-video-navigation .youtube-channel-link{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;margin-left:auto;grid-column:auto}
 .gallery-page :is(.gallery-video-section,.gallery-showcase,.gallery-user-section,.community-upload-section){padding-top:32px;padding-bottom:28px}
 .gallery-page .gallery-video-section{padding-top:40px;padding-bottom:24px}
 .history-section .history-layout .timeline-entry{opacity:1}

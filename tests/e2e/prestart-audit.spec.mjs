@@ -24,6 +24,14 @@ for(const theme of ['light','dark'])for(const width of [390,1440])test(`audit ga
  for(let i=1;i<tabs.length;i++)expect(tabs[i].left).toBeGreaterThanOrEqual(tabs[i-1].right);
  const headerOverflow=await page.locator('.site-header .nav').evaluate(e=>e.scrollWidth-e.clientWidth);
  expect(headerOverflow).toBeLessThanOrEqual(1);
+ const channel=page.locator('.youtube-channel-link');
+ await expect(channel).toBeVisible();
+ const channelBounds=await channel.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {left:r.left,right:r.right,parentLeft:p.left,parentRight:p.right,overflow:e.scrollWidth-e.clientWidth}});
+ expect(channelBounds.left).toBeGreaterThanOrEqual(channelBounds.parentLeft-1);
+ expect(channelBounds.right).toBeLessThanOrEqual(channelBounds.parentRight+1);
+ expect(channelBounds.overflow).toBeLessThanOrEqual(1);
+ await channel.scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('gallery-video-link-200-percent.png')});
  expect(geometry.scroll).toBeLessThanOrEqual(width+1);expectNoUnexpectedClientErrors(obs);
 });
 

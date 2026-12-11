@@ -70,7 +70,7 @@ Zkouška čistého startu obnovila říjnový export do paměťové SQLite, zach
 
 Čtení Cloudflare a Firebase přes již přihlášený prohlížeč 11. 12. 2026 funguje. CLI přístup není obnoven: Wrangler hlásí neplatné obnovení přihlášení, Firebase CLI nemá přihlášený účet. Produkční admin stránka vyžaduje přihlášení. Firebase identita majitele existuje a odpovídající D1 profil má `admin / active`, ale D1 `email_verified=0`; čerstvé skutečné přihlášení a účinná role po něm zatím nejsou prokázány.
 
-Worker **2e92d1de**, 100 % provozu, nasazen 3. 11. 2026 12:46:22 UTC (13:46:22 Praha), zpráva nasazení odkazuje na `215d91d522f242ebc26c7e55d743b489a5547645`. To není tato pracovní větev. Nasazenou verzi statického webu je nutno před vydáním doložit samostatně; SHA aktuálního main není samo o sobě důkaz nasazení.
+Worker **2e92d1de**, 100 % provozu, nasazen 3. 11. 2026 12:46:22 UTC (13:46:22 Praha), zpráva nasazení odkazuje na `215d91d522f242ebc26c7e55d743b489a5547645`. To není tato pracovní větev. Přímé HTTP čtení produkčních vstupů `main.js`, `member.js` a `admin.js` doložilo shodu jejich Git blob otisků s `origin/main` `17af00e058ad55d5204b64cccc65cefb563661d7`; nejde o tuto pracovní větev. Porovnány byly tyto tři soubory, nikoli celý statický deployment.
 
 D1: `e36-united-db`, EU / Eastern Europe, cca 1,51 MB. Všech sedm ročníků má registrace zavřené; aktuální je 2026, 2027 není aktuální. R2: `e36-united-media`, 91 objektů, cca 71,57 MB, přímý veřejný přístup vypnutý (publikování vybraných médií jde přes API).
 
@@ -112,3 +112,5 @@ Chybí nový konzistentní export D1, obnovitelný export Firebase Auth, kopie v
 Výsledek jediné finální CI a výsledný commit jsou součástí předání v GitHub Actions; lokální výsledky neslouží jako náhrada CI.
 
 Lokální ověření: úplná sada Node 704/704; následné cílené kontroly upravených konfigurací a oprávnění prošly. WebKit: 38/38 scénářů fotografií, přezdívek a veřejné navigace; cenové průchody a opravené scénáře auditu prošly v Chromium/WebKit. Lokální Firefox selhává už při otevření prázdné stránky v Playwrightu (stejně po novém stažení runtime), ještě před načtením aplikace; ověření Firefoxu musí dodat standardní linuxová CI bez vypnutí kontrol.
+
+CI #186: Firefox 281/283, dvě selhání galerie při 390 px a dvojnásobném písmu. Uložená geometrie z trace doložila odkaz `.youtube-channel-link` široký 377,8 px s pravým okrajem 391,8 px. Příčina: `flex:0 0 auto` zakazoval zmenšení odkazu uvnitř užšího kontejneru. Oprava povoluje zmenšení a zalomení; cílené kontroly hranic odkazu doplňují původní nezměněnou kontrolu šířky stránky. Chromium/WebKit po opravě 8/8. Výsledná CI musí ověřit i Firefox.
