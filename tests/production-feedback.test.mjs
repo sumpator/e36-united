@@ -48,8 +48,9 @@ function runtime(){
   // The post-Mailing-C canonical schema now includes the unchanged Feedback migration.
   assert.equal(db.prepare("SELECT COUNT(*) n FROM schema_migrations WHERE id='2026-09-07-production-feedback'").get().n,1);
   db.exec("INSERT INTO events(id,year,title,is_current) VALUES('event',2027,'United',1),('old',2026,'Old',0); INSERT INTO members(id,member_code,email,name) VALUES('a','A','a@example.test','A'),('b','B','b@example.test','B');");
+  db.prepare("UPDATE events SET starts_on='2027-06-11',ends_on='2027-06-13',registration_status='open' WHERE id='event'").run();
   const prepare=(sql,bindings=[])=>({bind:(...values)=>prepare(sql,values),async first(){return db.prepare(sql).get(...bindings)||null},async all(){return{results:db.prepare(sql).all(...bindings)}},async run(){return{meta:{changes:Number(db.prepare(sql).run(...bindings).changes)}}}});
-  return {db,env:{DB:{prepare,async batch(statements){db.exec('BEGIN');try{const results=[];for(const statement of statements)results.push(await statement.run());db.exec('COMMIT');return results}catch(error){db.exec('ROLLBACK');throw error}}}}};
+  return {db,env:{clock:()=>new Date('2027-06-01T12:00Z'),DB:{prepare,async batch(statements){db.exec('BEGIN');try{const results=[];for(const statement of statements)results.push(await statement.run());db.exec('COMMIT');return results}catch(error){db.exec('ROLLBACK');throw error}}}}};
 }
 function draft(){return {version:1,draftId:crypto.randomUUID(),source:'weekend-planner',eventId:'event',eventYear:2027,createdAt:new Date(Date.now()-1000).toISOString(),expiresAt:new Date(Date.now()+86_400_000).toISOString(),arrival:'Pátek',departure:'Neděle',nights:2,attendanceType:'full_weekend',accommodation:'Bez ubytování',accommodationOptionId:null,accommodationUnits:0,crew:2,showShine:'Ne'}};
 
@@ -170,4 +171,25 @@ test('only new password-account creation requests guarded Firebase verification;
   const login=member.slice(member.indexOf("$('[data-auth-form=\"login\"]')"),member.indexOf("$('[data-auth-form=\"register\"]')"));
   assert.match(registration,/verifyNewPasswordAccount\(firebase,createdUser\)/);assert.doesNotMatch(login,/verifyNewPasswordAccount|sendEmailVerification/);
   assert.match(member,/sendPasswordResetEmail/);assert.match(worker,/email_verified = excluded.email_verified/);
+});
+
+
+test('closed and past editions reject handoff writes and claims', async () => {
+  const {db,env}=runtime();
+  const plan=draft();
+  const submit=(value,member=null)=>trackPlannerHandoff(post({draft:value}),env,member,origin);
+  db.prepare("UPDATE events SET registration_status='closed' WHERE id='event'").run();
+  assert.equal((await submit({...plan,eventId:'old',eventYear:2026})).status,409);
+  assert.equal((await submit(plan)).status,409);
+  assert.equal(db.prepare('SELECT count(*) n FROM public_planner_handoffs').get().n,0);
+  db.prepare("INSERT INTO event_preliminary_settings(event_id,enabled,write_token) VALUES('event',1,'test-token') ON CONFLICT(event_id) DO UPDATE SET enabled=1").run();
+  assert.equal((await submit(plan)).status,200);
+  db.prepare("UPDATE event_preliminary_settings SET enabled=0 WHERE event_id='event'").run();
+  assert.equal((await submit(plan,user)).status,409);
+  assert.equal(db.prepare('SELECT member_id FROM public_planner_handoffs').get().member_id,null);
+  db.prepare("UPDATE events SET registration_status='open' WHERE id='event'").run();
+  env.clock=()=>new Date('2027-06-14T12:00Z');
+  assert.equal((await submit(draft())).status,409);
+  assert.equal(db.prepare('SELECT count(*) n FROM public_planner_handoffs').get().n,1);
+  db.close();
 });

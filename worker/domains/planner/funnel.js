@@ -1,6 +1,6 @@
 import { validatePlannerDraft } from '../../../planner-state.js';
 import { json } from '../../http/responses.js';
-import { getRequestedAdminEvent } from '../events.js';
+import { getRequestedAdminEvent, pragueToday } from '../events.js';
 
 const draftKeys = new Set(['version','draftId','source','eventYear','eventId','createdAt','expiresAt','arrival','departure','nights','attendanceType','accommodation','accommodationOptionId','accommodationUnits','crew','showShine']);
 
@@ -35,20 +35,30 @@ export async function trackPlannerHandoff(request, env, auth, origin) {
   return persistPlannerHandoff(draft,env,auth,origin);
 }
 
+const acceptingEventSql = `SELECT 1 FROM events e
+  WHERE e.id=? AND e.year=? AND e.is_current=1
+    AND substr(e.starts_on,1,4)=CAST(e.year AS TEXT) AND e.ends_on>=e.starts_on AND e.ends_on>=?
+    AND (e.registration_status='open' OR EXISTS (
+      SELECT 1 FROM event_preliminary_settings s WHERE s.event_id=e.id AND s.enabled=1))`;
+
 async function persistPlannerHandoff(draft,env,auth,origin) {
   const event = draft.eventId
     ? await env.DB.prepare('SELECT id, year FROM events WHERE id = ?').bind(draft.eventId).first()
     : await env.DB.prepare('SELECT id, year FROM events WHERE year = ?').bind(draft.eventYear).first();
   if (!event || Number(event.year) !== draft.eventYear) return json({ error: 'planner_event_not_found' }, 400, origin);
   const now = new Date().toISOString(), payload = JSON.stringify({ ...draft, eventId: event.id });
+  const offer = [event.id, event.year, pragueToday(env.clock?.())];
   const statements = [env.DB.prepare(`INSERT INTO public_planner_handoffs
-    (draft_id,event_id,event_year,created_at,expires_at,payload_json) VALUES (?,?,?,?,?,?)
-    ON CONFLICT(draft_id) DO NOTHING`).bind(draft.draftId,event.id,draft.eventYear,now,draft.expiresAt,payload)];
+    (draft_id,event_id,event_year,created_at,expires_at,payload_json) SELECT ?,?,?,?,?,? WHERE EXISTS (${acceptingEventSql})
+    ON CONFLICT(draft_id) DO NOTHING`).bind(draft.draftId,event.id,draft.eventYear,now,draft.expiresAt,payload,...offer)];
   if (auth) statements.push(env.DB.prepare(`UPDATE public_planner_handoffs
     SET member_id=?, member_claimed_at=COALESCE(member_claimed_at,?), member_portal_opened_at=COALESCE(member_portal_opened_at,?)
-    WHERE draft_id=? AND event_id=? AND payload_json=? AND (member_id IS NULL OR member_id=?)`)
-    .bind(auth.uid,now,now,draft.draftId,event.id,payload,auth.uid));
+    WHERE draft_id=? AND event_id=? AND payload_json=? AND (member_id IS NULL OR member_id=?) AND EXISTS (${acceptingEventSql})`)
+    .bind(auth.uid,now,now,draft.draftId,event.id,payload,auth.uid,...offer));
   const results = await env.DB.batch(statements);
+  if (!results[0]?.meta?.changes && !(await env.DB.prepare(acceptingEventSql).bind(...offer).first())) {
+    return json({ error: 'planner_offer_closed', message: 'Pro tento ročník už plán nelze předat.' }, 409, origin);
+  }
   if (auth && !results[1]?.meta?.changes) return json({ error: 'planner_claim_conflict' }, 409, origin);
   // Anonymous callers cannot read identity or claim state from this endpoint.
   return json({ ok: true }, 200, origin);
