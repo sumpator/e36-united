@@ -46,6 +46,15 @@ test.describe('mobile Weekend Planner', () => {
     await expect(page.locator('[data-planner]')).toBeVisible();
     await exerciseAccommodationSwitch(page, '[data-flow-sleep-image]');
 
+    const quote = page.locator('[data-planner-price-preview]');
+    const allocation = quote.locator('[data-unit-allocation]');
+    await expect(allocation).toBeVisible();
+    for (const selector of ['.planner-price-title', '.planner-price-estimate']) {
+      const earlier = await quote.locator(selector).boundingBox();
+      const later = await allocation.boundingBox();
+      expect(later.y).toBeGreaterThanOrEqual(earlier.y + earlier.height - 1);
+    }
+
     const preview = page.locator('[data-preview-card="sleep"]');
     await expect(preview).toBeVisible();
     await preview.scrollIntoViewIfNeeded();
