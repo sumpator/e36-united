@@ -531,7 +531,7 @@ if (img) {
 img.src = cat.thumb;
 img.alt = `${cat.temporary ? 'Ukázka kategorie' : 'Vítěz'} Show & Shine — ${cat.label}`;
 }
-if (winner) winner.textContent = cat.winnerName || 'Vítěz 2026';
+if (winner) winner.textContent = cat.winnerName || 'Ukázka kategorie';
 const badge = qs('.winner-photo i', card);
 if (badge) badge.hidden = !cat.temporary;
 });
@@ -605,7 +605,7 @@ card.setAttribute('aria-selected', String(selected));
 });
 if (activeCategoryLabel) activeCategoryLabel.textContent = category.label.toUpperCase();
 if (showcaseLabel) showcaseLabel.textContent = category.label.toUpperCase();
-if (showcaseWinner) showcaseWinner.textContent = category.winnerName || 'Vítěz 2026';
+if (showcaseWinner) showcaseWinner.textContent = category.winnerName || 'Ukázka kategorie';
 if (showcaseIndex) {
   const idx = Math.max(0, Object.keys(showshineConfig).indexOf(key));
   showcaseIndex.textContent = `${String(idx + 1).padStart(2,'0')} / ${String(Object.keys(showshineConfig).length).padStart(2,'0')}`;
@@ -618,14 +618,14 @@ if (showcaseImage && category.thumb) {
   showcaseImage.src = category.thumb;
   window.setTimeout(() => { showcaseImage.style.opacity = '1'; }, 420);
 }
-if (hudCar) hudCar.textContent = `${category.code || category.label.toUpperCase()} / ${category.temporary ? 'CATEGORY SAMPLE' : 'WINNER 2026'}`;
+if (hudCar) hudCar.textContent = `${category.code || category.label.toUpperCase()} / ${category.temporary ? 'CATEGORY SAMPLE' : 'WINNER'}`;
 stage.classList.remove('is-detail','is-tracking','is-settled');
 stage.classList.toggle('is-switching', !instant && !reduceMotion);
 
 const applyImage = () => {
 if (overviewImg && category.overview) {
 overviewImg.src = category.overview;
-overviewImg.alt = category.temporary ? `${category.label} — ukázka kategorie Show & Shine` : `${category.label} — vítězný vůz Show & Shine 2026`;
+overviewImg.alt = category.temporary ? `${category.label} — ukázka kategorie Show & Shine` : `${category.label} — vítězný vůz Show & Shine`;
 }
 setInspection('fit',{instant:true});
 };

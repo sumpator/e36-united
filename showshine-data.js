@@ -7,7 +7,7 @@ window.E36_SHOWSHINE = {
   activeCategory: 'sedan',
   categories: {
     sedan: {
-      label:'Sedan', code:'SEDAN', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Sedan', code:'SEDAN', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_sedan.webp',
       overview:'assets/images/showshine/ss_sedan.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_sedan_int.webp',wheels:null,engine:'assets/images/showshine/ss_sedan_eng.webp',impression:null},
@@ -19,7 +19,7 @@ window.E36_SHOWSHINE = {
       }
     },
     coupe: {
-      label:'Coupé', code:'COUPE', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Coupé', code:'COUPE', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_coupe.webp',
       overview:'assets/images/showshine/ss_coupe.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_coupe_int.webp',wheels:null,engine:'assets/images/showshine/ss_coupe_eng.webp',impression:null},
@@ -31,7 +31,7 @@ window.E36_SHOWSHINE = {
       }
     },
     touring: {
-      label:'Touring', code:'TOURING', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Touring', code:'TOURING', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_touring.webp',
       overview:'assets/images/showshine/ss_touring.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_touring_int.webp',wheels:null,engine:'assets/images/showshine/ss_touring_eng.webp',impression:null},
@@ -43,7 +43,7 @@ window.E36_SHOWSHINE = {
       }
     },
     cabrio: {
-      label:'Cabrio', code:'CABRIO', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Cabrio', code:'CABRIO', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_cabrio.webp',
       overview:'assets/images/showshine/ss_cabrio.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_cabrio_int.webp',wheels:null,engine:'assets/images/showshine/ss_cabrio_eng.webp',impression:null},
@@ -55,7 +55,7 @@ window.E36_SHOWSHINE = {
       }
     },
     compact: {
-      label:'Compact', code:'COMPACT', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Compact', code:'COMPACT', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_compact.webp',
       overview:'assets/images/showshine/ss_compact.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_compact_int.webp',wheels:null,engine:'assets/images/showshine/ss_compact_eng.webp',impression:null},
@@ -67,7 +67,7 @@ window.E36_SHOWSHINE = {
       }
     },
     z3: {
-      label:'Z3', code:'Z3', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'Z3', code:'Z3', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_z3.webp',
       overview:'assets/images/showshine/ss_z3.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_z3_int.webp',wheels:null,engine:'assets/images/showshine/ss_z3_eng.webp',impression:null},
@@ -79,7 +79,7 @@ window.E36_SHOWSHINE = {
       }
     },
     mpower: {
-      label:'///M Power', code:'M POWER', winnerName:'Ukázka kategorie · vítěze 2026 doplníme', temporary:true,
+      label:'///M Power', code:'M POWER', winnerName:'Ukázka kategorie', temporary:true,
       thumb:'assets/images/showshine/ss_mpower.webp',
       overview:'assets/images/showshine/ss_mpower.webp',
       details:{fit:null,corrosion:null,originality:null,paint:null,interior:'assets/images/showshine/ss_mpower_int.webp',wheels:null,engine:'assets/images/showshine/ss_mpower_eng.webp',impression:null},
