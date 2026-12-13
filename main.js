@@ -1,7 +1,7 @@
 (() => {
 const qs = (selector, root = document) => root.querySelector(selector);
 const plannerTrackingHelper=import('./public-planner-handoff.js?v=20260907-feedback').catch(()=>null);
-const eventPresentation=import('./public-event-presentation.js?v=20261125-stay1').catch(()=>null);
+const eventPresentation=import('./public-event-presentation.js?v=20261213-date').catch(()=>null);
 void import('./scroll-affordance.js?v=20260907-mobile').then(({initScrollAffordance})=>{
   document.querySelectorAll('.category-selector').forEach(initScrollAffordance);
 }).catch(error=>console.debug('Scroll hint unavailable.',error));

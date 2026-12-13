@@ -5,11 +5,11 @@ function datePart(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? { text, date } : null;
 }
 
-export function nextEventPresentation(event, today = event?.offerDate || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })) {
+export function nextEventPresentation(event, today = event?.offerDate || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }), month = 'numeric') {
   const start = datePart(event?.startsOn), end = datePart(event?.endsOn);
   if ((!start && event?.startsOn) || (!end && event?.endsOn) || (!start && !end)) return null;
   if ((end || start).text < today || (start && end && end.text < start.text)) return null;
-  const format = date => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date);
+  const format = date => new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).format(date);
   let dateLabel = format((start || end).date);
   if (start && end && start.text !== end.text) {
     if (start.text.slice(0, 7) === end.text.slice(0, 7)) dateLabel = `${start.date.getUTCDate()}.–${format(end.date)}`;
@@ -21,7 +21,7 @@ export function nextEventPresentation(event, today = event?.offerDate || new Dat
 export function renderNextEvent(event, root = document) {
   const cell = root.querySelector('[data-next-event]');
   if (!cell) return;
-  const presentation = nextEventPresentation(event);
+  const presentation = nextEventPresentation(event, undefined, 'long');
   cell.hidden = !presentation;
   if (!presentation) return;
   cell.querySelector('[data-next-event-date]').textContent = presentation.dateLabel;

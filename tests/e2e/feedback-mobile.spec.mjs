@@ -27,8 +27,18 @@ test('next United displays configured range and optional venue; no fallback fill
   const observations=await prepareE2ePage(page);let event={id:'next',year:2037,startsOn:'2037-08-13',endsOn:'2037-08-15',venueName:'Test kemp'};
   await page.route('https://api.e36united.cz/api/events/current',route=>route.fulfill({json:{event,accommodationOptions}}));
   await page.goto('/');await expect(page.locator('[data-next-event]')).toBeVisible();
-  await expect(page.locator('[data-next-event-date]')).toHaveText('13.–15. 8. 2037');await expect(page.locator('[data-next-event-venue]')).toHaveText('Test kemp');
-  event={...event,venueName:null};await page.reload();await expect(page.locator('[data-next-event-date]')).toHaveText('13.–15. 8. 2037');await expect(page.locator('[data-next-event-venue]')).toBeHidden();
+  await expect(page.locator('[data-next-event-date]')).toHaveText('13.–15. srpna 2037');await expect(page.locator('[data-next-event-venue]')).toHaveText('Test kemp');
+  const date = page.locator('[data-next-event]');
+  const actions = page.locator('.home-hero-copy .hero-actions');
+  const register = actions.getByRole('link', {name:'Registrovat se', exact:true});
+  await expect(register).toHaveAttribute('href', '#planer');
+  for (const width of [390, 1366]) {
+    await page.setViewportSize({width, height:844});
+    const term = await date.boundingBox(), buttons = await actions.boundingBox();
+    if (width === 390) expect(term.y + term.height).toBeLessThanOrEqual(buttons.y);
+    else expect(term.y).toBeGreaterThanOrEqual(buttons.y + buttons.height);
+  }
+  event={...event,venueName:null};await page.reload();await expect(page.locator('[data-next-event-date]')).toHaveText('13.–15. srpna 2037');await expect(page.locator('[data-next-event-venue]')).toBeHidden();
   event={id:'unknown'};await page.reload();await expect(page.locator('[data-next-event]')).toBeHidden();
   await expect(page.locator('.hero-meta')).not.toContainText('Chci vědět jako první');expectNoUnexpectedClientErrors(observations);
 });

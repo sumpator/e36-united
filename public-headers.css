@@ -96,3 +96,56 @@ html[data-theme=light] body:has(.public-site-header) .united-mobile-menu a[href*
  .gallery-page .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav{display:flex;justify-content:flex-start;overflow-x:auto;gap:8px}
  .gallery-page .public-gallery-hero + .gallery-media-nav-wrap .gallery-media-nav a{flex:0 0 auto;min-width:max-content;padding-inline:8px}
 }
+
+/* The date follows the actions on desktop and introduces them on mobile. */
+.home-page .home-hero-copy .home-event-date:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 19px 0 0;
+  padding: 13px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #0756ac;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.home-page .home-event-date[hidden] { display: none; }
+.home-event-date [data-next-event-date] {
+  color: #fff;
+  font-size: clamp(27px, 3.65vw, 54px);
+  font-weight: 850;
+  line-height: 1.07;
+  letter-spacing: -.035em;
+}
+.home-event-date [data-next-event-venue]:not([hidden]) {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid #9ccbff;
+  color: #fff;
+  font-size: clamp(15px, 1.35vw, 19px);
+  font-weight: 550;
+  line-height: 1.25;
+}
+@media (max-width: 680px) {
+  .home-page .home-hero-copy { display: flex; flex-direction: column; }
+  .home-page .home-hero-copy .hero-actions { order: 1; }
+  .home-page .home-hero-copy .home-event-date:not([hidden]) {
+    display: block;
+    margin-top: 14px;
+    padding: 0 0 0 14px;
+    border-left: 3px solid #58afff;
+    border-radius: 0;
+    background: transparent;
+  }
+  .home-event-date [data-next-event-date] { font-size: 28px; }
+  .home-event-date [data-next-event-venue]:not([hidden]) {
+    display: block;
+    margin-top: 5px;
+    padding: 0;
+    border: 0;
+    color: #e3edf6;
+  }
+}
