@@ -785,7 +785,25 @@ void Promise.all([import('./accommodation-visual.js?v=20260928-flow1'),import('.
 const plannerAccommodationKind = () => plannerState.sleep === 'Apartmán' ? 'apartment' : plannerState.sleep === 'Chatka' ? 'cabin' : plannerState.sleep === 'Stan' ? 'tent' : null;
 const matchingPlannerAccommodation = () => plannerAccommodationOptions.filter(option => option.active && option.kind === plannerAccommodationKind()).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,'cs'));
 const selectedPlannerAccommodation = () => matchingPlannerAccommodation().find(option => option.id === plannerState.accommodationOptionId) || null;
-const plannerAllocationLabel=(people,units)=>Array.from({length:units},(_,i)=>'Jednotka '+(i+1)+': '+(Math.floor(people/units)+(i<people%units?1:0))+' osob').join(' · ');
+const plannerAllocationLabel = (price, option) => {
+  const {people, unitCount} = price;
+  const min = option.nightlyMinPeople;
+  const place = option.kind === 'apartment' ? 'Apartmán' : option.kind === 'tent' ? 'Stan' : 'Chatku';
+  const unit = option.kind === 'cabin' ? 'Chatka' : place;
+  if (unitCount === 1) {
+    const welcome = people === 1 ? `${place} můžeš mít pro sebe.` : `${place} budete mít pro sebe.`;
+    if (people >= min) return welcome;
+    const guests = min === 1 ? 'osobu' : personLabel(min);
+    const fees = people === 1 ? 'jen za sebe' : 'jen za ubytované hosty';
+    return `${welcome} Ubytování za noc vyjde jako pro ${min} ${guests}, poplatky ${fees}.`;
+  }
+  const split = Array.from({length: unitCount}, (_, index) => {
+    const count = Math.floor(people / unitCount) + (index < people % unitCount ? 1 : 0);
+    return `${unit} ${index + 1}: ${count} ${personLabel(count)}`;
+  }).join(' · ');
+  if (people >= min * unitCount) return split;
+  return `${split}. Ubytování za noc počítáme alespoň pro ${min} ${min === 1 ? 'osobu' : personLabel(min)} na ${place.toLowerCase()}.`;
+};
 const plannerAccommodationPrice = option => {
   const people=plannerState.accommodationUnits,unitCount=Math.ceil(people/Math.max(1,Number(option?.capacityPerUnit||1))),nights=plannerNights();
   const base=unitCount*Number(option?.unitPriceCzk||0)*nights,person=(option?.nightlyMinPeople?Math.max(people,unitCount*option.nightlyMinPeople)*nights:people)*Number(option?.personPriceCzk||0),bedding=people*Number(option?.beddingFeePerPersonCzk||0),cityTax=people*(nights+(option?.cityTaxBasis==='calendar_day'?1:0))*Number(option?.cityTaxPerPersonPerNightCzk||0);
@@ -830,7 +848,7 @@ const renderPlannerPrice = (needsAccommodation) => {
   const rows=[[`${price.unitCount}× ${option.name} · ${price.nights} ${price.nights===1?'noc':'noci'}`,price.base],['Poplatek za osoby',price.person],['Povlečení',price.bedding],[option.cityTaxBasis==='calendar_day'?'Místní poplatek · včetně dne odjezdu':'Místní poplatek',price.cityTax]].filter(([,value])=>value>0);
   const detailOpen=qs('[data-planner-price-details]',plannerPricePreview)?.open===true;
   plannerPricePreview.hidden=false;
-  plannerPricePreview.innerHTML=`<div class="planner-price-title"><span>${price.people} ${personLabel(price.people)} · ${price.unitCount}× ${plannerEscapeHtml(option.name)}</span><small>Orientační cena</small></div><p data-unit-allocation>${plannerAllocationLabel(price.people,price.unitCount)}${option.nightlyMinPeople?` · Účtujeme nejméně ${option.nightlyMinPeople} osoby za jednotku a noc.`:''}</p><div class="planner-price-estimate"><b>${plannerMoney.format(price.total)}</b></div><details class="planner-price-details" data-planner-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="planner-price-breakdown">${rows.map(([label,value])=>`<div><span>${plannerEscapeHtml(label)}</span><b>${plannerMoney.format(value)}</b></div>`).join('')}<div class="planner-price-total"><strong>Celkem</strong><b>${plannerMoney.format(price.total)}</b></div><small>Cenu při rezervaci znovu ověříme podle aktuální dostupnosti.</small></div></details>`;
+  plannerPricePreview.innerHTML=`<div class="planner-price-title"><span>${price.people} ${personLabel(price.people)} · ${price.unitCount}× ${plannerEscapeHtml(option.name)}</span><small>Orientační cena</small></div><p data-unit-allocation>${plannerAllocationLabel(price,option)}</p><div class="planner-price-estimate"><b>${plannerMoney.format(price.total)}</b></div><details class="planner-price-details" data-planner-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="planner-price-breakdown">${rows.map(([label,value])=>`<div><span>${plannerEscapeHtml(label)}</span><b>${plannerMoney.format(value)}</b></div>`).join('')}<div class="planner-price-total"><strong>Celkem</strong><b>${plannerMoney.format(price.total)}</b></div><small>Cenu při rezervaci znovu ověříme podle aktuální dostupnosti.</small></div></details>`;
   const priceDetails=qs('[data-planner-price-details]',plannerPricePreview);if(priceDetails)priceDetails.open=detailOpen;
 };
 
