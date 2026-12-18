@@ -8,7 +8,7 @@ import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
 import { createReservationPayments, formatCzk } from './payments.js?v=20261101-detail1';
 import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261125-stay1';
 import { isAuthorizationFailure } from '../../refresh.js?v=20260907-feedback';
-import { createMemberPlannerExperience } from './experience.js?v=20261125-stay1';
+import { createMemberPlannerExperience } from './experience.js?v=20261218-planner2';
 import { reservationPaymentAction, reservationStatusPresentation } from '../../reservation-status.js?v=20261031-pixel1';
 
 const plannerHandoffPrefix='e36UnitedPlannerHandoff:v1:';
@@ -59,18 +59,19 @@ export function createMemberPlanner({
     editorDraft=draft;draftPending=draft;
     draftStoredLocally=false;try{localStorage.setItem(editorKey(),JSON.stringify(draft));draftStoredLocally=true;draftState='Rozpracovaný plán uložen v tomto prohlížeči';}catch{draftState='Ukládání do prohlížeče není dostupné. Ověřuji uložení na server.'}
     clearTimeout(draftTimer);draftTimer=setTimeout(()=>void flushEditorDraft(),500);renderDraftState();
+    return draft;
   }
   async function flushEditorDraft(){
     clearTimeout(draftTimer);if(draftWrite)return draftWrite;if(!draftPending)return;
     const generation=draftGeneration,context=draftContext();
-    draftWrite=(async()=>{while(draftPending&&generation===draftGeneration&&context===draftContext()){
+    draftWrite=(async()=>{let savedDraft=null;while(draftPending&&generation===draftGeneration&&context===draftContext()){
       const draft=draftPending;draftPending=null;
       try{const saved=await apiRequest('/api/planner-draft',{method:'PUT',body:{draft}});if(generation!==draftGeneration||context!==draftContext())return;
         if(!saved?.accepted||saved?.draft?.createdAt!==draft.createdAt)throw new Error('Novější koncept na serveru nebyl přepsán.');
-        if(editorDraft?.createdAt===draft.createdAt)draftState='Rozpracovaný plán uložen';
+        if(editorDraft?.createdAt===draft.createdAt){draftState='Rozpracovaný plán uložen';savedDraft=draft}
       }catch{if(generation!==draftGeneration||context!==draftContext())return;draftState=draftStoredLocally?'Serverové uložení se nezdařilo. Koncept zůstává v tomto prohlížeči.':'Koncept se nepodařilo uložit. Neodcházej bez výslovného uložení.';}
       renderDraftState();
-    }})().finally(()=>{draftWrite=null;if(draftPending)queueMicrotask(()=>void flushEditorDraft())});return draftWrite;
+    }return savedDraft})().finally(()=>{draftWrite=null;if(draftPending)queueMicrotask(()=>void flushEditorDraft())});return draftWrite;
   }
   function restoreEditorDraft(draft){
     draft=validatePlannerHandoff(draft);if(!draftApplicable(draft))return false;editorDraft=draft;preliminaryApplied=true;
@@ -96,6 +97,9 @@ export function createMemberPlanner({
   const reservationFormHome=document.createComment('reservation-form-home');
   if(reservationForm)reservationForm.before(reservationFormHome);
   const plannerExperience=createMemberPlannerExperience(reservationForm);
+  const photoSlot=reservationForm?.querySelector('[data-member-accommodation-preview-slot]');
+  const campNotice=reservationForm?.querySelector('[data-camp-notice]');
+  const ownTent=(sleep=sleepSelect?.value)=>reservationState.event?.id==='united-2027'&&sleep==='Stan';
   let changeModalRestoreFocus=null,changeModalBaseline='',changeModalScroll={x:0,y:0};
   const reservationPayments=createReservationPayments();
   document.addEventListener('click',event=>{
@@ -201,14 +205,14 @@ export function createMemberPlanner({
   function summaryValue(primary,secondary=''){return `<span class="registration-summary-value"><b>${esc(primary)}</b>${secondary?`<span>${esc(secondary)}</span>`:''}</span>`}
   function peopleText(value){const count=Number(value||0);return `${count} ${count===1?'osoba':count>=2&&count<=4?'osoby':'osob'}`}
   function registrationCarAction(car){
-    const hasCars=getData().cars.length>0,label=car?.nickname||car?.model||'Auto vyberu později',action=car||hasCars?'Vybrat auto':'+ Přidat auto';
+    const hasCars=getData().cars.length>0,label=car?.nickname||car?.model||(hasCars?'Auto vyberu později':'Auto přidám později'),action=car||hasCars?'Vybrat auto':'+ Přidat auto';
     return `<button class="member-summary-car-action${car||hasCars?'':' is-empty'}" data-registration-car-action type="button"><span><small>AUTO</small><b>${esc(label)}</b></span><em>${action}</em></button>`;
   }
   function renderPreliminarySummary(){
     const summary=$('[data-reservation-summary]'),draft=draftApplicable(editorDraft)?editorDraft:!getData().reservation?activePlannerHandoff:null,p=draft?{...draft,carId:draft.editor?.carId}:preliminary?.status==='active'?preliminary.preferences:null;if(!summary)return;
     if(!p){summary.innerHTML='<p>Pobyt a posádku připravíš v Planneru. Auto můžeš vybrat později.</p>';return}
     const car=getData().cars.find(item=>String(item.id)===String(p.carId)),crew=Number(p.crew||0),stay=staySummaryParts(p),without=p.arrival==='Jen na otočku'||p.accommodation==='Bez ubytování',option=without?null:reservationState.accommodationOptions.find(item=>item.id===p.accommodationOptionId),people=Number(p.accommodationUnits||0),estimate=option?.active&&people>0?priceAccommodation(option,people,resolveStay(p)?.nights):null;
-    const accommodationPrimary=without?'Bez ubytování':peopleText(people),accommodationSecondary=without?'':estimate?`${estimate.unitCount}× ${option.name}`:preliminaryAccommodationName(p);
+    const accommodationPrimary=ownTent(p.accommodation)?'Stan':without?'Bez ubytování':peopleText(people),accommodationSecondary=ownTent(p.accommodation)?'Platba na místě v kempu':without?'':estimate?`${estimate.unitCount}× ${option.name}`:preliminaryAccommodationName(p);
     summary.innerHTML=`<div>${registrationCarAction(car)}</div><div><small>PŘÍJEZD A POBYT</small>${summaryValue(stay.primary,stay.secondary)}</div><div><small>POSÁDKA</small>${summaryValue(peopleText(crew))}</div><div><small>SHOW &amp; SHINE</small>${summaryValue(p.showShine||'—')}</div><div class="member-summary-accommodation"><small>UBYTOVÁNÍ</small>${summaryValue(accommodationPrimary,accommodationSecondary)}</div>`;
   }
   function renderPreliminaryAccommodation(){
@@ -331,7 +335,7 @@ export function createMemberPlanner({
   function renderAccommodationPreview(){
     if(!accommodationPreview||!accommodationAvailability)return;
     const option=selectedAccommodationOption(),visibleCrewLimit=Math.max(MAX_RESERVATION_CREW,Number(crewInput?.value)||MAX_RESERVATION_CREW),people=clampReservationNumber(accommodationUnitsInput?.value,1,visibleCrewLimit,1);
-    if(!option){const available=matchingAccommodationOptions();accommodationPreview.hidden=true;accommodationPreview.innerHTML='';accommodationAvailability.textContent=available.length&&available.every(item=>item.soldOut)?'Všechny možnosti tohoto typu jsou vyprodané.':available.length?'Vyber konkrétní možnost ubytování.':'Pro tento event zatím není tento typ ubytování dostupný.';accommodationAvailability.classList.toggle('is-warning',true);return}
+    if(!option){photoSlot?.replaceChildren();const available=matchingAccommodationOptions();accommodationPreview.hidden=true;accommodationPreview.innerHTML='';accommodationAvailability.textContent=available.length&&available.every(item=>item.soldOut)?'Všechny možnosti tohoto typu jsou vyprodané.':available.length?'Vyber konkrétní možnost ubytování.':'Pro tento event zatím není tento typ ubytování dostupný.';accommodationAvailability.classList.toggle('is-warning',true);return}
     const stored=option.approvedSnapshot,pricingPeople=option.configurationMissing&&stored?stored.peopleCount:people;
     const pricing=option.configurationMissing&&stored?{unitCount:stored.unitCount,nights:stored.nights,baseTotalCzk:stored.baseTotalCzk,personTotalCzk:stored.personTotalCzk,beddingTotalCzk:stored.beddingTotalCzk,cityTaxTotalCzk:stored.cityTaxTotalCzk,totalCzk:stored.totalCzk}:priceAccommodation(option,people),free=option.freeUnits,hasCapacity=option.inventoryMode==='unlimited'||free>=pricing.unitCount;
     accommodationAvailability.classList.toggle('is-warning',option.configurationMissing||!hasCapacity);
@@ -352,9 +356,13 @@ export function createMemberPlanner({
     accommodationPreview.hidden=false;
     const photos=accommodationPhotos(option);
     const pricingLabel=option.configurationMissing?'Původní schválená cena':'Orientačně celkem';
-    accommodationPreview.innerHTML=`<button class="accommodation-gallery-trigger" data-member-accommodation-gallery type="button">${accommodationVisualMarkup(option,{apiBaseUrl,nights:pricing.nights,className:'accommodation-visual--compact member-accommodation-preview'})}${accommodationGalleryCue(photos.length)}</button><div class="reservation-price-head"><span>${pricingPeople} ${pricingPeople===1?'osoba':pricingPeople<=4?'osoby':'osob'} · ${pricing.unitCount}× ${esc(option.name)}</span></div><p data-unit-allocation>${allocationLabel(pricingPeople,pricing.unitCount)}${option.nightlyMinPeople?` · Účtujeme nejméně ${option.nightlyMinPeople} osoby za jednotku a noc.`:''}</p><div class="reservation-price-estimate"><span>${pricingLabel}</span><b>${esc(formatCzk(pricing.totalCzk))}</b></div><details class="reservation-price-details" data-reservation-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="reservation-price-breakdown">${rows.map(([label,value])=>`<div><span>${esc(label)}</span><b>${esc(formatCzk(value))}</b></div>`).join('')}<div class="reservation-price-total"><strong>Celkem</strong><b>${esc(formatCzk(pricing.totalCzk))}</b></div><small>${option.configurationMissing?'Cena vychází z uloženého schváleného snapshotu.':'Konečnou cenu ověříme při odeslání registrace.'}</small></div></details>`;
-    bindAccommodationVisualFallbacks(accommodationPreview);
-    bindAccommodationGalleryTrigger($('[data-member-accommodation-gallery]',accommodationPreview),option,{apiBaseUrl});
+    const minimum=option.nightlyMinPeople;
+    const allocation=pricing.unitCount>1?allocationLabel(pricingPeople,pricing.unitCount):
+      minimum>pricingPeople?`Cena za noc je jako pro ${peopleText(minimum)}. Povlečení a místní poplatek platíš jen za ubytované hosty.`:'';
+    photoSlot.innerHTML=`<button class="accommodation-gallery-trigger" data-member-accommodation-gallery type="button">${accommodationVisualMarkup(option,{apiBaseUrl,nights:pricing.nights,className:'accommodation-visual--compact member-accommodation-preview'})}${accommodationGalleryCue(photos.length)}</button>`;
+    accommodationPreview.innerHTML=`<div class="reservation-price-head"><span>${pricingPeople} ${pricingPeople===1?'osoba':pricingPeople<=4?'osoby':'osob'} · ${pricing.unitCount}× ${esc(option.name)}</span></div>${allocation?`<p data-unit-allocation>${esc(allocation)}</p>`:''}<div class="reservation-price-estimate"><span>${pricingLabel}</span><b>${esc(formatCzk(pricing.totalCzk))}</b></div><details class="reservation-price-details" data-reservation-price-details><summary><span class="price-detail-show">+ Detail ceny</span><span class="price-detail-hide">− Skrýt detail</span></summary><div class="reservation-price-breakdown">${rows.map(([label,value])=>`<div><span>${esc(label)}</span><b>${esc(formatCzk(value))}</b></div>`).join('')}<div class="reservation-price-total"><strong>Celkem</strong><b>${esc(formatCzk(pricing.totalCzk))}</b></div><small>${option.configurationMissing?'Cena vychází z uloženého schváleného snapshotu.':'Konečnou cenu ověříme při odeslání registrace.'}</small></div></details>`;
+    bindAccommodationVisualFallbacks(photoSlot);
+    bindAccommodationGalleryTrigger($('[data-member-accommodation-gallery]',photoSlot),option,{apiBaseUrl});
     const priceDetails=$('[data-reservation-price-details]',accommodationPreview);if(priceDetails)priceDetails.open=detailOpen;
   }
   function syncMemberSleep(source='form'){
@@ -373,16 +381,16 @@ export function createMemberPlanner({
         ? `Tato starší registrace má ${rawCrew} osob. Před uložením sniž posádku nejvýše na ${MAX_RESERVATION_CREW}.`
         : `Posádka může mít nejvýše ${MAX_RESERVATION_CREW} osob.`;
     }
-    const tent=[...sleepSelect.options].find(o=>o.value==='Stan');if(tent){tent.hidden=reservationState.event?.id==='united-2027';tent.disabled=tent.hidden}
     sleepField.hidden=dayPass;if(dayPass)sleepSelect.value='Bez ubytování';
-    const withoutAccommodation=dayPass||sleepSelect.value==='Bez ubytování';
+    if(campNotice)campNotice.hidden=!ownTent();
+    const withoutAccommodation=dayPass||ownTent()||sleepSelect.value==='Bez ubytování';
     if(source==='accommodation')renderAccommodationOptionChoices();
     accommodationUnitsInput.value=String(withoutAccommodation?0:crew);
     const options=matchingAccommodationOptions(),singleUsableOption=options.length===1&&!options[0].soldOut;
     if(accommodationOptionField)accommodationOptionField.hidden=withoutAccommodation||singleUsableOption;
     if(accommodationOptionLabel)accommodationOptionLabel.textContent=sleepSelect.value==='Apartmán'?'Typ apartmánu':sleepSelect.value==='Chatka'?'Typ chatky':'Typ stanu';
     accommodationOptionSelect.disabled=withoutAccommodation||!editable||!options.length;
-    if(withoutAccommodation){accommodationOptionSelect.value='';if(accommodationPreview)accommodationPreview.hidden=true;if(accommodationAvailability)accommodationAvailability.textContent='';renderChangePlannerRecap();plannerExperience.sync();return}
+    if(withoutAccommodation){photoSlot?.replaceChildren();accommodationOptionSelect.value='';if(accommodationPreview)accommodationPreview.hidden=true;if(accommodationAvailability)accommodationAvailability.textContent='';renderChangePlannerRecap();plannerExperience.sync();return}
     renderAccommodationPreview();renderChangePlannerRecap();plannerExperience.sync();
   }
   function quotedAdmission(){
@@ -394,11 +402,10 @@ export function createMemberPlanner({
     if(!reservationForm)return;
     let box=reservationForm.querySelector('[data-admission-summary]');if(!box){box=document.createElement('p');box.dataset.admissionSummary='';box.setAttribute('aria-live','polite');reservationForm.querySelector('[data-reservation-submit]')?.before(box)}
     const admission=quotedAdmission();
-    const option=selectedAccommodationOption(),people=Number(accommodationUnitsInput?.value||0),without=arrivalSelect?.value==='Jen na otočku'||sleepSelect?.value==='Bez ubytování';
+    const option=selectedAccommodationOption(),people=Number(accommodationUnitsInput?.value||0),without=arrivalSelect?.value==='Jen na otočku'||ownTent()||sleepSelect?.value==='Bez ubytování';
     const services=without?0:option&&people?priceAccommodation(option,people).totalCzk:null;
     box.textContent=admission==null?'Vstupné za auto zatím není nastavené. Nejde o nulovou cenu.':`Vstupné za auto: ${formatCzk(admission)}. `+(services==null?'Cenu ubytování doplní zvolená varianta.':`Ubytování a služby: ${formatCzk(services)}. Celkem: ${formatCzk(admission+services+(getData().reservation?.status==='approved'?Number(getData().reservation.mealTotalCzk||0):0))}.`);
-    if(!without && option?.kind==='tent' && reservationState.event?.id==='united-2027')
-      box.append(' K úhradě klubu '+formatCzk(admission)+'. '+campCharge(people,priceAccommodation(option,people).nights));
+    if(ownTent())box.append(' Stan platíš na místě přímo kempu.');
 
   }
   function setReservationCarError(visible){const panel=$('[data-reservation-car-error]');if(panel)panel.hidden=!visible}
@@ -699,7 +706,7 @@ export function createMemberPlanner({
     setReservationCarError(false);const fd=new FormData(event.currentTarget);
     const crew=Number(fd.get('crew'));
     if(!Number.isInteger(crew)||crew<1||crew>MAX_RESERVATION_CREW){const message=`Posádka musí mít 1 až ${MAX_RESERVATION_CREW} osob.`;setReservationFormStatus('error',message);toast(message);crewInput?.focus();return}
-    const arrival=fd.get('arrival')||'Pátek',sleep=arrival==='Jen na otočku'?'Bez ubytování':fd.get('sleep');
+    const arrival=fd.get('arrival')||'Pátek',sleep=arrival==='Jen na otočku'||ownTent()?'Bez ubytování':fd.get('sleep');
     const stay=formStay();
     if(!stay){const message='Upřesni příjezd a odjezd.';setReservationFormStatus('error',message);return toast(message)}
     const {attendanceType,departure}=stay;
@@ -805,7 +812,7 @@ export function createMemberPlanner({
     renderCarSelect();renderReservation();
     if(!resumeReservation)return;
     if(reservationForm?.elements.carId&&getData().cars.some(car=>String(car.id)===carId))reservationForm.elements.carId.value=carId;
-    if(!getData().reservation||approvedChangeMode){rememberEditorDraft();renderPreliminarySummary();}
+    if(!getData().reservation||approvedChangeMode){plannerExperience.sync();rememberEditorDraft();renderPreliminarySummary();}
     if(resumePlanner&&!plannerModalMode)openPlanPlanner(planOpen);
     else if(!plannerModalMode)openSection('reservation');
     toast(reservationState.registrationOpen?'Auto je uložené. Dokonči registraci.':'Auto je uložené. Dokonči předběžnou registraci.');
@@ -828,6 +835,18 @@ export function createMemberPlanner({
     $('[data-planner-handoff-overview]')?.addEventListener('click',()=>openSection('overview'));
     $('[data-planner-handoff-continue]')?.addEventListener('click',event=>{if(getData().reservation){approvedChangeMode=false;openSection('reservation');renderReservation();return}openPlanPlanner(event.currentTarget)});
     $('[data-request-change]')?.addEventListener('click',event=>openChangePlanner(event.currentTarget));
+    $('[data-car-later]')?.addEventListener('click',async event=>{
+      if(plannerModalMode!=='plan'||getData().reservation||getData().cars.length)return;
+      const button=event.currentTarget,draft=rememberEditorDraft();
+      if(!draft)return setReservationFormStatus('error','Zkontroluj prosím termín a údaje v plánu.');
+      button.disabled=true;
+      const saved=await flushEditorDraft();
+      button.disabled=false;
+      if(editorDraft!==draft||plannerModalMode!=='plan'||getCurrentUser()?.uid!==draft.editor.accountId)return;
+      if(saved!==draft&&!draftStoredLocally)return setReservationFormStatus('error','Plán se nepodařilo uložit. Zkus to znovu.');
+      closeChangePlanner({force:true});
+      toast((saved===draft?'Plán uložen.':'Plán uložen jen v tomto prohlížeči.')+' Registrace zatím neodešla.');
+    });
     $('[data-member-planner-close]')?.addEventListener('click',()=>closeChangePlanner());
     $('[data-request-cancel-open]')?.addEventListener('click',()=>{const panel=$('[data-cancel-request]');if(panel){panel.hidden=false;$('[data-cancel-request-note]')?.focus()}});
     $('[data-request-cancel-close]')?.addEventListener('click',()=>{const panel=$('[data-cancel-request]');if(panel)panel.hidden=true});

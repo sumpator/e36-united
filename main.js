@@ -943,7 +943,9 @@ if (departureGroup) {
 const nights = plannerNights();
 if (plannerStayNote) plannerStayNote.textContent = dayPass ? 'Bez nocování' : `${plannerNightLabel(nights)} · odjezd v ${plannerState.departure === 'Sobota' ? 'sobotu' : 'neděli'}`;
 syncStayPicker();
-const needsAccommodation = !dayPass && plannerState.sleep !== 'Bez ubytování';
+const ownTent = plannerEventData?.id === 'united-2027' && plannerState.sleep === 'Stan';
+if (ownTent) plannerState.accommodationOptionId = null;
+const needsAccommodation = !dayPass && !ownTent && plannerState.sleep !== 'Bez ubytování';
 plannerState.accommodationUnits = needsAccommodation ? plannerState.people : 0;
 if (sleepStep) sleepStep.hidden = dayPass;
 if (sleepPreviewCard) sleepPreviewCard.hidden = dayPass;
@@ -979,7 +981,7 @@ qsa('[data-context-day-title]',planner).forEach(element=>{element.textContent=da
 qsa('[data-context-day-meta]',planner).forEach(element=>{element.textContent=dayPass?'bez noclehu':plannerNightLabel(nights)});
 qsa('[data-context-preview="sleep"]',planner).forEach(element=>{element.classList.toggle('is-empty',plannerState.sleep==='Bez ubytování')});
 qsa('[data-context-sleep-title]',planner).forEach(element=>{element.textContent=selectedOption?.name||plannerState.sleep});
-qsa('[data-context-sleep-capacity]',planner).forEach(element=>{element.textContent=selectedOption?`Max. ${selectedOption.capacityPerUnit} ${personLabel(selectedOption.capacityPerUnit)}`:plannerState.sleep==='Bez ubytování'?'Přijedeš bez noclehu.':'Vyber konkrétní variantu'});
+qsa('[data-context-sleep-capacity]',planner).forEach(element=>{element.textContent=selectedOption?`Max. ${selectedOption.capacityPerUnit} ${personLabel(selectedOption.capacityPerUnit)}`:plannerState.sleep==='Bez ubytování'?'Přijedeš bez noclehu.':ownTent?'Platba na místě v kempu.':'Vyber konkrétní variantu'});
 qsa('[data-context-sleep-price]',planner).forEach(element=>{element.textContent=selectedOption?plannerOptionPriceLabel(selectedOption):''});
 qsa('[data-context-sleep-availability]',planner).forEach(element=>{element.textContent=selectedOption?(selectedOption.inventoryMode==='unlimited'?'Dostupné bez omezení':selectedOption.soldOut?'Vyprodáno':`${selectedOption.freeUnits} volných`):''});
 qsa('[data-context-people-number]',planner).forEach(element=>{element.textContent=String(plannerState.people).padStart(2,'0')});
@@ -994,14 +996,13 @@ if (plannerRecap) {
 }
 if (code) code.textContent = `U36–${slug(plannerState.arrival,'P')}${slug(plannerState.sleep,'CH')}–${String(plannerState.people).padStart(2,'0')}–${nights}N`;
 renderPlannerPrice(needsAccommodation);
+if (ownTent && plannerPricePreview) {
+  plannerPricePreview.hidden=false;
+  plannerPricePreview.innerHTML='<p data-unit-allocation data-camp-notice>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost. U nás se registruješ bez ubytování.</p>';
+}
 const total=qs('[data-public-total]',planner), admission=plannerEventData?.admissionRegisteredCzk;
 if(total)total.textContent=admission!=null&&(!needsAccommodation||selectedOption)?'Celkem za posádku: '+plannerMoney.format(Number(admission)+(needsAccommodation?plannerAccommodationPrice(selectedOption).total:0)):'';
-if(total && needsAccommodation && plannerEventData?.id==='united-2027' && selectedOption?.kind==='tent'){
-  const people=plannerState.accommodationUnits, note=document.createElement('span');
-  total.textContent='K úhradě klubu: '+plannerMoney.format(Number(admission));
-  total.append(document.createElement('br'),note);
-  note.dataset.tentPeople=people;note.dataset.tentNights=nights;
-}
+if (total && ownTent && admission!=null) total.textContent='K úhradě klubu: '+plannerMoney.format(Number(admission))+' · Stan platíš v kempu.';
 document.dispatchEvent(new CustomEvent('e36:planner',{detail:{...plannerState}}));
 };
 
@@ -1051,7 +1052,6 @@ const loadPlannerCurrentEvent=async()=>{
     const response=await fetch(`${base}/api/events/current`,{cache:'no-store'});if(!response.ok)throw new Error(`Event API ${response.status}`);
     const payload=await response.json(),helper=await eventPresentation;
     plannerEventData=showEventOffer(payload?.event,helper)?payload.event:null;
-    const tentChoice=qs('[data-choice-group=sleep] [data-value="Stan"]');if(tentChoice){tentChoice.hidden=payload?.event?.id==='united-2027';tentChoice.disabled=tentChoice.hidden}
     plannerAccommodationOptions=(Array.isArray(payload?.accommodationOptions)?payload.accommodationOptions:[]).map((option,index)=>({
       id:String(option.id||''),name:String(option.name||''),kind:option.kind==='apartment'?'apartment':option.kind==='tent'?'tent':'cabin',inventoryMode:option.inventoryMode==='unlimited'?'unlimited':'limited',
       unitsTotal:Number(option.unitsTotal||0),freeUnits:option.freeUnits==null?null:Number(option.freeUnits),capacityPerUnit:Math.max(1,Number(option.capacityPerUnit||1)),

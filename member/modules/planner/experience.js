@@ -52,6 +52,8 @@ export function createMemberPlannerExperience(form){
           <div class="planner-step-head"><span>02</span><b>Kde chceš spát?</b></div>
           <div class="choice-row choice-row--three choice-row--sleep" data-member-sleep-options>${['Chatka','Stan','Apartmán','Bez ubytování'].map((value,index)=>`<button class="choice" data-member-sleep="${value}" type="button"><span>${['⌂','△','▤','→'][index]}</span>${value}</button>`).join('')}</div>
           <div class="member-planner-slot" data-member-accommodation-option-slot></div>
+          <div class="member-planner-slot" data-member-price-slot></div>
+          <p data-camp-notice role="status" hidden>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost. U nás se registruješ bez ubytování.</p>
         </div>
         <div class="member-planner-slot" data-member-accommodation-preview-slot></div>
       </section>
@@ -70,7 +72,9 @@ export function createMemberPlannerExperience(form){
         <aside class="planner-context-preview planner-context-preview--media"><img data-member-show-image alt="Show and Shine E36 United" loading="lazy" onerror="this.src='fallback.svg'" src="assets/images/program/saturday.webp"><div class="planner-context-shade"></div><div class="planner-context-copy"><span>SHOW &amp; SHINE</span><strong data-member-show-preview></strong><b data-member-show-copy></b></div></aside>
       </section>
       <section class="planner-step planner-step--car member-planner-personal planner-main-step">
-        <div class="member-planner-step-controls"><div class="planner-step-head"><span>05</span><b>Registrované auto</b></div><div class="member-planner-personal-grid"><div class="member-planner-car-field"><div data-member-car-slot></div><button class="member-planner-add-car member-primary member-primary--compact" data-member-planner-add-car type="button">+ Přidat auto</button></div></div></div>
+        <div class="member-planner-step-controls"><div class="planner-step-head"><span>05</span><b>Registrované auto</b></div><div class="member-planner-personal-grid"><div class="member-planner-car-field"><div data-member-car-slot></div><button class="member-planner-add-car member-primary member-primary--compact" data-member-planner-add-car type="button" hidden>Přidat auto</button>
+          <button type="button" class="member-planner-later" data-car-later hidden>Auto přidám později</button>
+          <small data-car-later-hint hidden>Uložíme ti rozpracovaný plán. Místo si rezervuješ až po doplnění auta a odeslání registrace.</small></div></div></div>
       </section>
       <section class="member-planner-note"><div><small>VOLITELNÉ</small><strong>Poznámka pro tým</strong><p>Co má United tým vědět k tvému příjezdu nebo pobytu?</p></div><div data-member-note-slot></div></section>
     </div>
@@ -96,7 +100,7 @@ export function createMemberPlannerExperience(form){
   sleepRow?.classList.add('member-planner-source-fields');
   choicesRow?.classList.add('member-planner-source-fields');
   move(form.querySelector('[data-accommodation-option-field]'),shell.querySelector('[data-member-accommodation-option-slot]'));
-  move(form.querySelector('[data-accommodation-preview]'),shell.querySelector('[data-member-accommodation-preview-slot]'));
+  move(form.querySelector('[data-accommodation-preview]'),shell.querySelector('[data-member-price-slot]'));
   move(form.querySelector('[data-reservation-form-car]'),shell.querySelector('[data-member-car-slot]'));
   // Keep existing crew details in the form for saved-data round trips, outside the editor.
   const crewDetails=form.querySelector('[data-preliminary-crew]');
@@ -134,13 +138,18 @@ export function createMemberPlannerExperience(form){
     shell.querySelector('[data-member-summary-sleep]').textContent=stay.arrival==='Jen na otočku'?'Bez ubytování':source.sleep?.value||'—';
     shell.querySelector('[data-member-summary-crew]').textContent=`${crew} ${personLabel(crew)}`;
     shell.querySelector('[data-member-summary-show]').textContent=show.label;
-    shell.querySelector('[data-member-summary-car]').textContent=source.car?.selectedOptions?.[0]?.textContent||'S čím přijedeš?';
+    const hasCars=Array.from(source.car?.options||[]).some(option=>option.value&&option.value!=='__add_car__');
+    shell.querySelector('[data-member-summary-car]').textContent=hasCars?source.car.selectedOptions[0]?.textContent||'S čím přijedeš?':'Auto přidám později';
     const carLabel=source.car?.closest('label')?.querySelector(':scope > span');
     if(carLabel)carLabel.textContent=source.car?.value?'Auto z garáže':'S čím přijedeš?';
     const addCar=shell.querySelector('[data-member-planner-add-car]');
-    if(addCar)addCar.hidden=true;
-    const carField=source.car?.closest('[data-reservation-form-car]'),carStep=shell.querySelector('.planner-step--car');
-    if(carStep)carStep.hidden=Boolean(carField?.hidden)&&Boolean(addCar?.hidden);
+    const carField=source.car?.closest('[data-reservation-form-car]');
+    shell.querySelector('.planner-step--car').hidden=Boolean(carField?.hidden);
+    shell.querySelector('[data-member-car-slot]').hidden=!hasCars;
+    addCar.hidden=hasCars;
+    const hideLater=hasCars||shell.dataset.mode!=='plan';
+    shell.querySelector('[data-car-later]').hidden=hideLater;
+    shell.querySelector('[data-car-later-hint]').hidden=hideLater;
     shell.querySelector('[data-member-summary-recap]').textContent=`${stay.title} · ${stay.arrival==='Jen na otočku'?'Bez ubytování':source.sleep?.value||'—'} · ${crew} ${personLabel(crew)} · Show & Shine: ${show.label}`;
   }
 

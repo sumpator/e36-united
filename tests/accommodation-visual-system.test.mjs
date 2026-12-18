@@ -38,15 +38,18 @@ test('Planner uses a text-free illustration while custom accommodation photos ke
 test('authenticated member can bootstrap/load Member Portal successfully with accommodation visual',()=>{
   const member=read('member/modules/planner/index.js'),start=member.indexOf('function renderAccommodationPreview(){'),end=member.indexOf('function syncMemberSleep(',start);
   assert.ok(start>=0&&end>start);
-  const renderSource=member.slice(start,end),preview={hidden:true,innerHTML:''},availability={textContent:'',classList:{toggle(){}}};
-  const execute=new Function('accommodationPreview','accommodationAvailability','selectedAccommodationOption','MAX_RESERVATION_CREW','crewInput','accommodationUnitsInput','clampReservationNumber','matchingAccommodationOptions','priceAccommodation','numericValue','$','accommodationVisualMarkup','apiBaseUrl','esc','formatCzk','bindAccommodationVisualFallbacks','accommodationPhotos','accommodationGalleryCue','bindAccommodationGalleryTrigger','allocationLabel',`${renderSource};renderAccommodationPreview();`);
+  const renderSource=member.slice(start,end),photoSlot={innerHTML:''},preview={hidden:true,innerHTML:''},availability={textContent:'',classList:{toggle(){}}};
+  const execute=new Function('accommodationPreview','accommodationAvailability','selectedAccommodationOption','MAX_RESERVATION_CREW','crewInput','accommodationUnitsInput','clampReservationNumber','matchingAccommodationOptions','priceAccommodation','numericValue','$','accommodationVisualMarkup','apiBaseUrl','esc','formatCzk','bindAccommodationVisualFallbacks','accommodationPhotos','accommodationGalleryCue','bindAccommodationGalleryTrigger','allocationLabel','photoSlot','peopleText',`${renderSource};renderAccommodationPreview();`);
   assert.doesNotThrow(()=>execute(
     preview,availability,()=>option,5,{value:'2'},{value:'2'},(value,min,max,fallback)=>Number.isFinite(Number(value))?Math.max(min,Math.min(max,Number(value))):fallback,
     ()=>[option],()=>({unitCount:1,nights:2,baseTotalCzk:2400,personTotalCzk:0,beddingTotalCzk:0,cityTaxTotalCzk:200,totalCzk:2600}),value=>Number(value||0),()=>null,
-    accommodationVisualMarkup,'https://api.e36united.cz',String,value=>`${value} Kč`,()=>{},accommodationPhotos,accommodationGalleryCue,bindAccommodationGalleryTrigger,allocationLabel,
+    accommodationVisualMarkup,'https://api.e36united.cz',String,value=>`${value} Kč`,()=>{},accommodationPhotos,accommodationGalleryCue,bindAccommodationGalleryTrigger,allocationLabel,photoSlot,String,
   ));
   assert.equal(preview.hidden,false);
-  assert.match(preview.innerHTML,/data-accommodation-fallback=/);
+  assert.match(photoSlot.innerHTML,/data-accommodation-fallback=/);
+  assert.doesNotMatch(preview.innerHTML,/data-member-accommodation-gallery/);
+  assert.doesNotMatch(photoSlot.innerHTML,/data-reservation-price-details/);
+  assert.match(preview.innerHTML,/data-reservation-price-details/);
   assert.match(preview.innerHTML,/Orientačně celkem/);
 });
 

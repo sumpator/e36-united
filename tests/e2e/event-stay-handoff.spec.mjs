@@ -16,6 +16,7 @@ const request=(body,method='PUT')=>new Request(origin,{method,body:JSON.stringif
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS','Content-Type':'application/json'};
 const money=value=>new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:0}).format(value);
 const cases=[
+  {index:0,type:'full_weekend',departure:'Neděle',nights:2,at:'2027-01-19T12:00:00Z',admission:500,amount:500,tent:true},
   {index:1,type:'friday_only',departure:'Sobota',nights:1,amount:1460,plan:true},
   {index:0,type:'full_weekend',departure:'Neděle',nights:2,amount:2300},
   {index:2,type:'saturday_only',departure:'Neděle',nights:1,amount:1460},
@@ -75,10 +76,15 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
         await route.fulfill({status:response.status,headers,body:await response.text()});
       });
     }
-    const expected=entry.at?entry.admission+Math.max(entry.people||2,entry.hotel?4:2)*(entry.hotel?790:680)*entry.nights+(entry.people||2)*(61+15*(entry.nights+1)):entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
+    const expected=entry.tent?entry.admission:entry.at?entry.admission+Math.max(entry.people||2,entry.hotel?4:2)*(entry.hotel?790:680)*entry.nights+(entry.people||2)*(61+15*(entry.nights+1)):entry.without||entry.index===3?0:entry.nights*(740+2*50)+2*(250+60);
     expect(expected).toBe(entry.amount);
     await page.goto('/index.html#planer');
     await page.locator('[data-stay-index="'+entry.index+'"]').click();
+    if(entry.tent){
+      await page.locator('[data-choice-group=sleep] [data-value="Stan"]').click();
+      await expect(page.locator('[data-camp-notice]')).toContainText('negarantuje');
+      await expect(page.locator('[data-planner-accommodation-option-step]')).toBeHidden();
+    }
     if(entry.hotel)await page.locator('[data-choice-group=sleep] [data-value="Apartmán"]').click();
     for(let n=2;n<(entry.people||2);n++)await page.locator('[data-people-plus]').click();
     if(entry.people===1)await page.locator('[data-people-minus]').click();
@@ -103,6 +109,22 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     async function checkForm(){await open.click();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     await checkForm();
+    if(entry.tent){
+      await expect(modal.locator('[data-member-sleep="Stan"]')).toHaveAttribute('aria-pressed','true');
+      await expect(modal.locator('[data-camp-notice]')).toContainText('zaplatíš přímo v kempu');
+      await expect(modal.locator('[name=accommodationUnits]')).toHaveValue('0');
+      await expect(modal.locator('[data-accommodation-preview]')).toBeHidden();
+      await expect(modal.locator('[data-member-accommodation-gallery]')).toHaveCount(0);
+    }
+    if(entry.at&&!entry.tent){
+      const step=modal.locator('.planner-step--sleep'),details=step.locator('.member-planner-step-controls [data-reservation-price-details]');
+      await details.locator('summary').click();
+      await expect(details.locator('.reservation-price-total')).toContainText(money(expected-entry.admission));
+      const choices=await step.locator('[data-member-sleep-options]').boundingBox(),box=await details.boundingBox();
+      expect(box.y).toBeGreaterThanOrEqual(choices.y+choices.height-1);
+      expect(box.x+box.width).toBeLessThanOrEqual(choices.x+choices.width+1);
+      await expect(step.locator('[data-member-accommodation-preview-slot] [data-member-accommodation-gallery]')).toBeVisible();
+    }
     if(entry.at){
       await expect(modal).toContainText(entry.nights===1?'1 noc':'2 noci');
       expect(db.prepare('SELECT starts_on,ends_on FROM events WHERE id=?').get(eventId)).toMatchObject({starts_on:'2027-06-11',ends_on:'2027-06-13'});
@@ -123,7 +145,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       expect(current).toMatchObject({status:'approved',departure:expectedStay.departure,stayNights:expectedStay.nights,amountDueCzk:total});
       expect(current.payment).toMatchObject({amountDueCzk:total,remainingCzk:total});
       const row=db.prepare('SELECT r.attendance_type,r.amount_due_czk,a.nights FROM reservations r LEFT JOIN reservation_accommodation a ON a.reservation_id=r.id WHERE r.id=?').get(saved.id);
-      expect(row).toMatchObject({attendance_type:expectedStay.type,amount_due_czk:total,nights:total?expectedStay.nights:null});
+      expect(row).toMatchObject({attendance_type:expectedStay.type,amount_due_czk:total,nights:total&&!expectedStay.tent?expectedStay.nights:null});
       const items=(await(await getAdminReservations(env,new URL(origin+'/?eventId='+eventId),origin)).json()).reservations;
       expect(items.find(x=>x.id===saved.id)).toMatchObject({departure:expectedStay.departure,stayNights:expectedStay.nights,amountDueCzk:total});
       await adminPage.goto('/admin.html?section=reservations&event='+eventId+'&reservation='+saved.id);
@@ -138,7 +160,11 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await page.reload();await expect(page.locator('[data-reservation-summary]')).toContainText(expectedStay.nights?expectedStay.departure.toLowerCase():'Bez noclehu');
     }
     await verify(entry,expected);
-    if(entry.at){
+    if(entry.tent){
+      expect(saved.accommodationSnapshot).toBeFalsy();
+      expect(db.prepare('SELECT COUNT(*) AS n FROM reservation_accommodation WHERE reservation_id=?').get(saved.id).n).toBe(0);
+    }
+    if(entry.at&&!entry.tent){
       const guests=entry.people||2,units=Math.ceil(guests/(entry.hotel?5:4)),distribution=units===2?[3,2]:[guests];
       expect(saved.accommodationSnapshot.unitGuests).toEqual(distribution);
       expect(saved.accommodationSnapshot.unitCount).toBe(units);

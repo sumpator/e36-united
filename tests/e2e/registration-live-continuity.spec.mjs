@@ -110,10 +110,10 @@ async function holdGarageInitialFocus(page){
 for(const state of ['another field','closed','reopened'])test('garage initial focus cannot take over '+state,async({page},info)=>{
  await holdGarageInitialFocus(page);const c=await plannerFixture(page,{empty:true});try{
   await page.setViewportSize({width:390,height:844});await c.open();const planner=page.locator('[data-member-planner-modal]'),car=page.locator('[data-car-modal]');
-  await planner.locator('[data-car-select]').selectOption('__add_car__');
+  await planner.locator('[data-member-planner-add-car]').click();
   if(state!=='another field'){
    await car.getByRole('button',{name:'Zavřít formulář auta',exact:true}).click();await expect(car).toBeHidden();
-   if(state==='reopened')await planner.locator('[data-car-select]').selectOption('__add_car__');
+   if(state==='reopened')await planner.locator('[data-member-planner-add-car]').click();
   }
   const field=state==='closed'?planner.locator('[name=note]'):car.locator('[name=model]');
   if(state!=='closed')await car.locator('[name=nickname]').fill('Nová E36');
@@ -141,7 +141,10 @@ test('garage initial focus is available for creating and editing a car',async({p
 for(const empty of [true,false])test('Planner keeps confirmed new car and draft through refresh '+(empty?'empty garage':'existing primary'),async({page},info)=>{
  const c=await plannerFixture(page,{empty});try{
   await c.open();const modal=page.locator('[data-member-planner-modal]');await modal.locator('[data-member-stay="2"]').click();await modal.locator('[name=note]').fill('Rozpracované údaje zůstávají');await modal.locator('[data-member-crew-plus]').click();
-  await modal.locator('[data-car-select]').selectOption('__add_car__');const car=page.locator('[data-car-modal]');await expect(car.locator('[name=primary]')).toBeChecked({checked:empty});await car.locator('[name=nickname]').fill('Nová E36');await car.locator('[name=model]').fill('328i');c.failNextRefresh();await car.locator('button[type=submit]').click();
+  const add=modal.locator('[data-member-planner-add-car]'),select=modal.locator('[data-car-select]');
+  if(empty){await expect(select).toBeHidden();await add.click()}
+  else{await expect(add).toBeHidden();await expect(modal.locator('[data-car-later]')).toBeHidden();await select.selectOption('__add_car__')}
+  const car=page.locator('[data-car-modal]');await expect(car.locator('[name=primary]')).toBeChecked({checked:empty});await car.locator('[name=nickname]').fill('Nová E36');await car.locator('[name=model]').fill('328i');c.failNextRefresh();await car.locator('button[type=submit]').click();
   await expect(page.locator('.member-toast')).toContainText('Uložení se nepodařilo dokončit');const id=c.r.db.prepare("SELECT id FROM cars WHERE nickname='Nová E36'").get().id;
   c.restoreReads();await car.locator('button[type=submit]').click();await expect(car).toBeHidden();await expect(modal.locator('[name=carId]')).toHaveValue(id);await expect(modal.locator('[name=note]')).toHaveValue('Rozpracované údaje zůstávají');await expect(modal.locator('[data-planner-draft-status]')).toContainText('Rozpracovaný plán uložen');
   expect(c.calls.filter(value=>value==='POST /api/cars')).toHaveLength(1);expect(c.r.db.prepare("SELECT is_primary FROM cars WHERE id=?").get(empty?id:'c').is_primary).toBe(1);expect(c.r.db.prepare('SELECT COUNT(*) n FROM reservations').get().n).toBe(0);expect(c.r.db.prepare('SELECT COUNT(*) n FROM preliminary_reservations').get().n).toBe(0);
@@ -234,4 +237,24 @@ for(const without of [false,true])test(`whole-crew lodging uses current crew for
 test('whole-crew editor does not rewrite an existing partial reservation or its saved price',async({page})=>{
  const reservation={id:'legacy-partial',eventId:'united-2026',eventYear:2026,status:'approved',arrival:'Sobota',crew:3,accommodation:'Chatka',accommodationUnits:1,accommodationSnapshot:{optionId:'cabin-standard',optionName:'Chatka Standard',peopleCount:1,unitCount:1,nights:1,totalCzk:1345},admissionCzk:500,amountDueCzk:1845,carId:'car-001'};
  const observations=await prepareE2ePage(page,{authenticated:true,reservation});await page.goto('/member.html?section=reservation');await expect(page.locator('[data-reservation-saved-price]')).toContainText('1 osoba');await expect(page.locator('[data-reservation-saved-price]')).toContainText('1 345');await page.reload();await expect(page.locator('[data-reservation-summary]')).toContainText('3 osoby');await expect(page.locator('[data-reservation-saved-price]')).toContainText('1 345');expect(observations.reservationWrites).toEqual([]);expect(observations.reservationRequestWrites).toEqual([]);expectNoUnexpectedClientErrors(observations);
+});
+
+test('empty garage can leave a draft and resume without submitting a registration',async({page})=>{
+ const c=await plannerFixture(page,{empty:true});
+ try{
+  await c.open();
+  const modal=page.locator('[data-member-planner-modal]');
+  await modal.locator('[data-member-stay="1"]').click();
+  await modal.locator('[name=note]').fill('Auto doplním po zimě');
+  await modal.getByRole('button',{name:'Auto přidám později'}).click();
+  await expect(modal).toBeHidden();
+  expect(c.calls).toContain('PUT /api/planner-draft');
+  expect(c.calls).not.toContain('PUT /api/preliminary-reservations/current');
+  expect(c.calls).not.toContain('PUT /api/reservations/current');
+  await c.open();
+  await expect(modal.locator('[name=note]')).toHaveValue('Auto doplním po zimě');
+  await expect(modal.locator('[name=departure]')).toHaveValue('Sobota');
+  await expect(modal.locator('[data-member-planner-add-car]')).toBeVisible();
+  expectNoUnexpectedClientErrors(c.observations);
+ }finally{c.r.db.close()}
 });

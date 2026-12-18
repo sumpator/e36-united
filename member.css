@@ -785,8 +785,16 @@ html.reservation-change-planner-open,body.reservation-change-planner-open{overfl
 .member-weekend-planner .choice-row{display:grid;grid-template-columns:1fr;gap:8px}
 .member-weekend-planner .choice,.member-weekend-planner .stay-slider-options button{min-height:46px;white-space:normal}
 .member-weekend-planner .planner-step-head b{font-size:17px}
-.member-weekend-planner .reservation-price-preview{margin:0;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"visual" "head" "estimate" "details"!important}
-.member-weekend-planner .reservation-price-preview>.accommodation-gallery-trigger{width:100%}
+.member-weekend-planner .reservation-price-preview{margin:0;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "allocation" "estimate" "details"!important}
+.member-weekend-planner [data-member-accommodation-preview-slot]>.accommodation-gallery-trigger{display:block;width:100%;margin:0}
+.member-weekend-planner .reservation-price-preview [data-unit-allocation]{grid-area:allocation;margin:0;font-size:14px;line-height:1.45}
+.member-weekend-planner :is([data-member-price-slot],[data-member-accommodation-option-slot]):not(:has(> :not([hidden]))),
+.member-weekend-planner [data-member-accommodation-preview-slot]:empty,
+.member-weekend-planner .member-planner-car-field>[hidden],
+.member-weekend-planner [data-camp-notice][hidden]{display:none!important}
+.member-weekend-planner [data-camp-notice]{margin:0;padding:14px 16px;border-radius:12px;background:var(--appearance-selected);color:var(--appearance-ink);font-size:15px;line-height:1.5}
+.member-planner-later{min-height:44px;background:transparent;color:var(--appearance-action);border:1px solid var(--appearance-border);border-radius:10px;font:inherit;cursor:pointer}
+.member-planner-car-field [data-car-later-hint]{font-size:14px;line-height:1.45;color:var(--appearance-muted)}
 .member-weekend-planner .member-accommodation-preview{width:100%;height:172px;min-height:172px}
 .member-planner-note{display:grid;grid-template-columns:minmax(190px,.42fr) minmax(0,1fr);gap:18px;align-items:center;padding:16px 2px 18px}
 .member-planner-note small{display:block;color:var(--appearance-action,#72b9ff);font-size:8px;font-weight:900;letter-spacing:.12em}
