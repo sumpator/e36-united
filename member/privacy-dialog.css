@@ -1,0 +1,62 @@
+html:has(#registration-privacy[open]) { overflow: hidden; }
+[data-registration-privacy], #registration-privacy a {
+  color: var(--appearance-action, #8bc9ff);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+#registration-privacy {
+  width: min(45rem, calc(100% - 24px));
+  max-width: none;
+  max-height: min(85vh, 52rem);
+  max-height: min(90dvh, 52rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--appearance-border, #38526a);
+  border-radius: 18px;
+  background: var(--appearance-surface, #0c1722);
+  color: var(--appearance-ink, #edf6fc);
+  box-shadow: 0 16px 70px #0004;
+}
+#registration-privacy[open] { display: flex; flex-direction: column; }
+#registration-privacy::backdrop { background: rgb(5 16 31 / 65%); }
+#registration-privacy .privacy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px clamp(16px, 4vw, 28px);
+  border-bottom: 1px solid var(--appearance-border, #38526a);
+}
+#registration-privacy h2 {
+  margin: 0;
+  font-size: clamp(1.125rem, 3vw, 1.4rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#registration-privacy button {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--appearance-border, #38526a);
+  background: var(--appearance-selected, #152b42);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#registration-privacy :focus-visible { outline: 2px solid var(--appearance-action, #8bc9ff); outline-offset: -2px; }
+#registration-privacy .privacy-body {
+  padding: 18px clamp(16px, 4vw, 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+#registration-privacy .privacy-body h2 { font-size: 1.15rem; margin-block: 1.3em .5em; }
+#registration-privacy :is(p,li) { color: inherit; margin: 0 0 .7em; line-height: inherit; }
+#registration-privacy ul { padding-inline-start: 1.3em; list-style: disc; }
+#registration-privacy [role=status]:empty { display: none; }

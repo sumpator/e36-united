@@ -15,7 +15,8 @@
 <link href="member/reliability.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="mobile-feedback.css?v=20261030-mobile1" rel="stylesheet"/>
 <link href="member/live.css?v=20260930-flow2" rel="stylesheet"/><link rel="stylesheet" href="member/registration-continuity.css?v=20261025-flow1"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261101-detail1"/></head>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261101-detail1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
+</head>
 <body class="member-page">
 <header class="site-header scrolled member-header">
 <div class="container nav">
@@ -62,7 +63,7 @@
 <div class="auth-grid-two"><label><span>Jméno</span><input autocomplete="name" name="name" placeholder="Jméno" required=""/></label><label><span>Přezdívka</span><input autocomplete="nickname" name="nickname" placeholder="Jak ti říká komunita"/></label></div>
 <label><span>E-mail</span><input autocomplete="email" name="email" placeholder="ty@email.cz" required="" type="email"/></label>
 <label><span>Heslo</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="password" placeholder="Min. 6 znaků" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label><label><span>Heslo znovu</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="passwordConfirm" placeholder="Zopakuj heslo" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label>
-<label class="consent-line"><input required="" type="checkbox"/><span>Seznámil/a jsem se s <a href="privacy.html" target="_blank" rel="noopener">informacemi o zpracování údajů (návrh ke schválení)</a>.</span></label>
+<label class="consent-line"><input required="" type="checkbox"/><span>Seznámil/a jsem se s <a href="privacy.html" data-registration-privacy aria-haspopup="dialog" aria-controls="registration-privacy">informacemi o zpracování údajů (návrh ke schválení)</a>.</span></label>
 <button class="member-primary" type="submit">Založit United ID <span>→</span></button>
 <button class="auth-link" data-auth-switch="login" type="button">Už máš účet? Přihlas se.</button><small class="mail-preview-note">Po registraci tě rovnou přihlásíme do Můj United a zachováme tvůj rozpracovaný plán.</small>
 </form>
@@ -269,5 +270,17 @@
 <div class="member-gallery-lightbox" data-member-gallery-lightbox="" hidden=""><div class="member-gallery-lightbox-backdrop" data-member-gallery-close=""></div><div aria-label="Náhled fotografie" aria-modal="true" class="member-gallery-lightbox-dialog" role="dialog"><button aria-label="Zavřít náhled" class="member-gallery-lightbox-close" data-member-gallery-close="" type="button">×</button><button aria-label="Předchozí fotografie" class="member-gallery-lightbox-nav member-gallery-lightbox-prev" data-member-gallery-prev="" type="button">←</button><figure><img alt="" data-member-gallery-lightbox-image=""/><figcaption data-member-gallery-lightbox-caption=""></figcaption></figure><button aria-label="Další fotografie" class="member-gallery-lightbox-nav member-gallery-lightbox-next" data-member-gallery-next="" type="button">→</button></div></div>
 <div aria-live="polite" class="member-toast" data-toast="" role="status"></div>
 <script src="showshine-data.js?v=20260824"></script>
-<script src="member.js?v=20261125-stay1" type="module"></script>
+<dialog id="registration-privacy" aria-labelledby="registration-privacy-title">
+  <div class="privacy-header">
+    <h2 id="registration-privacy-title">Zpracování osobních údajů</h2>
+    <button type="button" data-privacy-close autofocus>Zavřít <span aria-hidden="true">×</span></button>
+  </div>
+  <div class="privacy-body" tabindex="0">
+    <p role="status"></p>
+    <button type="button" data-privacy-retry hidden>Zkusit znovu</button>
+    <div data-privacy-content></div>
+  </div>
+</dialog>
+<script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
+<script src="member.js?v=20261218-signup1" type="module"></script>
 </body></html>

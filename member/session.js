@@ -40,6 +40,7 @@ export function authError(error) {
   if (code.includes('too-many-requests')) return 'Příliš mnoho pokusů. Zkus to za chvíli znovu.';
   if (code.includes('network-request-failed')) return 'Nepodařilo se spojit s Firebase. Zkontroluj připojení.';
   if (code.includes('unauthorized-domain')) return 'Tato doména není ve Firebase povolená.';
+  if (code === 'auth/admin-restricted-operation') return 'Registrace nových účtů je momentálně uzavřená. Účet nebyl vytvořen.';
   if (code.includes('operation-not-allowed')) return 'Přihlášení e-mailem není ve Firebase povolené.';
   if (code.includes('user-disabled')) return 'Tento účet je deaktivovaný.';
   return 'Akci se nepodařilo dokončit.';

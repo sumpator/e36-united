@@ -119,6 +119,7 @@ test('Member state creates isolated defaults and preserves profile normalization
 });
 
 test('Member session error copy keeps existing Firebase and API classifications', () => {
+  assert.match(authError({ code: 'auth/admin-restricted-operation' }), /Registrace nových účtů.*Účet nebyl vytvořen/);
   assert.equal(authError({ code: 'auth/invalid-credential' }), 'E-mail nebo heslo nesedí.');
   assert.equal(apiError({ message: 'member_inactive' }), 'Tento členský účet není aktivní.');
   assert.equal(authOrApiError({ status: 403 }), 'Z této domény se do Můj United nelze připojit.');

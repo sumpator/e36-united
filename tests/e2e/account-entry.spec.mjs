@@ -230,3 +230,40 @@ for(const kind of ['valid','invalid'])test(`late Planner promotion preserves new
   expect(saved.editor.note).toBe(kind==='valid'?'NEW USER CHOICE':'RECOVERED USER CHOICE');expect(current.note).toBe(saved.editor.note);expect(Number(current.crew)).toBe(saved.crew);expect(current.arrival).toBe(before.arrival);expect(current.sleep).toBe(before.sleep);expect(current.url).toBe(before.url);for(const key of ['reservationWrites','preliminaryWrites','carWrites'])expect(o[key]).toEqual([]);expectNoUnexpectedClientErrors(o);
  }finally{initialRelease.resolve();editorRelease.resolve();await page.close();r.db.close()}
 });
+
+for (const width of [390, 1440]) {
+  test('privacy dialog preserves unfinished registration at ' + width, async ({page}) => {
+    const observations = await prepareE2ePage(page);
+    await page.setViewportSize({width, height: 844});
+    const tabs = page.context().pages().length;
+    await page.goto('/member.html?mode=register&section=account');
+    const original = page.url();
+    const form = page.locator('[data-auth-form=register]');
+    const fields = {name: 'Eva Nováková', nickname: 'Eva36', email: 'eva@example.test',
+      password: 'fixture-password', passwordConfirm: 'fixture-password'};
+    for (const [name,value] of Object.entries(fields)) await form.locator('[name='+name+']').fill(value);
+    const checkbox = form.getByRole('checkbox');
+    const link = form.getByRole('link', {name: /zpracování údajů/});
+    const dialog = page.locator('#registration-privacy');
+    for (const checked of [false, true]) {
+      await checkbox.setChecked(checked);
+      await link.click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText('Správce a kontakt', {exact:true})).toBeVisible();
+      await expect(dialog.getByText(/Zpět k účtu/)).toHaveCount(0);
+      await expect(dialog.getByRole('button',{name:'Zavřít'})).toBeInViewport();
+      expect(await dialog.locator('.privacy-body').evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (checked) await page.keyboard.press('Escape');
+      else await dialog.getByRole('button',{name:'Zavřít'}).click();
+      await expect(dialog).not.toBeVisible();
+      await expect(link).toBeFocused();
+      await expect(page).toHaveURL(original);
+      expect(page.context().pages()).toHaveLength(tabs);
+      await expect(checkbox).toBeChecked({checked});
+      for (const [name,value] of Object.entries(fields)) await expect(form.locator('[name='+name+']')).toHaveValue(value);
+    }
+    await form.getByRole('button',{name:/Založit United ID/}).click();
+    await expect(page.locator('[data-member-panel="account"]')).toBeVisible();
+    expectNoUnexpectedClientErrors(observations);
+  });
+}
