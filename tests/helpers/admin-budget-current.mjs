@@ -16,6 +16,9 @@ export function currentBudgetSql(sql) {
     .replace('is_current, COALESCE((SELECT', 'is_current, COALESCE(live_enabled,0) AS live_enabled, COALESCE((SELECT')
     .replace('full_weekend_nights, saturday_only_nights, booking_commitment_czk', 'full_weekend_nights, saturday_only_nights, admission_registered_czk, admission_onsite_czk, booking_commitment_czk')
     .replace("COALESCE(SUM(status IN ('pending','approved') AND attendance_type='full_weekend')", "COALESCE(SUM(status IN ('pending','approved') AND attendance_type='friday_only'),0) AS attendance_friday_only, COALESCE(SUM(status IN ('pending','approved') AND attendance_type='full_weekend')")
+    // Separate active tent registrations within the existing aggregate.
+    .replace('AS no_accommodation FROM r', "AS no_accommodation, COALESCE(SUM(status IN ('pending','approved') AND accommodation='Stan'),0) AS tent_registrations FROM r")
+    .replace('metrics.no_accommodation,','metrics.no_accommodation, metrics.tent_registrations,')
     .replace('metrics.attendance_full_weekend,','metrics.attendance_friday_only, metrics.attendance_full_weekend,')
     .replace('ra.total_czk AS accommodation_total_czk,','ra.total_czk AS accommodation_total_czk, ra.purchase_total_czk AS private_purchase_total_czk,')
     .replace('r.paid_at, r.amount_due_czk', 'r.paid_at, r.meal_items, r.meal_total_czk, r.admission_czk, r.amount_due_czk');

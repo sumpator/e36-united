@@ -998,7 +998,7 @@ if (code) code.textContent = `U36–${slug(plannerState.arrival,'P')}${slug(plan
 renderPlannerPrice(needsAccommodation);
 if (ownTent && plannerPricePreview) {
   plannerPricePreview.hidden=false;
-  plannerPricePreview.innerHTML='<p data-unit-allocation data-camp-notice>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost. U nás se registruješ bez ubytování.</p>';
+  plannerPricePreview.innerHTML='<p data-unit-allocation data-camp-notice>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>';
 }
 const total=qs('[data-public-total]',planner), admission=plannerEventData?.admissionRegisteredCzk;
 if(total)total.textContent=admission!=null&&(!needsAccommodation||selectedOption)?'Celkem za posádku: '+plannerMoney.format(Number(admission)+(needsAccommodation?plannerAccommodationPrice(selectedOption).total:0)):'';

@@ -53,7 +53,7 @@ export function createMemberPlannerExperience(form){
           <div class="choice-row choice-row--three choice-row--sleep" data-member-sleep-options>${['Chatka','Stan','Apartmán','Bez ubytování'].map((value,index)=>`<button class="choice" data-member-sleep="${value}" type="button"><span>${['⌂','△','▤','→'][index]}</span>${value}</button>`).join('')}</div>
           <div class="member-planner-slot" data-member-accommodation-option-slot></div>
           <div class="member-planner-slot" data-member-price-slot></div>
-          <p data-camp-notice role="status" hidden>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost. U nás se registruješ bez ubytování.</p>
+          <p data-camp-notice role="status" hidden>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>
         </div>
         <div class="member-planner-slot" data-member-accommodation-preview-slot></div>
       </section>

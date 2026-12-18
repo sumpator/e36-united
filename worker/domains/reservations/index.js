@@ -1,3 +1,4 @@
+import {isOwnTent} from './camping.js';
 import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay, storedStay, stayFitsEvent } from '../../../event-stay.js';
 import { reservationListQuery, reservationFilterSql } from '../../admin/lists.js';
@@ -340,7 +341,8 @@ async function putCurrentReservation(request, env, auth, origin) {
   const stay=resolveStay(body);
   if(!stayFitsEvent(stay,event))return json({ok:false,error:'invalid_stay',message:'Upřesni příjezd a odjezd v termínu vybraného ročníku.'},400,origin);
   const attendanceType=stay.attendanceType;
-  const wantsAccommodation = attendanceType !== "day_visit" && requestedAccommodation !== "Bez ubytování";
+  const ownTent = isOwnTent(event.id, requestedAccommodation, accommodationOptionId, attendanceType);
+  const wantsAccommodation = !ownTent && attendanceType !== "day_visit" && requestedAccommodation !== "Bez ubytování";
   const accommodationUnits = wantsAccommodation ? Number(body.accommodationUnits) : 0;
 
   if (!carId) return json({ ok: false, error: "car_required", message: "Vyber auto z garáže." }, 400, origin);
@@ -365,7 +367,7 @@ async function putCurrentReservation(request, env, auth, origin) {
 
   let option = null;
   let pricing = null;
-  let accommodation = "Bez ubytování";
+  let accommodation = ownTent ? "Stan" : "Bez ubytování";
   if (wantsAccommodation) {
     option = await env.DB.prepare(`
       SELECT * FROM event_accommodation_options

@@ -83,6 +83,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     if(entry.tent){
       await page.locator('[data-choice-group=sleep] [data-value="Stan"]').click();
       await expect(page.locator('[data-camp-notice]')).toContainText('negarantuje');
+      await expect(page.locator('[data-camp-notice]')).not.toContainText('bez ubytování');
       await expect(page.locator('[data-planner-accommodation-option-step]')).toBeHidden();
     }
     if(entry.hotel)await page.locator('[data-choice-group=sleep] [data-value="Apartmán"]').click();
@@ -112,6 +113,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     if(entry.tent){
       await expect(modal.locator('[data-member-sleep="Stan"]')).toHaveAttribute('aria-pressed','true');
       await expect(modal.locator('[data-camp-notice]')).toContainText('zaplatíš přímo v kempu');
+      await expect(modal.locator('[data-camp-notice]')).not.toContainText('bez ubytování');
       await expect(modal.locator('[name=accommodationUnits]')).toHaveValue('0');
       await expect(modal.locator('[data-accommodation-preview]')).toBeHidden();
       await expect(modal.locator('[data-member-accommodation-gallery]')).toHaveCount(0);
@@ -166,12 +168,23 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await expect(card.locator('dt').filter({hasText:'Cena registrace'}).locator('+ dd')).toContainText(money(total));
       const outbox=db.prepare("SELECT * FROM email_outbox WHERE reservation_id=? AND template_key=?").get(saved.id,template);
       const mail=renderTransactionalEmail(template,await transactionalContent(env,outbox));
+      if(expectedStay.tent){
+        expect(current).toMatchObject({accommodation:'Stan',accommodationUnits:0,accommodationSnapshot:null});
+        expect(items.find(x=>x.id===saved.id)).toMatchObject({accommodation:'Stan',accommodationUnits:0,capacityConflict:false});
+        await expect(card.locator('.admin-drawer-accommodation')).toContainText('Stan');
+        await expect(card.locator('.admin-drawer-accommodation')).toContainText('Platba přímo v kempu');
+        expect(mail.text).toContain('Ubytování: Stan');
+        expect(mail.text).toContain('negarantuje jejich dostupnost');
+      }
       const compact=mail.text.replace(/\s/g,'');
       expect(compact).toContain('Odjezd:'+expectedStay.departure.replace(/\s/g,''));expect(compact).toContain('Početnocíúčasti:'+expectedStay.nights);expect(compact).toContain('Celkem:'+total+',00Kč');
       await page.reload();await expect(page.locator('[data-reservation-summary]')).toContainText(expectedStay.nights?expectedStay.departure.toLowerCase():'Bez noclehu');
     }
     await verify(entry,expected);
     if(entry.tent){
+      expect(saved).toMatchObject({accommodation:'Stan',accommodationUnits:0});
+      await expect(page.locator('[data-reservation-summary]')).toContainText('Stan');
+      await expect(page.locator('[data-reservation-summary]')).toContainText('Platba na místě v kempu');
       expect(saved.accommodationSnapshot).toBeFalsy();
       expect(db.prepare('SELECT COUNT(*) AS n FROM reservation_accommodation WHERE reservation_id=?').get(saved.id).n).toBe(0);
     }

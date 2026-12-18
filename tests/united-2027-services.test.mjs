@@ -1,3 +1,5 @@
+import {getAdminSummary} from '../worker/admin/summary.js';
+import {putPreliminaryReservation} from '../worker/domains/reservations/preliminary.js';
 import {putCurrentReservation,getCurrentReservation,getAdminReservations} from '../worker/domains/reservations/index.js';
 import {patchAdminReservation,createAdminAccommodation} from '../worker/domains.js';
 import {submitReservationRequest,reviewReservationRequest} from '../worker/domains/reservations/requests.js';
@@ -123,5 +125,48 @@ test('2027 allocation, actual stock, removed tent and approved prices survive co
  assert.equal(db.prepare('SELECT amount_due_czk FROM reservations WHERE id=?').get(saved.id).amount_due_czk,4355);
  assert.equal(db.prepare('SELECT purchase_total_czk FROM reservation_accommodation WHERE reservation_id=?').get(saved.id).purchase_total_czk,snapshot.purchase_total_czk);
  const publicOffer=await(await getPublicCurrentEvent(env,origin)).json();assert.deepEqual(publicOffer.accommodationOptions.map(x=>x.kind),['apartment','cabin']);
+ }finally{db.close()}
+});
+
+test('2027 tracks tents separately across plans, reservations, approval and changes without allocating lodging',async()=>{
+ const {env,db}=memberRuntime();
+ try{
+  db.exec(read('tariffs'));db.exec(read('publish-closed'));
+  db.exec("INSERT INTO cars(id,member_id,model) VALUES('tent-car','n','BMW'); INSERT OR REPLACE INTO event_preliminary_settings(event_id,enabled,write_token) VALUES('united-2027',1,'test')");
+  const member={uid:'n'},admin={uid:'a'},req=b=>new Request(origin,{method:'PUT',body:JSON.stringify(b)});
+  const choice={eventId:event,arrival:'Pátek',departure:'Sobota',crew:2,carId:'tent-car',accommodation:'Stan',accommodationOptionId:null,accommodationUnits:0,showShine:'Ne',note:'Vlastní poznámka'};
+  const plan=await putPreliminaryReservation(req({...choice,revision:0}),env,member,origin);
+  assert.equal(plan.status,200,await plan.clone().text());
+  const draft=(await plan.json()).preliminary;
+  assert.equal(draft.preferences.accommodation,'Stan');
+  db.exec("UPDATE events SET registration_status='open' WHERE id='united-2027'");
+  const payload={...choice,preliminaryId:draft.id,preliminaryRevision:draft.revision,quotedTotalCzk:500};
+  const submitted=await putCurrentReservation(req(payload),env,member,origin);
+  assert.equal(submitted.status,200,await submitted.clone().text());
+  const saved=(await submitted.json()).reservation;
+  async function check(tent){
+   const summary=await(await getAdminSummary(env,new URL(origin+'/?eventId='+event),origin)).json();
+   const a=summary.overview.accommodation;
+   assert.equal(a.tentRegistrations,tent?1:0);
+   assert.equal(a.none,tent?0:1);
+   assert.equal(a.units+a.pendingUnits+a.legacyUnclassified,0);
+   const item=db.prepare('SELECT * FROM reservations WHERE id=?').get(saved.id);
+   assert.equal(item.accommodation,tent?'Stan':'Bez ubytování');
+   assert.equal(item.note,choice.note);
+   assert.equal(item.accommodation_units,0);
+   assert.equal(item.amount_due_czk,500);
+   assert.equal(db.prepare('SELECT count(*) n FROM reservation_accommodation WHERE reservation_id=?').get(saved.id).n,0);
+  }
+  await check(true);
+  assert.equal((await patchAdminReservation(new Request(origin,{method:'PATCH',body:JSON.stringify({status:'approved'})}),env,admin,saved.id,origin)).status,200);
+  await check(true);
+  for(const accommodation of ['Bez ubytování','Stan']){
+   const {eventId,carId,...fields}=choice;
+   const change=await submitReservationRequest(req({...fields,type:'change',accommodation,quotedTotalCzk:500}),env,member,saved.id,origin);
+   assert.equal(change.status,201,await change.clone().text());
+   const review=await reviewReservationRequest(req({decision:'approved'}),env,admin,saved.id,(await change.json()).request.id,origin);
+   assert.equal(review.status,200,await review.clone().text());
+   await check(accommodation==='Stan');
+  }
  }finally{db.close()}
 });

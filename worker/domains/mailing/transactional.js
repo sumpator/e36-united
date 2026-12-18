@@ -59,7 +59,7 @@ export async function transactionalContent(env,row){
   if(lodging)details.facts.push(['Rozdělení hostů',allocationLabel(lodging.people_count,lodging.unit_count)],['Ubytování',czk(lodging.total_czk)],['Sazba za osobu',czk(lodging.person_price_czk)],['Lůžkoviny',czk(lodging.bedding_total_czk)],['Místní poplatek',czk(lodging.city_tax_total_czk)]);
   if(r.event_id==='united-2027'){
     details.facts.push(['Termín',[r.starts_on,r.ends_on].join(' – ')],['Místo',r.venue_name],['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
-    if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0)]);
+    if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',lodging?campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0):'Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.']);
     for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([i.day+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
     if(r.meal_total_czk)details.facts.push(['Stravování',czk(r.meal_total_czk)]);
   }

@@ -53,7 +53,8 @@ WITH selected AS (
  COALESCE(SUM(overdue OR amount_paid_czk>amount_due_czk),0) AS payment_attention,
  COALESCE(SUM(status='pending' OR overdue OR amount_paid_czk>amount_due_czk),0) AS reservation_attention,
  COALESCE(SUM(status IN ('pending','approved') AND accommodation_units>0 AND NOT EXISTS(SELECT 1 FROM reservation_accommodation ra WHERE ra.reservation_id=r.id)),0) AS legacy_allocations,
- COALESCE(SUM(status IN ('pending','approved') AND accommodation='Bez ubytování'),0) AS no_accommodation
+ COALESCE(SUM(status IN ('pending','approved') AND accommodation='Bez ubytování'),0) AS no_accommodation,
+ COALESCE(SUM(status IN ('pending','approved') AND accommodation='Stan'),0) AS tent_registrations
  FROM r
 )
 SELECT
@@ -89,6 +90,7 @@ SELECT
  metrics.reservation_attention,
  metrics.legacy_allocations,
  metrics.no_accommodation,
+ metrics.tent_registrations,
  (SELECT json_object('id',id,'year',year,'registration_status',registration_status,'is_current',is_current,'accommodation_capacity',accommodation_capacity,'reservation_capacity',reservation_capacity,'full_weekend_nights',full_weekend_nights,'saturday_only_nights',saturday_only_nights,'booking_commitment_czk',booking_commitment_czk,'booking_due_at',booking_due_at,'booking_paid_czk',booking_paid_czk,'event_end_at',event_end_at,'venue_name',venue_name,'currency',currency,'payment_deadline',payment_deadline,'payment_test_mode',payment_test_mode,'admin_revision',admin_revision,'accommodation_revision',accommodation_revision) FROM selected) AS event_json,
  (SELECT json_group_array(json_object('id',id,'name',name,'kind',kind,'inventoryMode',inventory_mode,'unitsTotal',CASE WHEN inventory_mode='limited' THEN units_total ELSE NULL END,'capacityPerUnit',capacity_per_unit,'confirmedUnits',confirmed,'pendingUnits',pending,'confirmedPeople',people)) FROM occupancy) AS occupancy_json,
  (SELECT json_object('pending',COUNT(CASE WHEN status='pending' THEN 1 END),'approved',COUNT(CASE WHEN status='approved' THEN 1 END),'rejected',COUNT(CASE WHEN status='rejected' THEN 1 END),'total',COUNT(*),'oldestPendingAt',MIN(CASE WHEN status='pending' THEN created_at END)) FROM gallery_submissions) AS gallery_json,
@@ -175,6 +177,7 @@ export async function getAdminSummary(env, url, origin, now = new Date()) {
       attendance:{fridayOnly:n('attendance_friday_only'),fullWeekend:n('attendance_full_weekend'),saturdayOnly:n('attendance_saturday_only'),dayVisit:n('attendance_day_visit')},
       showShine:{yes:n('show_yes'),no:n('show_no'),maybe:n('show_maybe')},
       accommodation:{units:sum('confirmedUnits'),pendingUnits:sum('pendingUnits'),confirmedPeople:sum('confirmedPeople'),
+        ...(event?.id==='united-2027'?{tentRegistrations:n('tent_registrations')}:{}),
         none:n('no_accommodation'),cabin:sum('confirmedUnits','cabin'),tent:sum('confirmedUnits','tent'),apartment:sum('confirmedUnits','apartment'),legacyUnclassified:n('legacy_allocations'),
         limitedUnitsTotal:occupancy.filter(item=>item.unitsTotal!==null).reduce((total,item)=>total+item.unitsTotal,0),
         hasUnlimited:occupancy.some(item=>item.unitsTotal===null),options:occupancy},

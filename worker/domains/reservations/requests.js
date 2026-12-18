@@ -1,3 +1,4 @@
+import {isOwnTent} from './camping.js';
 import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay,storedStay,stayFitsEvent } from '../../../event-stay.js';
 import { json } from '../../http/responses.js';
@@ -57,14 +58,15 @@ async function normalizeProposal(env,row,body){
   const stay=resolveStay(body);
   if(!stayFitsEvent(stay,row))throw Object.assign(new Error('Upřesni příjezd a odjezd v termínu ročníku.'),{code:'invalid_stay'});
   const attendanceType=stay.attendanceType;
-  const wantsAccommodation=attendanceType!=='day_visit'&&requestedAccommodation!=='Bez ubytování';
+  const ownTent=isOwnTent(row.event_id,requestedAccommodation,optionId,attendanceType);
+  const wantsAccommodation=!ownTent&&attendanceType!=='day_visit'&&requestedAccommodation!=='Bez ubytování';
   const accommodationUnits=wantsAccommodation?Number(body.accommodationUnits):0;
   if(!['Pátek','Sobota','Jen na otočku'].includes(arrival))throw Object.assign(new Error('Vyber platný příjezd.'),{code:'invalid_arrival'});
   if(!Number.isInteger(crew)||crew<1||crew>MAX_CREW)throw Object.assign(new Error(`Posádka musí mít 1 až ${MAX_CREW} osob.`),{code:'invalid_crew'});
   if(!['Chatka','Stan','Apartmán','Bez ubytování'].includes(requestedAccommodation))throw Object.assign(new Error('Vyber platné ubytování.'),{code:'invalid_accommodation'});
   if(!['Ne','Možná','Ano'].includes(showShine))throw Object.assign(new Error('Vyber platnou možnost Show & Shine.'),{code:'invalid_show_shine'});
   if(!Number.isInteger(accommodationUnits)||accommodationUnits<(wantsAccommodation?1:0)||accommodationUnits>crew)throw Object.assign(new Error('Počet ubytovaných musí být celé číslo od 1 do počtu členů posádky.'),{code:'invalid_accommodation_units'});
-  let option=null,pricing=null,accommodation='Bez ubytování',retainsApproved=false,configurationMissing=false;
+  let option=null,pricing=null,accommodation=ownTent?'Stan':'Bez ubytování',retainsApproved=false,configurationMissing=false;
   if(wantsAccommodation){
     if(!optionId)throw Object.assign(new Error('Vyber konkrétní typ ubytování.'),{code:'accommodation_option_required'});
     const kind=requestedAccommodation==='Apartmán'?'apartment':requestedAccommodation==='Chatka'?'cabin':'tent';

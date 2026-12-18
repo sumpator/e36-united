@@ -1,3 +1,4 @@
+import {isOwnTent} from './camping.js';
 import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay,stayFitsEvent } from '../../../event-stay.js';
 import { eventIsPublished, pragueToday,getCurrentEvent, getRequestedAdminEvent } from '../events.js';
@@ -40,18 +41,19 @@ async function validatePreferences(env,uid,event,body){
   const crewDetails=body.crewDetails??[];
   if(!Array.isArray(crewDetails)||crewDetails.length>body.crew||crewDetails.some(value=>typeof value!=='string'||value.length>100))return 'Údaje posádky nejsou platné.';
   if(!['Chatka','Stan','Apartmán','Bez ubytování'].includes(body.accommodation))return 'Vyber ubytování.';
-  const wants=body.arrival!=='Jen na otočku'&&body.accommodation!=='Bez ubytování';
+  const stay=resolveStay(body);
+  if(!stayFitsEvent(stay,event))return 'Upřesni příjezd a odjezd v termínu ročníku.';
+  const ownTent=isOwnTent(event.id,body.accommodation,body.accommodationOptionId,stay.attendanceType);
+  const wants=!ownTent&&body.arrival!=='Jen na otočku'&&body.accommodation!=='Bez ubytování';
   if(wants){
     if(!Number.isInteger(body.accommodationUnits)||body.accommodationUnits<1||body.accommodationUnits>body.crew)return 'Počet ubytovaných nesmí překročit posádku.';
     if(typeof body.accommodationOptionId!=='string')return 'Vyber typ ubytování.';
     const option=await env.DB.prepare('SELECT id,name,kind FROM event_accommodation_options WHERE id=? AND event_id=? AND active=1').bind(body.accommodationOptionId,event.id).first();
     if(!option||!offeredAccommodation(event.id,option)||option.kind!==(body.accommodation==='Apartmán'?'apartment':body.accommodation==='Chatka'?'cabin':'tent'))return 'Vybraný typ ubytování není v nabídce eventu.';
   }
-  const stay=resolveStay(body);
-  if(!stayFitsEvent(stay,event))return 'Upřesni příjezd a odjezd v termínu ročníku.';
   // Preferences deliberately contain neither price nor availability snapshots.
   return {carId,...stay,crew:body.crew,crewDetails,
-    accommodation:wants?body.accommodation:'Bez ubytování',accommodationOptionId:wants?body.accommodationOptionId:null,
+    accommodation:(wants||ownTent)?body.accommodation:'Bez ubytování',accommodationOptionId:wants?body.accommodationOptionId:null,
     accommodationUnits:wants?body.accommodationUnits:0,showShine:body.showShine,note:body.note};
 }
 export async function putPreliminaryReservation(request,env,auth,origin){
