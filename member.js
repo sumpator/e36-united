@@ -13,11 +13,11 @@ import { createMemberOverview } from './member/modules/overview.js?v=20261218-ac
 import { createMemberGarage } from './member/modules/garage.js?v=20261218-car1';
 import { createMemberPhotos } from './member/modules/photos.js?v=20261101-detail1';
 import { createMemberPlanner } from './member/modules/planner/index.js?v=20261218-car1';
-import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261023-mail1';
+import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261218-verify1';
 import { formatCzk } from './member/modules/planner/payments.js?v=20261101-detail1';
 import { createMemberClub } from './member/modules/club/index.js?v=20261102-admin1';
 import { achievementIcon, pictogram } from './member/modules/club/points.js?v=20261102-admin1';
-import { createMemberAccount } from './member/modules/account.js?v=20261218-account1';
+import { createMemberAccount } from './member/modules/account.js?v=20261218-verify1';
 import { createMemberLive } from './member/modules/live.js?v=20261031-pixel1';
 import { createMemberMerch } from './member/modules/merch.js?v=20261101-detail1';
 import './member/club-tabs.js?v=20261030-refine1';
@@ -285,11 +285,17 @@ $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
     createdUser=cred.user;memberSession.currentUser=createdUser;
     void trackOnboarding('seen');
     try{await attempt.wait(firebase.updateProfile(createdUser,{displayName:name}))}catch(error){console.warn('Firebase display name update unavailable; D1 profile keeps the submitted name.',error)}
+    // A slow profile bootstrap must not prevent verification of a created Firebase account.
+    const verification=verifyNewPasswordAccount(firebase,createdUser);
     if(!attempt.active)return;
     try{await attempt.wait(apiRequest('/api/bootstrap',{method:'POST',body:{name,nickname},deadlineAt:attempt.deadlineAt}))}catch(error){console.warn('Member bootstrap will be retried during restore',error)}
     if(!attempt.active)return;
     await restoreAuthenticatedSession(createdUser,{quiet:false,attempt});
-    void verifyNewPasswordAccount(firebase,createdUser).then(verification=>{if(verification.needed)toast(verification.requested?'Účet je založený. Otevři ověřovací e-mail od Firebase.':'Účet je založený, ale ověřovací e-mail se nepodařilo vyžádat. Kontaktuj info@e36united.cz.')});
+    void verification.then(result=>{
+      if(!result.needed||memberSession.currentUser!==createdUser||data.profile.emailVerified)return;
+      if(result.requested)memberAccount.watchVerification();
+      toast(result.requested?'Účet je založený. Ověř e-mail odkazem ve zprávě od Firebase.':'Účet je založený. V nastavení účtu si vyžádej nový ověřovací e-mail.');
+    });
   }catch(error){
     console.error('Registration failed',error);if(attempt.active){attempt.finish();toast(authError(error))}return;
   }finally{

@@ -19,7 +19,17 @@ export async function resendVerification(firebase,user,{storage,now=Date.now()}=
  if(pending)return pending;
  if(last&&now-last<60000)return {needed:true,requested:false,retryAfter:Math.ceil((60000-(now-last))/1000)};
  try{storage?.setItem(key,String(now))}catch{}
- const promise=(async()=>{await firebase.sendEmailVerification(user);return {needed:true,requested:true}})();
+ const promise=(async()=>{
+  // The hosted Firebase action validates the code. Returning to the portal proves nothing.
+  try{
+   await firebase.sendEmailVerification(user,{url:'https://e36united.cz/member?section=account&mode=login',handleCodeInApp:false});
+  }catch(error){
+   // Retry only an explicit rejection of the return URL, never an ambiguous delivery.
+   if(!['auth/unauthorized-continue-uri','auth/invalid-continue-uri'].includes(error?.code))throw error;
+   await firebase.sendEmailVerification(user);
+  }
+  return {needed:true,requested:true};
+ })();
  resends.set(user,promise);try{return await promise}finally{resends.delete(user)}
 }
 const resends=new WeakMap();

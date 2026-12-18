@@ -1,4 +1,4 @@
-import {resendVerification} from '../registration-verification.js?v=20261023-mail1';
+import {resendVerification} from '../registration-verification.js?v=20261218-verify1';
 import { $, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 import {memberQrMarkup} from '../../member-qr-renderer.js?v=20260923-live6';
 
@@ -19,7 +19,23 @@ export function createMemberAccount({
   onLiveVisibilityChange,
 }){
   let bound=false,newsletterUser=null,newsletterChoice=null,newsletterText='',initialCheckUser=null;
-  let generation=0,verificationBusy=false;
+  let generation=0,verificationBusy=false,verificationQueued=false;
+  // A phone can confirm the address without changing focus in this tab.
+  const checkDelays=[5000,10000,15000,30000,60000,60000];
+  let verificationTimer,checkStep=checkDelays.length;
+  function stopVerificationWatch(){
+    clearTimeout(verificationTimer);
+    checkStep=checkDelays.length;
+  }
+  function scheduleVerification(){
+    clearTimeout(verificationTimer);
+    if(document.hidden||verificationBusy||checkStep>=checkDelays.length||getData().profile?.emailVerified)return;
+    verificationTimer=setTimeout(()=>void verificationAction('auto'),checkDelays[checkStep++]);
+  }
+  function watchVerification(){
+    checkStep=0;
+    scheduleVerification();
+  }
   function preferenceStatus(p){
     if(!p.subscribed)return 'Odběr novinek je vypnutý.';
     return p.eligibility?.status==='eligible'?'Odběr novinek je zapnutý.':'Volba je uložená. Odesílání na tuto adresu zůstává blokované. Obrať se na United tým.';
@@ -55,7 +71,10 @@ export function createMemberAccount({
     badge.classList.toggle('is-verified',verified);
     $('.account-verification').classList.toggle('is-verified',verified);
     $('[data-verification-controls]').hidden=verified;
-    if(verified)$('[data-verification-status]').textContent='';
+    if(verified){
+      stopVerificationWatch();
+      $('[data-verification-status]').textContent='';
+    }
   }
   function verificationPending(busy){
     verificationBusy=busy;
@@ -64,21 +83,28 @@ export function createMemberAccount({
   async function verificationAction(action){
     const user=getCurrentUser(),session=generation,status=$('[data-verification-status]');
     const current=()=>session===generation&&getCurrentUser()===user&&getData().profile?.id===user.uid;
-    if(!user||!current()||verificationBusy||getData().profile.emailVerified)return;
+    if(!user||!current()||getData().profile.emailVerified)return;
+    if(verificationBusy){
+      // A return event can arrive while a lookup initiated before confirmation is pending.
+      if(action==='auto')verificationQueued=true;
+      return;
+    }
+    clearTimeout(verificationTimer);
+    if(action!=='auto')checkStep=0;
     verificationPending(true);
     try{
       const firebase=getFirebase();
-      if(action==='send'){
-        const result=await resendVerification(firebase,user);
-        if(!current())return;
-        if(result.requested){status.textContent='Ověřovací e-mail byl odeslán. Zkontroluj i spam.';return}
-        if(result.retryAfter){status.textContent='Další e-mail můžeš vyžádat za '+result.retryAfter+' sekund.';return}
-      }
-      // The verification link may have opened in a different tab or app.
       await firebase.reload(user);
       if(!current())return;
       if(!user.emailVerified){
-        if(action==='check')status.textContent='Adresa zatím není ověřená. Otevři odkaz v e-mailu a zkus to znovu.';
+        if(action==='send'){
+          const result=await resendVerification(firebase,user);
+          if(!current())return;
+          if(result.requested)status.textContent='Ověřovací e-mail byl odeslán. Zkontroluj i spam.';
+          if(result.retryAfter)status.textContent='Další e-mail můžeš vyžádat za '+result.retryAfter+' sekund.';
+        }else if(action==='check'){
+          status.textContent='Adresa zatím není ověřená. Otevři odkaz v posledním ověřovacím e-mailu.';
+        }
         return;
       }
       const token=await user.getIdToken(true);
@@ -95,13 +121,30 @@ export function createMemberAccount({
       renderVerification();
       if(action!=='auto')status.textContent='E-mail je ověřený.';
     }catch(error){
-      if(current())status.textContent=error?.code==='auth/too-many-requests'?'Příliš mnoho požadavků. Vyčkej a zkus to později.':'Stav ověření se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
+      if(!current())return;
+      if(error?.code==='auth/too-many-requests'){
+        verificationQueued=false;
+        stopVerificationWatch();
+        status.textContent='Příliš mnoho požadavků. Zkus to později.';
+      }else{
+        status.textContent=action==='send'?'Odeslání se nepodařilo potvrdit. Zkontroluj schránku.':'Ověření se nepodařilo zkontrolovat. Zkus to znovu.';
+      }
     }finally{
-      if(session===generation)verificationPending(false);
+      if(session===generation){
+        verificationPending(false);
+        const queued=verificationQueued;
+        verificationQueued=false;
+        if(current()&&!document.hidden&&!getData().profile.emailVerified){
+          if(queued)void verificationAction('auto');
+          else scheduleVerification();
+        }
+      }
     }
   }
   function checkVerification(){
-    if(!document.hidden)void verificationAction('auto');
+    if(document.hidden){clearTimeout(verificationTimer);return}
+    if(document.body.dataset.memberSection==='account')checkStep=0;
+    void verificationAction('auto');
   }
   async function saveAccount(event){
     event.preventDefault();
@@ -124,6 +167,8 @@ export function createMemberAccount({
       }});
       if(!current())return;
       setProfile(normalizeMember(payload,getCurrentUser()));
+      // A save started with an older token may finish after a successful check.
+      if(user.emailVerified&&!getData().profile.emailVerified)checkVerification();
       let message='Profil byl uložen.';
       if(changeNews){
         newsStatus.textContent='Ukládám odběr…';
@@ -177,6 +222,7 @@ export function createMemberAccount({
     $('[data-verification-refresh]')?.addEventListener('click',()=>verificationAction('check'));
     window.addEventListener('member:sectionchange',event=>{
       if(event.detail?.section==='account')checkVerification();
+      else stopVerificationWatch();
     });
     window.addEventListener('focus',checkVerification);
     window.addEventListener('pageshow',checkVerification);
@@ -199,6 +245,8 @@ export function createMemberAccount({
 
   function reset(){
     generation++;
+    stopVerificationWatch();
+    verificationQueued=false;
     newsletterUser=initialCheckUser=newsletterChoice=null;
     verificationPending(false);
     $('[data-verification-status]').textContent='';
@@ -209,5 +257,5 @@ export function createMemberAccount({
     input.disabled=true;
     setButtonBusy($('[data-account-form] [type=submit]'),false);
     const dialog=$('[data-account-qr-dialog]');dialog?.close();if(history.state?.accountQr){const state={...history.state};delete state.accountQr;history.replaceState(state,'')}document.body.classList.remove('account-qr-open');$('[data-account-qr-full]')?.replaceChildren();$('[data-account-qr]')?.replaceChildren()}
-  return {bind,render:renderAccount,reset};
+  return {bind,render:renderAccount,watchVerification,reset};
 }

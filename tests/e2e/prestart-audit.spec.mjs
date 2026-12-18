@@ -133,3 +133,117 @@ test('returning from email verification syncs a fresh token without saving or ov
  expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
  expectNoUnexpectedClientErrors(obs);
 });
+
+async function openPendingAccount(page) {
+ const member={id:'n',email:'verification@example.invalid',emailVerified:false};
+ const obs=await prepareE2ePage(page,{authenticated:true,member,verificationHarness:true});
+ let verified=false;
+ await page.route('https://api.e36united.cz/api/me',async route=>{
+  if(route.request().method()!=='GET')return route.fallback();
+  const fresh=route.request().headers().authorization==='Bearer e2e-refreshed-token';
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{...member,emailVerified:verified&&fresh}}});
+ });
+ await page.clock.install();
+ await page.goto('/member.html?section=account&mode=login');
+ const check=page.locator('[data-verification-refresh]'),badge=page.locator('[data-account-verification]');
+ await expect(check).toBeVisible();
+ await expect(check).toBeEnabled();
+ await expect(badge).toHaveText('NEOVĚŘENÝ');
+ return {obs,check,badge,confirm:async()=>{verified=true;await page.evaluate(()=>window.__emailVerified=true)}};
+}
+
+test('verification on another device updates an open account without a focus event or another mail',async({page})=>{
+ const {obs,badge,confirm}=await openPendingAccount(page);
+ const nick=page.locator('[data-account-form] [name=nickname]');
+ await nick.fill('Rozpracováno');
+ await confirm();
+ await page.clock.fastForward(10000);
+ await expect(badge).toHaveText('OVĚŘENÝ');
+ await expect(nick).toHaveValue('Rozpracováno');
+ const count=await page.evaluate(()=>window.__verificationChecks);
+ await page.clock.fastForward(60000);
+ expect(await page.evaluate(()=>window.__verificationChecks)).toBe(count);
+ expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('verification return during an older lookup is checked again after the stale reply',async({page})=>{
+ const {obs,check,badge,confirm}=await openPendingAccount(page);
+ await page.evaluate(()=>{window.__verificationGate=new Promise(done=>window.__releaseLookup=done)});
+ await check.click();
+ await expect(check).toBeDisabled();
+ await confirm();
+ await page.evaluate(()=>{
+  window.dispatchEvent(new Event('focus'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.__releaseLookup();
+ });
+ await expect(badge).toHaveText('OVĚŘENÝ');
+ expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('verification resend first checks whether the address was already confirmed',async({page})=>{
+ const {obs,badge,confirm}=await openPendingAccount(page);
+ await confirm();
+ await page.locator('[data-verification-send]').click();
+ await expect(badge).toHaveText('OVĚŘENÝ');
+ expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('verification never accepts another account or email, even after a confirmed Firebase lookup',async({page})=>{
+ const {obs,check,badge,confirm}=await openPendingAccount(page);
+ await confirm();
+ for(const wrong of [{id:'different',email:'verification@example.invalid'},{id:'n',email:'another@example.invalid'}]){
+  await page.route('https://api.e36united.cz/api/me',route=>route.request().method()==='GET'
+   ?route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{member:{...wrong,emailVerified:true}}})
+   :route.fallback());
+  await check.click();
+  await expect(check).toBeEnabled();
+  await expect(page.locator('[data-verification-status]')).toContainText('zatím ověření nepotvrdil');
+  await expect(badge).toHaveText('NEOVĚŘENÝ');
+  await expect(page.locator('[data-account-email]')).toHaveValue('verification@example.invalid');
+ }
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('verification lookup that finishes after sign-out cannot update the previous profile',async({page})=>{
+ const {obs,check,confirm}=await openPendingAccount(page);
+ await confirm();
+ await page.evaluate(()=>{window.__verificationGate=new Promise(done=>window.__releaseLookup=done)});
+ await check.click();
+ await expect(check).toBeDisabled();
+ const before=obs.requests.filter(request=>request==='GET /api/me').length;
+ await page.locator('.account-logout').click();
+ await expect(page.locator('[data-auth-view]')).toBeVisible();
+ await page.evaluate(async()=>{window.__releaseLookup();await window.__verificationGate});
+ await page.clock.fastForward(60000);
+ expect(obs.requests.filter(request=>request==='GET /api/me')).toHaveLength(before);
+ expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ expectNoUnexpectedClientErrors(obs);
+});
+
+test('verification survives an older profile save completing after confirmation',async({page})=>{
+ const {obs,check,badge,confirm}=await openPendingAccount(page);
+ const started=Promise.withResolvers(),release=Promise.withResolvers();
+ await page.route('https://api.e36united.cz/api/bootstrap',async route=>{
+  if(route.request().method()==='OPTIONS')return route.fallback();
+  started.resolve();await release.promise;
+  return route.fallback();
+ });
+ try{
+  const form=page.locator('[data-account-form]');
+  await form.locator('[name=name]').fill('Eva Test');
+  await form.locator('[type=submit]').click();
+  await started.promise;
+  await confirm();await check.click();
+  await expect(badge).toHaveText('OVĚŘENÝ');
+  release.resolve();
+  await expect(form.locator('[data-account-save-status]')).toHaveText('Profil byl uložen.');
+  await expect(badge).toHaveText('OVĚŘENÝ');
+  expect(obs.profileWrites).toHaveLength(1);
+  expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+  expectNoUnexpectedClientErrors(obs);
+ }finally{release.resolve()}
+});

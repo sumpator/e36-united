@@ -11,3 +11,19 @@ test('verification resend shares in-flight request, persists cooldown and handle
  assert.equal((await resendVerification(firebase,user,{storage,now:160001})).retryAfter,60);
  assert.deepEqual(await resendVerification(firebase,{...user,emailVerified:true},{storage,now:160001}),{needed:false});
 });
+
+test('verification returns to the account login and only retries rejected continue URLs',async()=>{
+ const user={uid:'return-email',emailVerified:false};
+ const settings={url:'https://e36united.cz/member?section=account&mode=login',handleCodeInApp:false};
+ for(const code of [null,'auth/unauthorized-continue-uri','auth/invalid-continue-uri','auth/network-request-failed']){
+  const calls=[];
+  const request=resendVerification({async sendEmailVerification(target,options){
+   assert.equal(target,user);
+   calls.push(options);
+   if(code&&options)throw Object.assign(new Error('rejected'),{code});
+  }},user,{storage:{getItem:()=>null,setItem(){}}});
+  if(code==='auth/network-request-failed')await assert.rejects(request,{code});
+  else assert.equal((await request).requested,true);
+  assert.deepEqual(calls,code?.includes('continue-uri')?[settings,undefined]:[settings]);
+ }
+});
