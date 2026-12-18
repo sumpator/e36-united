@@ -10,9 +10,9 @@ import { createMemberData as defaultData, normalizeMember as normalizeMemberStat
 import { $, $$, setButtonBusy, toast } from './member/ui.js?v=20260924-merch2';
 import { createMemberShell } from './member/shell.js?v=20261218-account1';
 import { createMemberOverview } from './member/modules/overview.js?v=20261218-account1';
-import { createMemberGarage } from './member/modules/garage.js?v=20261031-compose1';
+import { createMemberGarage } from './member/modules/garage.js?v=20261218-car1';
 import { createMemberPhotos } from './member/modules/photos.js?v=20261101-detail1';
-import { createMemberPlanner } from './member/modules/planner/index.js?v=20261218-tent1';
+import { createMemberPlanner } from './member/modules/planner/index.js?v=20261218-car1';
 import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261023-mail1';
 import { formatCzk } from './member/modules/planner/payments.js?v=20261101-detail1';
 import { createMemberClub } from './member/modules/club/index.js?v=20261102-admin1';
@@ -340,7 +340,6 @@ const memberGarage=createMemberGarage({
   refreshClub:()=>memberClub.refresh(),
   renderReservationCarSelect:()=>memberPlanner?.renderCarSelect(),
   renderReservationCarPhoto:()=>memberPlanner?.renderReservationCarPhoto(data.reservation),
-  clearReservationCarError:()=>memberPlanner?.setReservationCarError(false),
   onCarDisplayChanged:()=>renderProfile(),
   onCarSaved:({carId,resumeReservation,resumePlanner})=>{
     renderProfile();memberClub.renderPoints();memberClub.renderAchievements();

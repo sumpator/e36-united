@@ -8,7 +8,7 @@ import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
 import { createReservationPayments, formatCzk } from './payments.js?v=20261101-detail1';
 import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261125-stay1';
 import { isAuthorizationFailure } from '../../refresh.js?v=20260907-feedback';
-import { createMemberPlannerExperience } from './weekend-layout.js?v=20261218-tent1';
+import { createMemberPlannerExperience } from './weekend-layout.js?v=20261218-car1';
 import { reservationPaymentAction, reservationStatusPresentation } from '../../reservation-status.js?v=20261031-pixel1';
 
 const plannerHandoffPrefix='e36UnitedPlannerHandoff:v1:';
@@ -96,7 +96,9 @@ export function createMemberPlanner({
   const planOpen=$('[data-member-plan-open]'),planRecap=$('[data-member-plan-recap]'),preliminaryDetail=$('[data-preliminary-detail]');
   const reservationFormHome=document.createComment('reservation-form-home');
   if(reservationForm)reservationForm.before(reservationFormHome);
-  const plannerExperience=createMemberPlannerExperience(reservationForm);
+  const plannerExperience=createMemberPlannerExperience(reservationForm,()=>(
+    plannerModalMode==='plan'&&!getData().reservation&&reservationState.registrationOpen
+  ));
   const photoSlot=reservationForm?.querySelector('[data-member-accommodation-preview-slot]');
   const campNotice=reservationForm?.querySelector('[data-camp-notice]');
   const ownTent=(sleep=sleepSelect?.value)=>reservationState.event?.id==='united-2027'&&sleep==='Stan';
@@ -161,7 +163,7 @@ export function createMemberPlanner({
     if(changeModal&&!changeModal.hidden)closeChangePlanner({force:true,render:false});
     preliminary=null;preliminaryEnabled=false;preliminaryAvailable=true;preliminaryApplied=false;
     reservationState={registrationOpen:false,event:null,message:'',accommodationOptions:[]};plannerDraftSyncState='idle';activePlannerHandoff=null;legacyPlannerDraftApplied=false;approvedChangeMode=false;plannerModalMode='';approvedCurrentOptionReleased=false;
-    reservationForm?.reset();if(reservationForm?.elements?.note)reservationForm.elements.note.value='';const cancelNote=$('[data-cancel-request-note]');if(cancelNote)cancelNote.value='';setReservationCarError(false);setReservationFormStatus();
+    reservationForm?.reset();if(reservationForm?.elements?.note)reservationForm.elements.note.value='';const cancelNote=$('[data-cancel-request-note]');if(cancelNote)cancelNote.value='';setReservationFormStatus();
   }
 
   async function loadCurrentReservation(){
@@ -238,7 +240,7 @@ export function createMemberPlanner({
     const cancel=$('[data-preliminary-cancel]');if(cancel)cancel.hidden=!active||!preliminaryAvailable;
     const disclaimer=$('[data-member-plan-disclaimer]');if(disclaimer)disclaimer.hidden=!active;
     if(!visible)return;
-    const title=$('[data-member-plan-title]'),addCar=$('[data-preliminary-add-car]');renderPlanRecap();renderPreliminarySummary();renderPreliminaryAccommodation();if(addCar)addCar.hidden=getData().cars.length>0;
+    const title=$('[data-member-plan-title]'),addCar=$('[data-preliminary-add-car]');renderPlanRecap();renderPreliminarySummary();renderPreliminaryAccommodation();if(addCar)addCar.hidden=getData().cars.length>0||!!$('[data-registration-car-action].is-empty');
     if(title)title.textContent='Přehled ubytování';
     if(!preliminaryAvailable){if(title)title.textContent='Stav nelze ověřit';planOpen.hidden=true;return}
     if(active){
@@ -276,7 +278,7 @@ export function createMemberPlanner({
     const data=getData(),selectedId=select.value,optional=!data.reservation&&!reservationState.registrationOpen;
     select.innerHTML=`<option value="">${optional?'Auto vyberu později':'Vyber auto z garáže'}</option>`+data.cars.map(c=>`<option value="${esc(c.id)}">${esc(c.nickname||c.model)} · ${esc(c.body)}</option>`).join('')+addCarOption;
     const selected=data.cars.find(car=>String(car.id)===String(selectedId))||(!optional?preferredReservationCar():null);if(selected)select.value=String(selected.id);else select.value='';
-    select.dataset.previousCar=select.value;if(data.cars.length)setReservationCarError(false);
+    select.dataset.previousCar=select.value;
     plannerExperience.sync();
   }
 
@@ -413,7 +415,6 @@ export function createMemberPlanner({
     if(ownTent())box.append(' Stan platíš na místě přímo kempu.');
 
   }
-  function setReservationCarError(visible){const panel=$('[data-reservation-car-error]');if(panel)panel.hidden=!visible}
   function reservationFormIsEditable(reservation=getData().reservation){
     return !reservation?true:reservation.status==='approved'?approvedChangeMode&&reservation.request?.status!=='pending':reservationState.registrationOpen;
   }
@@ -455,7 +456,10 @@ export function createMemberPlanner({
     restoreReservationFormHome();approvedChangeMode=false;plannerModalMode='';delete changeModal.dataset.plannerMode;approvedCurrentOptionReleased=false;setReservationFormStatus();const bottomClose=$('[data-member-planner-close]');if(bottomClose)bottomClose.hidden=true;
     if(render)renderReservation();
     const {x,y}=changeModalScroll;if(restoreScroll)requestAnimationFrame(()=>window.scrollTo({left:x,top:y,behavior:'auto'}));
-    const target=changeModalRestoreFocus;changeModalRestoreFocus=null;if(restoreFocus&&target?.isConnected)requestAnimationFrame(()=>target.focus({preventScroll:true}));
+    // The summary is rebuilt on render, so restore focus on the new car tile.
+    const target=changeModalRestoreFocus?.matches?.('[data-registration-car-action]')?($('[data-registration-car-action]')||planOpen):changeModalRestoreFocus;
+    changeModalRestoreFocus=null;
+    if(restoreFocus&&target?.isConnected)requestAnimationFrame(()=>target.focus({preventScroll:true}));
     return true;
   }
   function focusPlannerModalStart(){requestAnimationFrame(()=>changeModal?.querySelector('[data-member-planner-title]')?.focus({preventScroll:true}))}
@@ -500,7 +504,6 @@ export function createMemberPlanner({
     return 'unavailable';
   }
   function isPlannerWaitingState(){const data=getData();return Boolean(activePlannerHandoff&&!reservationState.registrationOpen&&!data.reservation&&!preliminaryMode()&&preliminary?.status!=='active')}
-  function isPlannerCarRequiredState(){const data=getData();return Boolean(activePlannerHandoff&&reservationState.registrationOpen&&!data.reservation&&!data.cars.length)}
   function renderPlannerHandoffRecap(container,handoff){
     if(!container)return;
     const handoffOption=reservationState.accommodationOptions.find(option=>option.id===handoff.accommodationOptionId),optionName=handoffOption?.name||handoff.accommodation;
@@ -511,25 +514,22 @@ export function createMemberPlanner({
   }
   function renderPlannerHandoff(){
     const data=getData(),banner=$('[data-planner-handoff]'),section=$('[data-reservation-section]'),workbench=$('[data-reservation-workbench]');if(!banner)return;
-    const waiting=isPlannerWaitingState(),carRequired=isPlannerCarRequiredState(),activePlan=preliminary?.status==='active';section?.classList.toggle('is-planner-waiting',false);section?.classList.toggle('is-planner-car-required',false);if(workbench)workbench.hidden=false;
+    const waiting=isPlannerWaitingState(),activePlan=preliminary?.status==='active';section?.classList.toggle('is-planner-waiting',false);section?.classList.toggle('is-planner-car-required',false);if(workbench)workbench.hidden=false;
     // The selection recap and primary action live in the one registration card.
     // Only a deliberate conflict decision needs its own secondary disclosure.
     if(!activePlan||!activePlannerHandoff||data.reservation){banner.hidden=true;return}
     if(!activePlannerHandoff||data.reservation){banner.hidden=true;banner.classList.remove('is-waiting');return}
-    const closed=!reservationState.registrationOpen,title=$('[data-planner-handoff-title]'),copy=$('[data-planner-handoff-copy]'),recap=$('[data-planner-handoff-recap]'),next=$('[data-planner-handoff-next]'),continueButton=$('[data-planner-handoff-continue]'),nextCopy=$('[data-planner-handoff-next-copy]'),decision=$('[data-planner-handoff-decision]'),carPrompt=$('[data-planner-handoff-car]'),approved=$('[data-planner-handoff-approved]');
+    const closed=!reservationState.registrationOpen,title=$('[data-planner-handoff-title]'),copy=$('[data-planner-handoff-copy]'),recap=$('[data-planner-handoff-recap]'),next=$('[data-planner-handoff-next]'),continueButton=$('[data-planner-handoff-continue]'),nextCopy=$('[data-planner-handoff-next-copy]'),decision=$('[data-planner-handoff-decision]'),approved=$('[data-planner-handoff-approved]');
     banner.hidden=false;
     banner.classList.toggle('is-waiting',waiting);banner.dataset.reservationWindow=plannerReservationWindowState();
     if(activePlan){title.textContent='Weekend Planner obsahuje nový návrh.';copy.textContent='Uloženou předběžnou registraci jsme nepřepsali. Otevři ji, nebo výslovně načti nové údaje a až potom změny ulož.'}
     else if(waiting){title.textContent='Uložení předběžné registrace teď není dostupné.';copy.textContent='Výběr z Weekend Planneru jsme zachovali jako draft, ale není uloženou předběžnou registrací. Tento event nyní její ukládání nepovoluje.'}
-    else if(carRequired){title.textContent='Výběr z Weekend Planneru máme.';copy.textContent='Údaje jsme přenesli. Ještě přidej svoje E36 a registraci dokončíš.'}
     else if(closed){title.textContent='DOKONČI PŘEDBĚŽNOU REGISTRACI';copy.textContent=''}
     else{title.textContent='Výběr z Weekend Planneru máme.';copy.textContent='Údaje jsme předvyplnili. Zkontroluj aktuální nabídku a registraci výslovně odešli.'}
     renderPlannerHandoffRecap(recap,activePlannerHandoff);if(recap?.parentElement)recap.parentElement.hidden=!!data.reservation;
     next.hidden=activePlan||(!waiting&&!preliminaryMode()&&!reservationState.registrationOpen);continueButton.disabled=waiting;continueButton.setAttribute('aria-disabled',String(waiting));continueButton.innerHTML='Pokračovat <span>→</span>';nextCopy.textContent='';
     decision.hidden=!activePlan;if(activePlan){decision.querySelector('strong').textContent='Už máš uloženou předběžnou registraci.';decision.querySelector('p').textContent='Chceš ji otevřít, nebo ji výslovně nahradit tímto novým výběrem?';$('[data-planner-handoff-use]').innerHTML='Použít nový výběr <span>→</span>';$('[data-planner-handoff-keep]').textContent='Otevřít předběžnou registraci'}
-    carPrompt.hidden=!carRequired;
     approved.hidden=closed||!(plannerHandoffApplied&&data.reservation?.status==='approved');
-    const submit=$('[data-reservation-submit]');if(submit&&reservationState.registrationOpen)submit.disabled=plannerHandoffApplied&&!data.cars.length;
   }
   function applyPlannerHandoffToForm({navigate=true,replacePreliminary=false}={}){
     if(preliminary?.status==='active'&&!getData().reservation&&!replacePreliminary)return;
@@ -684,6 +684,7 @@ export function createMemberPlanner({
       $('[data-reservation-description]').textContent=activePlan?(open?'Registrace jsou otevřené.':'Až otevřeme registrace, dáme Ti vědět a registraci dokončíš.'):waiting?'':open?'':preliminaryEnabled?'Zatím přijímáme předběžné registrace.':windowCopy;
       if(mailState){mailState.classList.remove('is-confirmed');mailState.querySelector('span').textContent=open?'Po odeslání bude registrace čekat na schválení.':'Předběžná registrace neblokuje kapacitu.'}
       renderPreliminary();
+      plannerExperience.sync();
       return;
     }
     setReservationCardStatus(r.status);
@@ -710,8 +711,16 @@ export function createMemberPlanner({
     setReservationFormStatus();
     if(!reservationState.registrationOpen&&data.reservation?.status!=='approved'&&!preliminaryMode()){const message='Registraci si můžeš připravit. Odeslat ji půjde po otevření registrací.';setReservationFormStatus('error',message);return toast(message)}
     syncMemberSleep();const savingPlan=preliminaryMode(),car=savingPlan?data.cars.find(item=>String(item.id)===String(reservationForm.elements.carId?.value))||null:ensureSelectedReservationCar();
-    if(!savingPlan&&(!data.cars.length||!car)){const message=data.cars.length?'Vyber skutečné auto z garáže.':'Nejdřív přidej auto do garáže.';setReservationCarError(true);setReservationFormStatus('error',message);toast(message);return}
-    setReservationCarError(false);const fd=new FormData(event.currentTarget);
+    if(!savingPlan&&!car){
+      // A keyboard or programmatic submit must respect the same gate as the button.
+      if(data.reservation)return setReservationFormStatus('error','Zkontroluj auto v registraci.');
+      plannerExperience.sync();
+      const target=data.cars.length?reservationForm.elements.carId:reservationForm.querySelector('[data-member-planner-add-car]');
+      target?.scrollIntoView({block:'center'});
+      target?.focus({preventScroll:true});
+      return;
+    }
+    const fd=new FormData(event.currentTarget);
     const crew=Number(fd.get('crew'));
     if(!Number.isInteger(crew)||crew<1||crew>MAX_RESERVATION_CREW){const message=`Posádka musí mít 1 až ${MAX_RESERVATION_CREW} osob.`;setReservationFormStatus('error',message);toast(message);crewInput?.focus();return}
     const arrival=fd.get('arrival')||'Pátek',sleep=arrival==='Jen na otočku'?'Bez ubytování':fd.get('sleep');
@@ -744,7 +753,7 @@ export function createMemberPlanner({
       reservationState={registrationOpen:payload?.registrationOpen===true,event:payload?.event||reservationState.event,message:payload?.message||'',accommodationOptions:Array.isArray(payload?.accommodationOptions)?payload.accommodationOptions.map(normalizeAccommodationOption).filter(option=>option.id):reservationState.accommodationOptions};
       setReservation(reservation);await clearEditorDraft();if(activePlannerHandoff&&plannerHandoffApplied)clearPlannerHandoff();if(legacyPlannerDraftApplied)clearLegacyPlannerDraft();if(plannerModalMode==='plan')closeChangePlanner({force:true,render:false});onReservationSaved();completedMessage='Registrace byla uložena.';toast(completedMessage);
     }catch(error){const message=formatApiError(error);console.error('Reservation save failed',error);setReservationFormStatus('error',message);toast(message)}
-    finally{setButtonBusy(button,false);if(completedMessage){renderReservation();setReservationFormStatus('success',completedMessage)}if(completedMessage&&activePlannerHandoff&&plannerHandoffApplied&&!preliminaryMode())applyPlannerHandoffToForm()}
+    finally{setButtonBusy(button,false);plannerExperience.sync();if(completedMessage){renderReservation();setReservationFormStatus('success',completedMessage)}if(completedMessage&&activePlannerHandoff&&plannerHandoffApplied&&!preliminaryMode())applyPlannerHandoffToForm()}
   }
   async function submitCancellation(){
     const data=getData(),button=$('[data-request-cancel-submit]');if(!data.reservation||button?.disabled)return;setButtonBusy(button,true,'Odesílám…');
@@ -821,7 +830,7 @@ export function createMemberPlanner({
     if(!resumeReservation)return;
     if(reservationForm?.elements.carId&&getData().cars.some(car=>String(car.id)===carId))reservationForm.elements.carId.value=carId;
     if(!getData().reservation||approvedChangeMode){plannerExperience.sync();rememberEditorDraft();renderPreliminarySummary();}
-    if(resumePlanner&&!plannerModalMode)openPlanPlanner(planOpen);
+    if(resumePlanner&&!plannerModalMode)openPlanPlanner($('[data-registration-car-action]')||planOpen);
     else if(!plannerModalMode)openSection('reservation');
     toast(reservationState.registrationOpen?'Auto je uložené. Dokonči registraci.':'Auto je uložené. Dokonči předběžnou registraci.');
   }
@@ -835,7 +844,7 @@ export function createMemberPlanner({
     sleepSelect?.addEventListener('change',()=>{const current=currentApprovedAccommodationOption();if(approvedChangeMode&&current&&memberAccommodationKind()!==current.kind)approvedCurrentOptionReleased=true;syncMemberSleep('accommodation')});
     accommodationOptionSelect?.addEventListener('change',()=>{const current=currentApprovedAccommodationOption();if(approvedChangeMode&&current&&accommodationOptionSelect.value!==current.id){approvedCurrentOptionReleased=true;renderAccommodationOptionChoices(accommodationOptionSelect.value)}syncMemberSleep('option')});
     syncMemberSleep();
-    const selectCar=(select,context)=>{if(select.value==='__add_car__'){select.value=select.dataset.previousCar||'';window.dispatchEvent(new CustomEvent('member:add-car',{detail:{select,context}}));return}select.dataset.previousCar=select.value;if(context==='reservation'){select.removeAttribute('aria-invalid');const error=reservationCarChoiceRoot?.querySelector('[data-reservation-car-choice-error]');if(error)error.hidden=true;const button=reservationCarChoiceRoot?.querySelector('[data-reservation-car-save]');if(button&&!reservationCarSaving)button.disabled=false}if(context==='planner'&&(plannerModalMode==='plan'||ensureSelectedReservationCar()))setReservationCarError(false)};
+    const selectCar=(select,context)=>{if(select.value==='__add_car__'){select.value=select.dataset.previousCar||'';window.dispatchEvent(new CustomEvent('member:add-car',{detail:{select,context}}));return}select.dataset.previousCar=select.value;if(context==='reservation'){select.removeAttribute('aria-invalid');const error=reservationCarChoiceRoot?.querySelector('[data-reservation-car-choice-error]');if(error)error.hidden=true;const button=reservationCarChoiceRoot?.querySelector('[data-reservation-car-save]');if(button&&!reservationCarSaving)button.disabled=false}if(context==='planner')plannerExperience.sync()};
     reservationForm?.elements?.carId?.addEventListener('change',event=>selectCar(event.currentTarget,'planner'));
     reservationCarChoiceRoot?.querySelector('[data-reservation-car-select]')?.addEventListener('change',event=>selectCar(event.currentTarget,'reservation'));
     $('[data-planner-handoff-use]')?.addEventListener('click',event=>{if(preliminary?.status==='active'&&!getData().reservation){openPlanPlanner(event.currentTarget,{useHandoff:true});toast('Nový výběr je načtený. Předběžná registrace se změní až po výslovném uložení.');return}applyPlannerHandoffToForm();if(!getData().reservation)openPlanPlanner(event.currentTarget);toast('Nový výběr je připravený ve Weekend Planneru. Zkontroluj ho a výslovně odešli.')});
@@ -878,5 +887,5 @@ export function createMemberPlanner({
     reservationForm?.addEventListener('submit',submitReservation);
   }
 
-  return {hasActiveHandoff:()=>Boolean(activePlannerHandoff),applyPlannerDraft,bind,handleGarageCarSaved,hydratePlannerHandoffFromUrl,loadCurrentReservation,loadServerPlannerDraft,renderCarSelect,renderReservation,renderReservationCarPhoto,requestClose:options=>closeChangePlanner(options),reset,setReservationCarError};
+  return {hasActiveHandoff:()=>Boolean(activePlannerHandoff),applyPlannerDraft,bind,handleGarageCarSaved,hydratePlannerHandoffFromUrl,loadCurrentReservation,loadServerPlannerDraft,renderCarSelect,renderReservation,renderReservationCarPhoto,requestClose:options=>closeChangePlanner(options),reset};
 }

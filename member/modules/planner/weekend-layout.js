@@ -22,7 +22,7 @@ function setValue(input,value){
 
 function move(node,slot){if(node&&slot)slot.append(node)}
 
-export function createMemberPlannerExperience(form){
+export function createMemberPlannerExperience(form,requiresCar=()=>false){
   if(!form)return {sync:()=>{},setMode:()=>{}};
   const source={
     arrival:form.elements.arrival,
@@ -72,9 +72,26 @@ export function createMemberPlannerExperience(form){
         <aside class="planner-context-preview planner-context-preview--media"><img data-member-show-image alt="Show and Shine E36 United" loading="lazy" onerror="this.src='fallback.svg'" src="assets/images/program/saturday.webp"><div class="planner-context-shade"></div><div class="planner-context-copy"><span>SHOW &amp; SHINE</span><strong data-member-show-preview></strong><b data-member-show-copy></b></div></aside>
       </section>
       <section class="planner-step planner-step--car member-planner-personal planner-main-step">
-        <div class="member-planner-step-controls"><div class="planner-step-head"><span>05</span><b>Registrované auto</b></div><div class="member-planner-personal-grid"><div class="member-planner-car-field"><div data-member-car-slot></div><button class="member-planner-add-car member-primary member-primary--compact" data-member-planner-add-car type="button" hidden>Přidat auto</button>
-          <button type="button" class="member-planner-later" data-car-later hidden>Auto přidám později</button>
-          <small data-car-later-hint hidden>Uložíme ti rozpracovaný plán. Místo si rezervuješ až po doplnění auta a odeslání registrace.</small></div></div></div>
+        <div class="member-planner-step-controls">
+          <div class="planner-step-head"><span>05</span><b>Registrované auto</b></div>
+          <div class="member-planner-personal-grid">
+            <div class="member-planner-car-field">
+              <div data-member-car-slot></div>
+              <p data-car-select-hint id="planner-car-selection" hidden>Pro dokončení registrace vyber auto z garáže.</p>
+              <div class="member-planner-car-empty" data-car-empty hidden>
+                <div id="planner-car-guide" data-car-required hidden>
+                  <strong>Bez auta nejde registraci dokončit.</strong>
+                  <p>Přidej ho teď, nebo později v sekci <b>Garáž</b> ve svém profilu. Uložený plán ti místo nerezervuje.</p>
+                </div>
+                <p data-car-optional hidden>Předběžnou registraci můžeš uložit i bez auta. Doplníš ho později v sekci <b>Garáž</b>.</p>
+                <div class="member-planner-car-actions">
+                  <button class="member-planner-add-car member-primary member-primary--compact" data-member-planner-add-car type="button">Přidat auto</button>
+                  <button type="button" class="member-planner-later" data-car-later hidden>Auto přidám později</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
       <section class="member-planner-note"><div><small>VOLITELNÉ</small><strong>Poznámka pro tým</strong><p>Co má United tým vědět k tvému příjezdu nebo pobytu?</p></div><div data-member-note-slot></div></section>
     </div>
@@ -142,14 +159,29 @@ export function createMemberPlannerExperience(form){
     shell.querySelector('[data-member-summary-car]').textContent=hasCars?source.car.selectedOptions[0]?.textContent||'S čím přijedeš?':'Auto přidám později';
     const carLabel=source.car?.closest('label')?.querySelector(':scope > span');
     if(carLabel)carLabel.textContent=source.car?.value?'Auto z garáže':'S čím přijedeš?';
-    const addCar=shell.querySelector('[data-member-planner-add-car]');
+    const required=requiresCar(),missing=required&&(!hasCars||!source.car.value||source.car.value==='__add_car__');
     const carField=source.car?.closest('[data-reservation-form-car]');
     shell.querySelector('.planner-step--car').hidden=Boolean(carField?.hidden);
     shell.querySelector('[data-member-car-slot]').hidden=!hasCars;
-    addCar.hidden=hasCars;
-    const hideLater=hasCars||shell.dataset.mode!=='plan';
-    shell.querySelector('[data-car-later]').hidden=hideLater;
-    shell.querySelector('[data-car-later-hint]').hidden=hideLater;
+    shell.querySelector('[data-car-empty]').hidden=hasCars;
+    shell.querySelector('[data-car-required]').hidden=!required;
+    shell.querySelector('[data-car-optional]').hidden=required;
+    shell.querySelector('[data-car-select-hint]').hidden=!hasCars||!missing;
+    const later=shell.querySelector('[data-car-later]');
+    later.hidden=hasCars||shell.dataset.mode!=='plan';
+    const laterLabel=required?'Uložit plán na později':'Auto přidám později';
+    if(later.textContent!==laterLabel)later.textContent=laterLabel;
+    const submit=form.querySelector('[data-reservation-submit]');
+    const hint=hasCars?'planner-car-selection':'planner-car-guide';
+    const action=hasCars?source.car:shell.querySelector('[data-member-planner-add-car]');
+    for(const node of [source.car,shell.querySelector('[data-member-planner-add-car]'),submit]){
+      if(missing&&(node===action||node===submit))node?.setAttribute('aria-describedby',hint);
+      else node?.removeAttribute('aria-describedby');
+    }
+    if(submit){
+      if(required||submit.hasAttribute('data-car-missing'))submit.disabled=missing||!!submit.dataset.originalHtml||form.classList.contains('is-view-mode');
+      submit.toggleAttribute('data-car-missing',missing);
+    }
     shell.querySelector('[data-member-summary-recap]').textContent=`${stay.title} · ${stay.arrival==='Jen na otočku'?'Bez ubytování':source.sleep?.value||'—'} · ${crew} ${personLabel(crew)} · Show & Shine: ${show.label}`;
   }
 

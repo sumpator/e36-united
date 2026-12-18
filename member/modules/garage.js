@@ -12,7 +12,6 @@ export function createMemberGarage({
   refreshClub,
   renderReservationCarSelect,
   renderReservationCarPhoto,
-  clearReservationCarError,
   onCarDisplayChanged,
   onCarSaved,
   renderEditIcon,
@@ -109,8 +108,6 @@ export function createMemberGarage({
       const select=event.detail?.select;if(!select?.isConnected||!getCurrentUser())return;
       carSelectionTarget=select;returnToReservationAfterCar=event.detail.context==='planner';returnToPlannerAfterCar=false;openCarModal();
     });
-    $('[data-planner-handoff-add-car]')?.addEventListener('click',openCarForReservation);
-    $('[data-reservation-add-car]')?.addEventListener('click',openCarForReservation);
     $$('[data-preliminary-add-car],[data-member-planner-add-car]').forEach(button=>button.addEventListener('click',openCarForReservation));
     $$('[data-close-car]').forEach(button=>button.addEventListener('click',closeCarModal));
     carPhotoInput?.addEventListener('change',()=>{
@@ -143,7 +140,7 @@ export function createMemberGarage({
         clearSelectedCarPhoto();
         const cars=await loadCarsFromApi();if(getCurrentUser()!==actor)return;setCars(cars);await refreshClub().catch(error=>console.warn('Club refresh unavailable',error));
         if(getCurrentUser()!==actor)return;
-        const resumeReservation=returnToReservationAfterCar,resumePlanner=returnToPlannerAfterCar,selection=carSelectionTarget;carSelectionTarget=null;closeCarModal();clearReservationCarError();renderGarage();onCarSaved({carId:String(savedCarId),resumeReservation,resumePlanner});
+        const resumeReservation=returnToReservationAfterCar,resumePlanner=returnToPlannerAfterCar,selection=carSelectionTarget;carSelectionTarget=null;closeCarModal();renderGarage();onCarSaved({carId:String(savedCarId),resumeReservation,resumePlanner});
         if(selection?.isConnected){selection.value=String(savedCarId);selection.dataset.previousCar=selection.value;selection.dispatchEvent(new Event('change',{bubbles:true}));selection.focus({preventScroll:true})}
         returnToReservationAfterCar=false;
         if(!resumeReservation)toast(carId?(file?'Auto i nová fotka byly aktualizovány.':'Změny auta byly uloženy.'):(file?'Auto i fotka jsou uložené v Můj United.':'Auto je uložené v Můj United.'));

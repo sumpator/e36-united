@@ -86,6 +86,7 @@ async function plannerFixture(page,{empty=false,approved=false}={}){
   else if(p.startsWith('/api/cars/')&&method==='PUT')response=await garage.updateCar(incoming(q),r.env,{uid:'m'},p.split('/').at(-1),u.origin);
   else if(p==='/api/planner-draft')response=method==='GET'?await getPlannerDraft(r.env,{uid:'m'},u.origin):method==='DELETE'?await deletePlannerDraft(r.env,{uid:'m'},u,u.origin):await putPlannerDraft(incoming(q),r.env,{uid:'m'},u.origin);
   else if(p==='/api/reservations/current'&&method==='GET')response=await getCurrentReservation(r.env,{uid:'m'},u.origin);
+  else if(p==='/api/reservations/current'&&method==='PUT')response=await putCurrentReservation(incoming(q),r.env,{uid:'m'},u.origin);
   else if(p==='/api/preliminary-reservations/current'&&method==='GET')response=await getPreliminaryReservation(r.env,{uid:'m'},u.origin);
   else return route.fulfill({headers,status:501,json:{error:'unhandled_planner_continuity',path:p,method}});
   const body=await response.text();if(p==='/api/planner-draft'&&method==='PUT'&&draftResponse)await draftResponse(q.postDataJSON().draft);return route.fulfill({headers,status:response.status,body});
@@ -258,4 +259,55 @@ test('empty garage can leave a draft and resume without submitting a registratio
   await expect(modal.locator('[data-member-planner-add-car]')).toBeVisible();
   expectNoUnexpectedClientErrors(c.observations);
  }finally{c.r.db.close()}
+});
+
+test('open registration requires one car, supports saving for later and enables submission after adding it',async({page})=>{
+ const c=await plannerFixture(page,{empty:true});
+ try{
+  c.r.db.exec("UPDATE events SET registration_status='open',admission_registered_czk=500 WHERE id='e'");
+  await page.setViewportSize({width:390,height:844});
+  await c.open();
+  const modal=page.locator('[data-member-planner-modal]'),submit=modal.locator('[data-reservation-submit]');
+  const add=modal.getByRole('button',{name:/přidat auto/i}),select=modal.locator('[data-car-select]');
+  await modal.locator('[data-member-stay="1"]').click();
+  await modal.locator('[data-member-sleep="Bez ubytování"]').click();
+  await modal.locator('[name=note]').fill('Poznámka k příjezdu');
+  await expect(add).toHaveCount(1);
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveAccessibleDescription(/Bez auta nejde registraci dokončit.*Garáž/);
+  await expect(select).toBeHidden();
+  await add.click();
+  const car=page.locator('[data-car-modal]');
+  await car.getByRole('button',{name:'Zavřít formulář auta'}).click();
+  await expect(submit).toBeDisabled();
+  await modal.getByRole('button',{name:'Uložit plán na později'}).click();
+  await expect(modal).toBeHidden();
+  expect(c.calls).toContain('PUT /api/planner-draft');
+  expect(c.calls).not.toContain('PUT /api/reservations/current');
+  expect(c.calls).not.toContain('PUT /api/preliminary-reservations/current');
+  await expect(page.locator('[data-preliminary-add-car]')).toBeHidden();
+  await c.open();
+  await expect(modal.locator('[name=note]')).toHaveValue('Poznámka k příjezdu');
+  await expect(submit).toBeDisabled();
+  await add.click();
+  await car.locator('[name=nickname]').fill('Nová E36');
+  await car.locator('[name=model]').fill('328i');
+  await car.locator('button[type=submit]').click();
+  await expect(car).toBeHidden();
+  const saved=c.r.db.prepare("SELECT id FROM cars WHERE nickname='Nová E36'").get();
+  await expect(select).toHaveValue(saved.id);
+  await expect(submit).toBeEnabled();
+  await expect(modal.locator('[data-car-empty]')).toBeHidden();
+  await select.selectOption('');
+  await expect(submit).toBeDisabled();
+  await expect(modal.locator('[data-car-select-hint]')).toBeVisible();
+  await select.selectOption(saved.id);
+  await expect(submit).toBeEnabled();
+  await expect(modal.locator('[data-car-select-hint]')).toBeHidden();
+  await submit.click();
+  await expect(modal).toBeHidden();
+  expect(c.calls.filter(x=>x==='PUT /api/reservations/current')).toHaveLength(1);
+  expect(c.r.db.prepare("SELECT car_id,status FROM reservations").all()).toEqual([{car_id:saved.id,status:'pending'}]);
+  expectNoUnexpectedClientErrors(c.observations);
+ }finally{await page.close();c.r.db.close()}
 });
