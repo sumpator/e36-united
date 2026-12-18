@@ -244,7 +244,8 @@ test('empty garage can leave a draft and resume without submitting a registratio
  try{
   await c.open();
   const modal=page.locator('[data-member-planner-modal]');
-  await modal.locator('[data-member-stay="1"]').click();
+  await modal.locator('[data-member-stay]').filter({hasText:/pátek → sobota/i}).click();
+  await expect(modal.locator('[name=departure]')).toHaveValue('Sobota');
   await modal.locator('[name=note]').fill('Auto doplním po zimě');
   await modal.getByRole('button',{name:'Auto přidám později'}).click();
   await expect(modal).toBeHidden();

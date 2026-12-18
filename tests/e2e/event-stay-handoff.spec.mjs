@@ -123,7 +123,18 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       const choices=await step.locator('[data-member-sleep-options]').boundingBox(),box=await details.boundingBox();
       expect(box.y).toBeGreaterThanOrEqual(choices.y+choices.height-1);
       expect(box.x+box.width).toBeLessThanOrEqual(choices.x+choices.width+1);
-      await expect(step.locator('[data-member-accommodation-preview-slot] [data-member-accommodation-gallery]')).toBeVisible();
+      const gallery=step.locator('[data-member-accommodation-preview-slot] [data-member-accommodation-gallery]');
+      await expect(gallery).toBeVisible();
+      if(entry.nights===1&&!entry.people){
+        for(const width of [1440,390]){
+          await page.setViewportSize({width,height:900});
+          await step.scrollIntoViewIfNeeded();
+          const photo=await gallery.boundingBox(),price=await details.boundingBox();
+          if(width===1440)expect(photo.x).toBeGreaterThanOrEqual(price.x+price.width-1);
+          else expect(photo.y).toBeGreaterThanOrEqual(price.y+price.height-1);
+          await page.screenshot({path:info.outputPath('member-price-'+width+'.png'),animations:'disabled'});
+        }
+      }
     }
     if(entry.at){
       await expect(modal).toContainText(entry.nights===1?'1 noc':'2 noci');
@@ -224,7 +235,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       const change=await submitReservationRequest(request({type:'change',arrival:'Pátek',departure:'Sobota',quotedTotalCzk:1460,crew:2,accommodation:'Chatka',accommodationOptionId:'brick',accommodationUnits:2,showShine:'Ne',note:''},'POST'),env,auth,saved.id,origin);
       expect(change.status,await change.clone().text()).toBe(201);
       const decision=await reviewReservationRequest(request({decision:'approved'}),env,admin,saved.id,(await change.json()).request.id,origin);
-      expect(decision.status,await decision.clone().text()).toBe(200);await verify(cases[0],1460,'request_approved');
+      expect(decision.status,await decision.clone().text()).toBe(200);await verify({type:'friday_only',departure:'Sobota',nights:1},1460,'request_approved');
     }
   }finally{await adminPage.close();adminFixture.r.db.close();db.close()}
 });
