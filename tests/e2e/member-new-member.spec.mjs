@@ -57,3 +57,28 @@ test('NEW MEMBER account switch never carries a private reservation note to anot
   await observations.switchMember({id:'member-b',email:'b@example.test',name:'Member B',nickname:'B'});await login(page,'b@example.test');await closeOnboarding(page);await page.locator('.member-bottom-nav [data-mobile-section="reservation"]').click();await page.locator('[data-member-plan-open]').click();await expect(modal).toBeVisible();await expect(note).toHaveValue('');await note.fill('POZNÁMKA B');
   await closePlanner(page,{discardChanges:true});await expect(note).toHaveValue('POZNÁMKA B');await logoutMobile(page);await expect(modal).toBeHidden();await expect(note).toHaveValue('');await observations.switchMember({id:'member-a',email:'a@example.test',name:'Member A',nickname:'A'});await login(page,'a@example.test');await closeOnboarding(page);await page.locator('.member-bottom-nav [data-mobile-section="reservation"]').click();await page.locator('[data-member-plan-open]').click();await expect(modal).toBeVisible();await expect(note).toHaveValue('PŘIJEDE NÁS 6');expect(observations.reservationWrites).toEqual([]);expectNoUnexpectedClientErrors(observations);
 });
+
+test('empty and unfinished United registration are centered and the overview names the event',async({page})=>{
+  const obs=await prepareE2ePage(page,{authenticated:true,registrationOpen:true,reservation:null,cars:[]});
+  await page.goto('/member.html?section=reservation');await closeOnboarding(page);
+  const label=page.locator('[data-reservation-state-label]');
+  async function checkCenter(){
+    for(const width of [1440,390]){
+      await page.setViewportSize({width,height:900});
+      const box=await page.locator('.reservation-status-card').boundingBox();
+      const icon=await page.locator('[data-reservation-state-symbol]').boundingBox();
+      const text=await label.boundingBox();
+      expect(Math.abs(text.x+text.width+icon.x-2*box.x-box.width)).toBeLessThan(2);
+      expect(Math.abs(text.y+text.height/2-box.y-box.height/2)).toBeLessThan(1);
+    }
+  }
+  await expect(label).toHaveText('Zatím bez registrace');await checkCenter();
+  await page.locator('[data-member-plan-open]').click();
+  await page.locator('[data-reservation-form] [name=note]').fill('Rozpracovaná volba');
+  await closePlanner(page);
+  await expect(label).toHaveText('Registraci na United máš rozpracovanou');await checkCenter();
+  await page.locator('.member-bottom-nav [data-mobile-section="overview"]').click();
+  await expect(page.locator('[data-reservation-overview-label]')).toHaveText('DOKONČI REGISTRACI NA UNITED');
+  await expect(page.locator('[data-reservation-overview-action]')).toContainText('Pokračovat v Planneru');
+  expectNoUnexpectedClientErrors(obs);
+});

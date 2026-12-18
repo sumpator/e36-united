@@ -18,47 +18,176 @@ export function createMemberAccount({
   getLiveVisibility=()=>false,
   onLiveVisibilityChange,
 }){
-  let bound=false,newsletterUser=null,newsletterSequence=0;
-  function preferenceStatus(p){return p.subscribed?(p.eligibility?.status==='eligible'?'Odběr novinek je zapnutý.':'Volba je uložená. Odesílání na tuto adresu zůstává blokované; obrať se na United tým.'):'Odběr novinek je vypnutý.';}
-  async function loadNewsletter(){const form=$('[data-account-newsletter-form]'),user=getCurrentUser();if(!form||!user||getData().profile?.id!==user.uid||newsletterUser===user)return;newsletterUser=user;const seq=++newsletterSequence;try{const p=await apiRequest('/api/me/mailing-preference');if(seq!==newsletterSequence||user!==getCurrentUser())return;form.elements.subscribed.checked=p.subscribed;form.elements.subscribed.disabled=false;form.querySelector('button').disabled=false;$('[data-account-newsletter-status]').textContent=preferenceStatus(p)}catch{if(user===getCurrentUser()){$('[data-account-newsletter-status]').textContent='Odběr se nepodařilo načíst. Otevři účet znovu pro opakování.';newsletterUser=null}}}
+  let bound=false,newsletterUser=null,newsletterChoice=null,newsletterText='',initialCheckUser=null;
+  let generation=0,verificationBusy=false;
+  function preferenceStatus(p){
+    if(!p.subscribed)return 'Odběr novinek je vypnutý.';
+    return p.eligibility?.status==='eligible'?'Odběr novinek je zapnutý.':'Volba je uložená. Odesílání na tuto adresu zůstává blokované. Obrať se na United tým.';
+  }
+  async function loadNewsletter(){
+    const input=$('[data-account-form] [name=subscribed]'),user=getCurrentUser(),session=generation;
+    if(!input||!user||getData().profile?.id!==user.uid||newsletterUser===user)return;
+    newsletterUser=user;
+    newsletterChoice=null;
+    input.disabled=true;
+    const status=$('[data-account-newsletter-status]');
+    try{
+      const p=await apiRequest('/api/me/mailing-preference');
+      if(session!==generation||user!==getCurrentUser())return;
+      if(typeof p?.subscribed!=='boolean')throw new Error('Invalid preference');
+      newsletterChoice=p.subscribed;
+      input.checked=newsletterChoice;
+      input.disabled=false;
+      newsletterText=preferenceStatus(p);
+      status.textContent=newsletterText;
+    }catch{
+      if(session===generation&&user===getCurrentUser()){
+        status.textContent='Odběr se nepodařilo načíst. Profil můžeš uložit beze změny odběru.';
+        newsletterUser=null;
+      }
+    }
+  }
 
-
-  let verificationBusy=false;
-  async function verificationAction(refresh=false){
-    const user=getCurrentUser(),status=$('[data-verification-status]');if(!user||verificationBusy)return;
-    verificationBusy=true;const buttons=[...document.querySelectorAll('[data-verification-send],[data-verification-refresh]')];buttons.forEach(b=>b.disabled=true);
+  function renderVerification(){
+    const verified=getData().profile?.emailVerified===true;
+    const badge=$('[data-account-verification]');
+    badge.textContent=verified?'OVĚŘENÝ':'NEOVĚŘENÝ';
+    badge.classList.toggle('is-verified',verified);
+    $('.account-verification').classList.toggle('is-verified',verified);
+    $('[data-verification-controls]').hidden=verified;
+    if(verified)$('[data-verification-status]').textContent='';
+  }
+  function verificationPending(busy){
+    verificationBusy=busy;
+    for(const button of document.querySelectorAll('[data-verification-send],[data-verification-refresh]'))button.disabled=busy;
+  }
+  async function verificationAction(action){
+    const user=getCurrentUser(),session=generation,status=$('[data-verification-status]');
+    const current=()=>session===generation&&getCurrentUser()===user&&getData().profile?.id===user.uid;
+    if(!user||!current()||verificationBusy||getData().profile.emailVerified)return;
+    verificationPending(true);
     try{
       const firebase=getFirebase();
-      if(refresh){
-        await firebase.reload(user);await user.getIdToken(true);if(user!==getCurrentUser())return;
-        if(!user.emailVerified){status.textContent='Adresa zatím není ověřená. Otevři odkaz v e-mailu a zkus znovu.';return}
-        const p=getData().profile||{};
-        const response=await apiRequest('/api/bootstrap',{method:'POST',body:{name:p.name||'',nickname:p.nickname||'',phone:p.phone||'',hideOnClub:p.hideOnClub===true}});
-        if(user!==getCurrentUser())return;setProfile(normalizeMember(response,user));renderProfile();renderAccount();status.textContent='E-mail je ověřený.';
-      }else{
+      if(action==='send'){
         const result=await resendVerification(firebase,user);
-        if(user!==getCurrentUser())return;
-        status.textContent=result.requested?'Ověřovací e-mail byl odeslán. Zkontroluj i spam a po otevření odkazu klikni na Zkontrolovat ověření.':result.retryAfter?'Další e-mail můžeš vyžádat za '+result.retryAfter+' sekund.':'E-mail už je ověřený. Klikni na Zkontrolovat ověření.';
+        if(!current())return;
+        if(result.requested){status.textContent='Ověřovací e-mail byl odeslán. Zkontroluj i spam.';return}
+        if(result.retryAfter){status.textContent='Další e-mail můžeš vyžádat za '+result.retryAfter+' sekund.';return}
       }
-    }catch(error){if(user===getCurrentUser())status.textContent=error?.code==='auth/too-many-requests'?'Příliš mnoho požadavků. Vyčkej a zkus to později.':'Ověření se nepodařilo. Zkontroluj připojení a zkus znovu.'}
-    finally{verificationBusy=false;buttons.forEach(b=>b.disabled=false)}
+      // The verification link may have opened in a different tab or app.
+      await firebase.reload(user);
+      if(!current())return;
+      if(!user.emailVerified){
+        if(action==='check')status.textContent='Adresa zatím není ověřená. Otevři odkaz v e-mailu a zkus to znovu.';
+        return;
+      }
+      const token=await user.getIdToken(true);
+      if(!current())return;
+      const {member}=await apiRequest('/api/me',{token});
+      if(!current())return;
+      if(member?.id!==user.uid||member.emailVerified!==true||!user.email||member.email?.toLowerCase()!==user.email.toLowerCase()){
+        status.textContent='Portál zatím ověření nepotvrdil. Zkus kontrolu za chvíli znovu.';
+        return;
+      }
+      // Do not repopulate form fields while the member is editing them.
+      setProfile({...getData().profile,emailVerified:true,email:member.email});
+      $('[data-account-email]').value=member.email;
+      renderVerification();
+      if(action!=='auto')status.textContent='E-mail je ověřený.';
+    }catch(error){
+      if(current())status.textContent=error?.code==='auth/too-many-requests'?'Příliš mnoho požadavků. Vyčkej a zkus to později.':'Stav ověření se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.';
+    }finally{
+      if(session===generation)verificationPending(false);
+    }
+  }
+  function checkVerification(){
+    if(!document.hidden)void verificationAction('auto');
+  }
+  async function saveAccount(event){
+    event.preventDefault();
+    const user=getCurrentUser(),session=generation;
+    if(!user)return toast('Nejdřív se přihlas.');
+    const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+    if(button.disabled||user.uid!==getData().profile?.id)return;
+    const current=()=>user===getCurrentUser()&&session===generation;
+    const fd=new FormData(form),status=$('[data-account-save-status]',form);
+    const input=form.elements.subscribed,choice=input.checked;
+    const changeNews=newsletterUser===user&&!input.disabled&&newsletterChoice!==null&&choice!==newsletterChoice;
+    const newsStatus=$('[data-account-newsletter-status]');
+    status.textContent='Ukládám…';
+    setButtonBusy(button,true,'Ukládám profil…');
+    if(newsletterChoice!==null)input.disabled=true;
+    try{
+      const payload=await apiRequest('/api/bootstrap',{method:'POST',body:{
+        name:String(fd.get('name')||'').trim(),nickname:String(fd.get('nickname')||'').trim(),
+        phone:String(fd.get('phone')||'').trim(),hideOnClub:fd.get('hideOnClub')==='on'
+      }});
+      if(!current())return;
+      setProfile(normalizeMember(payload,getCurrentUser()));
+      let message='Profil byl uložen.';
+      if(changeNews){
+        newsStatus.textContent='Ukládám odběr…';
+        try{
+          const preference=await apiRequest('/api/me/mailing-preference',{method:'PUT',body:{subscribed:choice}});
+          if(!current())return;
+          if(preference?.subscribed!==choice)throw new Error('Preference not confirmed');
+          newsletterChoice=choice;
+          newsletterText=preferenceStatus(preference);
+          newsStatus.textContent=newsletterText;
+        }catch{
+          if(!current())return;
+          newsStatus.textContent='Změna odběru není potvrzená.';
+          message='Profil je uložený. Odběr se nepodařilo uložit. Zkus to znovu.';
+        }
+      }
+      renderProfile();renderAccount();
+      status.textContent=message;
+      try{await refreshClub()}catch{return}
+      if(current()){renderPoints();renderAchievements()}
+    }catch(error){
+      if(current()){
+        console.error('Member profile update failed',error);
+        status.textContent=formatApiError(error);
+      }
+    }finally{
+      if(current()){
+        setButtonBusy(button,false);
+        input.disabled=newsletterChoice===null;
+      }
+    }
   }
   function renderAccount(){
     loadNewsletter();
-    const verificationControls=$('[data-verification-controls]');if(verificationControls)verificationControls.hidden=getData().profile?.emailVerified===true;
+    renderVerification();
+    const user=getCurrentUser();
+    if(user&&getData().profile?.id===user.uid&&initialCheckUser!==user){
+      initialCheckUser=user;
+      checkVerification();
+    }
     const profile=getData().profile||{},form=$('[data-account-form]');
     const live=$('[data-account-live-visibility]');if(live)live.checked=getLiveVisibility();
     const qr=$('[data-account-qr]'),markup=memberQrMarkup(profile.qrPayload);if(qr)qr.innerHTML=markup||'<p>Členský QR zatím není dostupný.</p>';
     const zoom=$('[data-account-qr-open]');if(zoom)zoom.hidden=!markup;
     if(form){if(form.elements.name)form.elements.name.value=profile.name||'';if(form.elements.nickname)form.elements.nickname.value=profile.nickname||'';if(form.elements.phone)form.elements.phone.value=profile.phone||'';if(form.elements.hideOnClub)form.elements.hideOnClub.checked=profile.hideOnClub===true;const email=$('[data-account-email]',form);if(email)email.value=profile.email||''}
-    const code=$('[data-account-member-code]'),since=$('[data-account-since]'),verification=$('[data-account-verification]');if(code)code.textContent=profile.memberCode||'—';if(since)since.textContent=getMemberSince()||'—';if(verification){verification.textContent=profile.emailVerified?'OVĚŘENÝ':'NEOVĚŘENÝ';verification.classList.toggle('is-verified',profile.emailVerified)}
+    const code=$('[data-account-member-code]'),since=$('[data-account-since]');if(code)code.textContent=profile.memberCode||'—';if(since)since.textContent=getMemberSince()||'—';
   }
   function bind(){
     if(bound)return;bound=true;
-    $('[data-verification-send]')?.addEventListener('click',()=>verificationAction());
-    $('[data-verification-refresh]')?.addEventListener('click',()=>verificationAction(true));
+    $('[data-verification-send]')?.addEventListener('click',()=>verificationAction('send'));
+    $('[data-verification-refresh]')?.addEventListener('click',()=>verificationAction('check'));
+    window.addEventListener('member:sectionchange',event=>{
+      if(event.detail?.section==='account')checkVerification();
+    });
+    window.addEventListener('focus',checkVerification);
+    window.addEventListener('pageshow',checkVerification);
+    document.addEventListener('visibilitychange',checkVerification);
+    $('[data-account-form]')?.addEventListener('submit',saveAccount);
+    $('[data-account-form] [name=subscribed]')?.addEventListener('change',event=>{
+      $('[data-account-save-status]').textContent='';
+      $('[data-account-newsletter-status]').textContent=event.target.checked===newsletterChoice
+        ?newsletterText:'Změnu odběru potvrď tlačítkem Uložit profil.';
+    });
     $('[data-account-live-visibility]')?.addEventListener('change',async event=>{const input=event.currentTarget,status=$('[data-account-live-status]'),user=getCurrentUser();input.disabled=true;status.textContent='Ukládám nastavení…';try{if(await onLiveVisibilityChange?.(input.checked)===false){if(getCurrentUser()!==user)return;input.checked=getLiveVisibility();status.textContent='Nastavení se nezměnilo. Nejdřív dokonči nebo opusť rozpracovaný LIVE.';return}if(getCurrentUser()===user)status.textContent=input.checked?'Program LIVE je dostupný v menu.':'Program LIVE je skrytý.'}catch{if(getCurrentUser()===user){input.checked=getLiveVisibility();status.textContent='Nastavení se nepodařilo uložit. Zkus to znovu.'}}finally{input.disabled=false}});
-    $('[data-account-newsletter-form]')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,user=getCurrentUser(),seq=++newsletterSequence,button=form.querySelector('button');if(!user||form.elements.subscribed.disabled)return;const choice=form.elements.subscribed.checked;button.disabled=true;form.elements.subscribed.disabled=true;$('[data-account-newsletter-status]').textContent='Ukládám odběr…';try{const p=await apiRequest('/api/me/mailing-preference',{method:'PUT',body:{subscribed:choice}});if(user!==getCurrentUser()||seq!==newsletterSequence)return;form.elements.subscribed.checked=p.subscribed;$('[data-account-newsletter-status]').textContent=preferenceStatus(p)}catch{if(user===getCurrentUser())$('[data-account-newsletter-status]').textContent='Uložení selhalo. Volba zůstala rozepsaná; zkus Uložit odběr znovu.'}finally{if(user===getCurrentUser()){button.disabled=false;form.elements.subscribed.disabled=false}}});
     const dialog=$('[data-account-qr-dialog]');let qrOpener=null;
     function finishQr(){dialog?.close();document.body.classList.remove('account-qr-open');const target=qrOpener;qrOpener=null;requestAnimationFrame(()=>target?.focus({preventScroll:true}))}
     function closeQr(){if(!dialog?.open)return;if(history.state?.accountQr)history.back();else finishQr()}
@@ -66,15 +195,19 @@ export function createMemberAccount({
     dialog?.addEventListener('click',event=>{if(event.target===dialog||event.target.closest('[data-account-qr-close]'))closeQr()});
     dialog?.addEventListener('cancel',event=>{event.preventDefault();closeQr()});
     window.addEventListener('popstate',()=>{if(dialog?.open&&!history.state?.accountQr)finishQr()});
-    $('[data-account-form]')?.addEventListener('submit',async event=>{
-      event.preventDefault();const currentUser=getCurrentUser();if(!currentUser)return toast('Nejdřív se přihlas.');
-      const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);const status=$('[data-account-save-status]',form);if(status)status.textContent='Ukládám…';setButtonBusy(button,true,'Ukládám profil…');
-      try{const payload=await apiRequest('/api/bootstrap',{method:'POST',body:{name:String(fd.get('name')||'').trim(),nickname:String(fd.get('nickname')||'').trim(),phone:String(fd.get('phone')||'').trim(),hideOnClub:fd.get('hideOnClub')==='on'}});setProfile(normalizeMember(payload,getCurrentUser()));await refreshClub();renderProfile();renderAccount();renderPoints();renderAchievements();if(status)status.textContent='Profil byl uložen.'}
-      catch(error){console.error('Member profile update failed',error);if(status)status.textContent=formatApiError(error)}
-      finally{setButtonBusy(button,false)}
-    });
   }
 
-  function reset(){newsletterSequence++;newsletterUser=null;const newsletter=$('[data-account-newsletter-form]');if(newsletter){newsletter.reset();newsletter.elements.subscribed.disabled=true;newsletter.querySelector('button').disabled=true;}const dialog=$('[data-account-qr-dialog]');dialog?.close();if(history.state?.accountQr){const state={...history.state};delete state.accountQr;history.replaceState(state,'')}document.body.classList.remove('account-qr-open');$('[data-account-qr-full]')?.replaceChildren();$('[data-account-qr]')?.replaceChildren()}
+  function reset(){
+    generation++;
+    newsletterUser=initialCheckUser=newsletterChoice=null;
+    verificationPending(false);
+    $('[data-verification-status]').textContent='';
+    $('[data-account-save-status]').textContent='';
+    $('[data-account-newsletter-status]').textContent='Načítám odběr…';
+    const input=$('[data-account-form] [name=subscribed]');
+    input.checked=false;
+    input.disabled=true;
+    setButtonBusy($('[data-account-form] [type=submit]'),false);
+    const dialog=$('[data-account-qr-dialog]');dialog?.close();if(history.state?.accountQr){const state={...history.state};delete state.accountQr;history.replaceState(state,'')}document.body.classList.remove('account-qr-open');$('[data-account-qr-full]')?.replaceChildren();$('[data-account-qr]')?.replaceChildren()}
   return {bind,render:renderAccount,reset};
 }

@@ -104,3 +104,32 @@ for(const theme of ['light','dark'])test('audit member detail small text contras
  expect(c.observations.pageErrors).toEqual([]);expect(c.observations.consoleErrors).toEqual([]);
  }finally{c.r.db.close()}
 });
+
+test('returning from email verification syncs a fresh token without saving or overwriting profile edits',async({page})=>{
+ const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
+ let verified=false,profileWrites=0;const reads=[];
+ page.on('request',req=>{if(req.url().endsWith('/api/bootstrap')&&req.method()==='POST')profileWrites++});
+ await page.route('https://api.e36united.cz/api/me',async route=>{
+  if(route.request().method()!=='GET')return route.fallback();
+  reads.push(route.request().headers().authorization);
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{id:'n',email:'verification@example.invalid',emailVerified:verified,name:'Eva'}}});
+ });
+ await page.goto('/member.html?section=account');
+ const check=page.locator('[data-verification-refresh]'),nickname=page.locator('[data-account-form] [name=nickname]');
+ await expect(check).toBeEnabled();
+ await nickname.fill('Rozepsaná přezdívka');
+ await page.locator('[name=subscribed]').check();
+ await page.evaluate(()=>{window.__emailVerified=true;window.dispatchEvent(new Event('focus'))});
+ await expect(page.locator('[data-verification-status]')).toContainText('zatím ověření nepotvrdil');
+ await expect(page.locator('[data-account-verification]')).toHaveText('NEOVĚŘENÝ');
+ verified=true;
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
+ await expect(check).toBeHidden();
+ await expect(nickname).toHaveValue('Rozepsaná přezdívka');
+ await expect(page.locator('[name=subscribed]')).toBeChecked();
+ expect(profileWrites).toBe(0);
+ expect(reads.slice(-2)).toEqual(['Bearer e2e-refreshed-token','Bearer e2e-refreshed-token']);
+ expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ expectNoUnexpectedClientErrors(obs);
+});

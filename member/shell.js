@@ -1,4 +1,4 @@
-import { deriveMemberHeroState } from '../member-portal-state.js?v=20261101-detail1';
+import { deriveMemberHeroState } from '../member-portal-state.js?v=20261218-account1';
 import { initPortalNavigation } from '../portal-navigation.js?v=20260924-merch2';
 import { $, $$ } from './ui.js?v=20260924-merch2';
 import { accountAuthMode, memberSection, requestedMemberSection } from './deep-links.js?v=20261028-entry1';

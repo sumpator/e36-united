@@ -1,0 +1,104 @@
+.member-page .member-account-card .account-preferences {
+  min-width: 0;
+  margin: 18px 0 16px;
+  padding: 0 14px 12px;
+  border: 1px solid var(--portal-line);
+  border-radius: 12px;
+  background: var(--portal-wash);
+}
+.account-preferences legend {
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.member-page .account-preferences .club-privacy-setting {
+  margin: 0;
+  cursor: pointer;
+  border-radius: 0;
+}
+.member-page .account-preferences .club-privacy-setting ~ .club-privacy-setting {
+  border-top: 1px solid var(--portal-line);
+}
+.member-page .account-preferences .club-privacy-setting b {font-size: 14px; line-height: 1.4}
+.member-page .account-preferences .club-privacy-setting small,
+.member-page .account-preferences [role=status],
+.member-page .account-verification p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--appearance-muted,#b2c5d6);
+}
+.member-page .account-preferences [role=status] {margin-left: 30px}
+.member-page [data-account-live-status]:not(:empty) {margin-bottom: 10px}
+.member-page .account-preferences [data-account-newsletter-status] {font-weight: 650}
+.member-account-grid [role=status]:empty {display: none}
+.account-verification {
+  --status-color: var(--appearance-warning,#ffd185);
+  background: var(--appearance-warning-wash,rgba(244,178,61,.09));
+  border: 1px solid color-mix(in srgb,var(--status-color) 32%,transparent);
+  border-radius: 12px;
+  padding: 14px;
+}
+.account-verification.is-verified {
+  --status-color: var(--appearance-success,#79e6b7);
+  background: var(--appearance-success-wash,rgba(56,206,142,.1));
+}
+.account-verification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.member-page .account-verification-heading b {
+  color: var(--status-color);
+  background: color-mix(in srgb,var(--status-color) 9%,transparent);
+  border-radius: 18px;
+  font-size: 12px;
+  letter-spacing: .04em;
+  padding: 5px 10px;
+  margin: 0;
+}
+.member-page .account-verification [data-verification-controls]:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.member-page .account-verification [data-verification-controls] button {
+  margin: 0;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  padding: 10px;
+  line-height: 1.35;
+  white-space: normal;
+  font-size: 14px;
+  text-align: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: var(--appearance-action,#82c8ff);
+  border: 1px solid var(--portal-line);
+  background: var(--appearance-surface,#132639);
+}
+.member-page .account-verification button[data-verification-refresh] {
+  background: #0869c4;
+  border-color: #0869c4;
+  color: white;
+}
+.account-verification button:enabled:hover {filter: brightness(.92)}
+.member-page .account-verification [role=status]:not(:empty) {margin-top: 10px;font-weight: 650}
+.member-page[data-member-section] .reservation-status-card.is-status-none .reservation-state,
+.member-page[data-member-section] .reservation-status-card.is-status-none .reservation-state-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  gap: 10px;
+  text-align: center;
+}
+.member-page[data-member-section] .reservation-status-card.is-status-none .reservation-state-value strong {margin: 0;padding: 0}
+.member-page[data-member-section] .reservation-status-card.is-status-none .reservation-detail-status {text-align: center;padding: 0}
+.member-page .account-preferences .club-privacy-setting small {font-weight: 450}

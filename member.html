@@ -19,6 +19,7 @@
 <link href="mobile-feedback.css?v=20261030-mobile1" rel="stylesheet"/>
 <link href="member/live.css?v=20260930-flow2" rel="stylesheet"/><link rel="stylesheet" href="member/registration-continuity.css?v=20261025-flow1"/>
 <link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261101-detail1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
+<link rel="stylesheet" href="member/account-settings.css?v=20261218-account1"/>
 </head>
 <body class="member-page">
 <header class="site-header scrolled member-header">
@@ -231,13 +232,29 @@
 <form class="member-account-card" data-account-form>
 <h3>Osobní údaje</h3>
 <div class="form-grid-two"><label><span>Jméno</span><input maxlength="80" name="name" required autocomplete="name"/></label><label><span>Přezdívka</span><input maxlength="40" name="nickname" autocomplete="nickname"/></label><label><span>E-mail · pouze pro čtení</span><input data-account-email readonly type="email"/></label><label><span>Telefon</span><input maxlength="30" name="phone" placeholder="Volitelné" type="tel" autocomplete="tel"/></label></div>
-<label class="club-privacy-setting"><input data-account-live-visibility type="checkbox"><span><b>Zobrazovat Program LIVE</b><small>Volba platí pro tvůj účet na všech zařízeních. Zapnutí samo LIVE nespustí.</small></span></label><p data-account-live-status role="status"></p>
-<label class="club-privacy-setting"><input name="hideOnClub" type="checkbox"><span><b>Skrýt na klubu</b><small>Skryje profil a garáž ostatním členům. Tvoje fotografie ve společné galerii zůstanou viditelné.</small></span></label>
+<fieldset class="account-preferences">
+<legend>Nastavení profilu</legend>
+<label class="club-privacy-setting"><input data-account-live-visibility type="checkbox"><span><b>Zobrazovat Program LIVE</b><small>Ukládá se hned pro všechna zařízení. Zapnutí samo LIVE nespustí.</small></span></label>
+<p data-account-live-status role="status"></p>
+<label class="club-privacy-setting"><input name="hideOnClub" type="checkbox"><span><b>Skrýt na klubu</b><small>Skryje profil a garáž ostatním členům. Fotografie ve společné galerii zůstanou viditelné.</small></span></label>
+<label class="club-privacy-setting"><input type="checkbox" name="subscribed" aria-describedby="news-status" disabled><span><b>Chci dostávat novinky E36 United e-mailem</b><small>Odběr je dobrovolný. Kdykoli ho můžeš zrušit. Potvrzení rezervací ti budou chodit dál.</small></span></label>
+<p id="news-status" role="status" data-account-newsletter-status>Načítám odběr…</p>
+</fieldset>
 <div class="portal-save-row"><button class="member-primary member-primary--compact" type="submit">Uložit profil <span>→</span></button><p role="status" data-account-save-status></p></div>
 </form>
-<form class="member-account-card" data-account-newsletter-form><h3>Novinky United</h3><label class="club-privacy-setting"><input type="checkbox" name="subscribed" disabled><span><b>Chci dostávat novinky E36 United e-mailem</b><small>Dobrovolné. Odběr můžeš kdykoli zrušit. Nemění členství ani automatická potvrzení rezervací.</small></span></label><div class="portal-save-row"><button type="submit" class="member-secondary" disabled>Uložit odběr</button><p role="status" data-account-newsletter-status>Načítám preference…</p></div></form><section class="merch-address portal-card" data-merch-address></section></div><div class="member-account-column">
+<section class="merch-address portal-card" data-merch-address></section></div><div class="member-account-column">
 <article class="account-qr-card portal-card"><div><h3>Členská identita</h3><dl><div><dt>Členské ID</dt><dd data-account-member-code>—</dd></div><div><dt>United od</dt><dd data-account-since>—</dd></div></dl><button class="member-secondary" type="button" data-account-qr-open hidden>Zvětšit QR</button></div><div data-account-qr></div></article>
-<article class="account-facts"><h3>Přihlášení a zabezpečení</h3><div><small>OVĚŘENÍ E-MAILU</small><b data-account-verification>—</b></div><div data-verification-controls hidden><button type="button" data-verification-send>Poslat ověřovací e-mail znovu</button><button type="button" data-verification-refresh>Zkontrolovat ověření</button></div><p data-verification-status role="status"></p><button class="account-logout" data-logout type="button">Odhlásit se</button></article>
+<article class="account-facts"><h3>Přihlášení a zabezpečení</h3>
+<section class="account-verification" aria-label="Ověření e-mailu">
+<div class="account-verification-heading"><span>E-mail</span><b data-account-verification aria-live="polite">—</b></div>
+<div data-verification-controls hidden>
+<p>Otevři odkaz v ověřovacím e-mailu. Po návratu sem stav zkontrolujeme automaticky.</p>
+<button class="member-secondary" type="button" data-verification-refresh>Zkontrolovat ověření</button>
+<button class="member-secondary" type="button" data-verification-send>Poslat ověřovací e-mail znovu</button>
+</div>
+<p data-verification-status role="status"></p>
+</section>
+<button class="account-logout" data-logout type="button">Odhlásit se</button></article>
 </div></div>
 <section class="appearance-panel account-appearance" aria-label="Vzhled"><div><h3>Vzhled</h3><p>Pro tento prohlížeč na celém webu.</p></div><label class="appearance-control"><span>Motiv</span><select aria-label="Vzhled tohoto prohlížeče" data-appearance-select><option value="light">Světlý</option><option value="dark" selected>Tmavý</option><option value="system">Podle zařízení</option></select></label></section>
 </section>
@@ -285,5 +302,5 @@
   </div>
 </dialog>
 <script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261218-layout3" type="module"></script>
+<script src="member.js?v=20261218-account1" type="module"></script>
 </body></html>

@@ -220,7 +220,10 @@ export async function prepareE2ePage(page, {
     body: firebaseAuthModule
       .replace('emailVerified: true,','emailVerified: '+JSON.stringify(memberProfile.emailVerified)+',')
       .replace("export async function sendEmailVerification() { throw new Error('Unexpected verification email'); }",verificationHarness?`export async function sendEmailVerification(){window.__verificationSends=(window.__verificationSends||0)+1;if(window.__verificationFailure)throw Object.assign(new Error('Captured provider rejection'),{code:'auth/too-many-requests'})}
-export async function reload(user){user.emailVerified=window.__emailVerified===true}`:"export async function sendEmailVerification() { throw new Error('Unexpected verification email'); }")
+export async function reload(user){
+  user.emailVerified=window.__emailVerified===true;
+  if(user.emailVerified)user.getIdToken=async force=>force?'e2e-refreshed-token':'e2e-member-token';
+}`:"export async function sendEmailVerification() { throw new Error('Unexpected verification email'); }")
       .replace('const restrictedPersistence=false;',`const restrictedPersistence=${JSON.stringify(authMemoryOnly)};`)
       .replace(JSON.stringify(memberId), JSON.stringify(memberProfile.id))
       .replace("'eva@example.test'", JSON.stringify(memberProfile.email))

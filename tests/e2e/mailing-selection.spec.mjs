@@ -45,7 +45,21 @@ test('mailing contacts paginate server selection, share event conditions and sho
 test('account newsletter is voluntary, persists through real owner handler, preserves suppression and never queues email',async({page})=>{
  const o=await prepareE2ePage(page,{authenticated:true}),r=memberRuntime();try{r.db.exec("UPDATE mailing_contacts SET email='member@example.invalid',normalized_email='member@example.invalid' WHERE id='linked'");const before=r.db.prepare('SELECT id,status FROM email_outbox ORDER BY id').all();
  await page.route(api+'/api/me/mailing-preference',async route=>{const q=route.request();if(q.method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'}});const response=await memberMailingPreference(new Request(q.url(),{method:q.method(),headers:q.headers(),...(q.postDataBuffer()?{body:q.postDataBuffer()}:{})}),r.env,{uid:'m'},origin);await route.fulfill({status:response.status,headers:{...Object.fromEntries(response.headers),'Access-Control-Allow-Origin':'*'},body:await response.text()})});
- await page.goto('/member.html?section=account');const form=page.locator('[data-account-newsletter-form]');await expect(form.locator('[name=subscribed]')).toBeEnabled();await expect(form.locator('[name=subscribed]')).not.toBeChecked();await form.locator('[name=subscribed]').check();await form.getByRole('button',{name:'Uložit odběr',exact:true}).click();await expect(form.locator('[role=status]')).toHaveText('Odběr novinek je zapnutý.');await page.reload();await expect(form.locator('[name=subscribed]')).toBeChecked();await form.locator('[name=subscribed]').uncheck();await form.getByRole('button',{name:'Uložit odběr',exact:true}).click();await expect(form.locator('[role=status]')).toHaveText('Odběr novinek je vypnutý.');await form.locator('[name=subscribed]').check();await form.getByRole('button',{name:'Uložit odběr',exact:true}).click();await expect(form.locator('[role=status]')).toContainText('zůstává blokované');expect(r.db.prepare('SELECT id,status FROM email_outbox ORDER BY id').all()).toEqual(before);expectNoUnexpectedClientErrors(o);
+ let updates=0;
+ page.on('request',req=>{if(req.url()===api+'/api/me/mailing-preference'&&req.method()==='PUT')updates++});
+ await page.goto('/member.html?section=account');
+ const form=page.locator('[data-account-form]'),input=form.locator('[name=subscribed]');
+ const save=form.getByRole('button',{name:/Uložit profil/}),status=form.locator('[data-account-newsletter-status]');
+ await expect(page.getByRole('button',{name:'Uložit odběr'})).toHaveCount(0);
+ await expect(input).toBeEnabled();await expect(input).not.toBeChecked();
+ await save.click();await expect(form.locator('[data-account-save-status]')).toHaveText('Profil byl uložen.');
+ expect(updates).toBe(0);
+ await input.check();await save.click();await expect(status).toHaveText('Odběr novinek je zapnutý.');
+ await page.reload();await expect(input).toBeChecked();
+ await input.uncheck();await save.click();await expect(status).toHaveText('Odběr novinek je vypnutý.');
+ await input.check();await save.click();await expect(status).toContainText('zůstává blokované');
+ expect(updates).toBe(3);
+ expect(r.db.prepare('SELECT id,status FROM email_outbox ORDER BY id').all()).toEqual(before);expectNoUnexpectedClientErrors(o);
  }finally{await page.close();r.db.close()}
 });
 
@@ -53,4 +67,22 @@ test('account newsletter is voluntary, persists through real owner handler, pres
 test('mailing compact overview, contact details and automatic history remain readable in both themes',async({page},info)=>{
  const c=await fixture(page);try{await mailing(page);for(const width of [1440,390])for(const mode of ['light','dark']){await page.setViewportSize({width,height:844});await page.evaluate(value=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:value})),mode);await expect(page.locator('html')).toHaveAttribute('data-theme',mode);for(const tab of ['overview','contacts','transactional']){await page.locator('[data-mailing-tab='+tab+']').click();const area=page.locator('[data-mailing-area='+tab+']');await expect(area).toBeVisible();if(tab==='contacts'){await area.locator('tbody tr').filter({hasText:'member@example.invalid'}).getByText('Souhlas a zdroje',{exact:true}).click()}if(tab==='transactional'){await expect(area.locator('[data-transactional-preview]')).toBeHidden();const filters=area.locator('[data-transactional-filters]>.admin-mobile-filters');if(await filters.isVisible()&&!await filters.evaluate(n=>n.open))await filters.locator(':scope>summary').click();await area.locator('[name=area]').selectOption('account');await expect(area.locator('[name=kind] option')).toHaveCount(4);}expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await area.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(tab+'-'+width+'-'+mode+'.png'),animations:'disabled'});}}expectNoUnexpectedClientErrors(c.observations);
  }finally{await page.close();c.r.db.close()}
+});
+
+test('account preference retry preserves the explicit choice when only the profile was saved',async({page})=>{
+ const obs=await prepareE2ePage(page,{authenticated:true});
+ let writes=0;
+ await page.route(api+'/api/me/mailing-preference',route=>{
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'}});
+   if(route.request().method()!=='PUT')return route.fallback();
+   writes++;
+   return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{subscribed:writes>1,eligibility:{status:'eligible'}}});
+ });
+ await page.goto('/member.html?section=account');
+ const form=page.locator('[data-account-form]'),input=form.locator('[name=subscribed]'),save=form.locator('[type=submit]');
+ await input.check();await save.click();
+ await expect(form.locator('[data-account-save-status]')).toContainText('Profil je uložený. Odběr se nepodařilo uložit.');
+ await expect(input).toBeChecked();await expect(input).toBeEnabled();
+ await save.click();await expect(form.locator('[data-account-newsletter-status]')).toHaveText('Odběr novinek je zapnutý.');
+ expect(writes).toBe(2);expectNoUnexpectedClientErrors(obs);
 });

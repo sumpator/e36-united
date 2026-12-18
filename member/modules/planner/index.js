@@ -241,7 +241,7 @@ export function createMemberPlanner({
       applyPreliminary();return;
     }
     const drafted=draftApplicable(editorDraft)||!!activePlannerHandoff;
-    if(reservationState.registrationOpen){planOpen.hidden=false;planOpen.dataset.planAction='reserve';planOpen.innerHTML=(drafted?'Dokončit registraci':'Vyplnit registraci')+' <span>→</span>';return}
+    if(reservationState.registrationOpen){planOpen.hidden=false;planOpen.dataset.planAction='reserve';planOpen.innerHTML=(drafted?'Dokončit registraci na United':'Vyplnit registraci')+' <span>→</span>';return}
     planOpen.hidden=!preliminaryEnabled;planOpen.dataset.planAction='create';planOpen.innerHTML=(drafted?'Dokončit předběžnou registraci':'Vyplnit předběžnou registraci')+' <span>→</span>';
   }
   async function cancelPreliminary(){
@@ -672,7 +672,7 @@ export function createMemberPlanner({
       const activePlan=preliminary?.status==='active',eventName=eventDisplayName();setReservationCardStatus(activePlan?'preliminary':null);
       if(miniStatus)miniStatus.textContent=activePlan?'Předběžná registrace':waiting?'Rozpracovaná registrace':'';if(year)year.textContent=eventYear;if(title)title.textContent=activePlan?'Předběžná registrace':waiting?'Rozpracovaná registrace':`United ${eventYear}`;if(car)car.textContent=activePlan?'Nezávazná · bez zajištěné kapacity.':'';
       const stateKicker=$('.reservation-state>small'),detailKicker=$('[data-reservation-detail-kicker]'),detailTitle=$('[data-reservation-detail-title]');if(stateKicker)stateKicker.textContent=activePlan?'PŘEDBĚŽNÁ REGISTRACE':'STAV REGISTRACE';if(detailKicker)detailKicker.textContent=activePlan?'PŘEDBĚŽNÁ REGISTRACE / UNITED':'REGISTRACE / UNITED';if(detailTitle)detailTitle.textContent=activePlan?'Tvoje předběžná registrace':'Tvoje registrace';
-      $('[data-reservation-state-symbol]').textContent=activePlan?'✓':open?'+':'—';$('[data-reservation-state-label]').textContent=activePlan?(open?'Předběžná registrace k potvrzení':'Předběžná registrace uložená'):(draftApplicable(editorDraft)||activePlannerHandoff)?'Rozpracovaný plán':(open||preliminaryEnabled?'Zatím bez registrace':'Registrace jsou uzavřené');$('[data-reservation-year]').textContent=eventYear;$('[data-reservation-title]').textContent=eventName;
+      $('[data-reservation-state-symbol]').textContent=activePlan?'✓':open?'+':'—';$('[data-reservation-state-label]').textContent=activePlan?(open?'Předběžná registrace k potvrzení':'Předběžná registrace uložená'):(draftApplicable(editorDraft)||activePlannerHandoff)?'Registraci na United máš rozpracovanou':(open||preliminaryEnabled?'Zatím bez registrace':'Registrace jsou uzavřené');$('[data-reservation-year]').textContent=eventYear;$('[data-reservation-title]').textContent=eventName;
       const windowCopy=`Registrace na ${eventName} nyní nejsou otevřené.`;
       $('[data-reservation-description]').textContent=activePlan?(open?'Registrace jsou otevřené.':'Až otevřeme registrace, dáme Ti vědět a registraci dokončíš.'):waiting?'':open?'':preliminaryEnabled?'Zatím přijímáme předběžné registrace.':windowCopy;
       if(mailState){mailState.classList.remove('is-confirmed');mailState.querySelector('span').textContent=open?'Po odeslání bude registrace čekat na schválení.':'Předběžná registrace neblokuje kapacitu.'}
