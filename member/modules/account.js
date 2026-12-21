@@ -1,4 +1,4 @@
-import {resendVerification} from '../registration-verification.js?v=20261218-verify1';
+import {resendVerification,verificationWait} from '../registration-verification.js?v=20261221-united1';
 import { $, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 import {memberQrMarkup} from '../../member-qr-renderer.js?v=20260923-live6';
 
@@ -33,6 +33,7 @@ export function createMemberAccount({
     verificationTimer=setTimeout(()=>void verificationAction('auto'),checkDelays[checkStep++]);
   }
   function watchVerification(){
+    refreshSendButton();
     checkStep=0;
     scheduleVerification();
   }
@@ -64,6 +65,16 @@ export function createMemberAccount({
     }
   }
 
+  let countdown;
+  function refreshSendButton(){
+    clearTimeout(countdown);
+    const button=$('[data-verification-send]'),user=getCurrentUser();
+    if(!button)return;
+    const wait=user&&getData().profile?.id===user.uid&&!getData().profile.emailVerified?verificationWait(user):0;
+    button.disabled=verificationBusy||wait>0;
+    button.textContent=wait?'Poslat znovu za '+wait+' s':'Poslat ověřovací e-mail znovu';
+    if(wait)countdown=setTimeout(refreshSendButton,1000);
+  }
   function renderVerification(){
     const verified=getData().profile?.emailVerified===true;
     const badge=$('[data-account-verification]');
@@ -71,14 +82,17 @@ export function createMemberAccount({
     badge.classList.toggle('is-verified',verified);
     $('.account-verification').classList.toggle('is-verified',verified);
     $('[data-verification-controls]').hidden=verified;
+    $('[data-verification-address]').textContent=getCurrentUser()?.email||getData().profile?.email||'';
+    refreshSendButton();
     if(verified){
       stopVerificationWatch();
-      $('[data-verification-status]').textContent='';
+      $('[data-verification-status]').textContent='E-mail je ověřený.';
     }
   }
   function verificationPending(busy){
     verificationBusy=busy;
-    for(const button of document.querySelectorAll('[data-verification-send],[data-verification-refresh]'))button.disabled=busy;
+    $('[data-verification-refresh]').disabled=busy;
+    refreshSendButton();
   }
   async function verificationAction(action){
     const user=getCurrentUser(),session=generation,status=$('[data-verification-status]');
@@ -91,17 +105,20 @@ export function createMemberAccount({
     }
     clearTimeout(verificationTimer);
     if(action!=='auto')checkStep=0;
+    if(action!=='auto')status.textContent=action==='send'?'Odesílám…':'Kontroluji…';
     verificationPending(true);
+    let sending=false;
     try{
       const firebase=getFirebase();
       await firebase.reload(user);
       if(!current())return;
       if(!user.emailVerified){
         if(action==='send'){
+          sending=true;
           const result=await resendVerification(firebase,user);
           if(!current())return;
-          if(result.requested)status.textContent='Ověřovací e-mail byl odeslán. Zkontroluj i spam.';
-          if(result.retryAfter)status.textContent='Další e-mail můžeš vyžádat za '+result.retryAfter+' sekund.';
+          if(result.requested)status.textContent='Žádost o odeslání byla přijata. Zkontroluj i spam.';
+          if(result.retryAfter)status.textContent='Další zprávu si můžeš vyžádat po odpočtu.';
         }else if(action==='check'){
           status.textContent='Adresa zatím není ověřená. Otevři odkaz v posledním ověřovacím e-mailu.';
         }
@@ -127,7 +144,13 @@ export function createMemberAccount({
         stopVerificationWatch();
         status.textContent='Příliš mnoho požadavků. Zkus to později.';
       }else{
-        status.textContent=action==='send'?'Odeslání se nepodařilo potvrdit. Zkontroluj schránku.':'Ověření se nepodařilo zkontrolovat. Zkus to znovu.';
+        if(['auth/user-token-expired','auth/invalid-user-token','auth/user-disabled'].includes(error?.code)){
+          status.textContent='Přihlas se prosím znovu a zkontroluj ověření.';
+        }else if(sending){
+          status.textContent=verificationWait(user)?'Odeslání se nepodařilo potvrdit. Zkontroluj i spam.':'E-mail se nepodařilo odeslat. Zkus to znovu.';
+        }else if(action!=='auto'||!status.textContent){
+          status.textContent='Ověření se nepodařilo zkontrolovat. Zkus to znovu.';
+        }
       }
     }finally{
       if(session===generation){
@@ -224,6 +247,9 @@ export function createMemberAccount({
       if(event.detail?.section==='account')checkVerification();
       else stopVerificationWatch();
     });
+    window.addEventListener('storage',event=>{
+      if(event.key==='e36VerificationAttempt:'+getCurrentUser()?.uid)refreshSendButton();
+    });
     window.addEventListener('focus',checkVerification);
     window.addEventListener('pageshow',checkVerification);
     document.addEventListener('visibilitychange',checkVerification);
@@ -249,6 +275,8 @@ export function createMemberAccount({
     verificationQueued=false;
     newsletterUser=initialCheckUser=newsletterChoice=null;
     verificationPending(false);
+    clearTimeout(countdown);
+    $('[data-verification-address]').textContent='';
     $('[data-verification-status]').textContent='';
     $('[data-account-save-status]').textContent='';
     $('[data-account-newsletter-status]').textContent='Načítám odběr…';

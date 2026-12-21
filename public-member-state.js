@@ -6,7 +6,7 @@ export function renderAccountLinks(state, root=document){
   const authenticated=state.authenticated===true||state.status==='authenticated';
   const anonymous=state.status==='anonymous';
   const knownAccount=typeof state.knownAccount==='boolean'?state.knownAccount:hasUsedAccount();
-  const label=authenticated?'Můj United účet':anonymous?(knownAccount?'Přihlásit se':'Registrovat se'):'Účet';
+  const label=authenticated?'Můj United účet':anonymous?(knownAccount?'Přihlásit se':'Založit účet'):'Účet';
   const target=accountEntryHref({authenticated,anonymous,knownAccount});
   root.querySelectorAll('.nav-member').forEach(link=>{
     (link.querySelector('.nav-member-label')||link).textContent=label;link.href=target;

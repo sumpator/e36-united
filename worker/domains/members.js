@@ -24,18 +24,16 @@ async function bootstrapMember(request, env, auth, origin) {
 
   await env.DB.batch([
     env.DB.prepare(`
-      INSERT INTO members (id, member_code, email, name, nickname, phone, role, status, email_verified, hide_on_club, last_login_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'member', 'active', ?, ?, CURRENT_TIMESTAMP)
+      INSERT INTO members (id, member_code, email, name, nickname, phone, role, status, email_verified, hide_on_club, last_login_at, email_claim_iat)
+      VALUES (?, ?, ?, ?, ?, ?, 'member', 'active', ?, ?, CURRENT_TIMESTAMP, ?)
       ON CONFLICT(id) DO UPDATE SET
-        email = excluded.email,
         name = excluded.name,
         nickname = excluded.nickname,
         phone = excluded.phone,
-        email_verified = excluded.email_verified,
         hide_on_club = CASE WHEN ? THEN excluded.hide_on_club ELSE members.hide_on_club END,
         updated_at = CURRENT_TIMESTAMP,
         last_login_at = CURRENT_TIMESTAMP
-    `).bind(auth.uid, memberCode, auth.email.toLowerCase(), name, nickname || null, phone || null, auth.emailVerified ? 1 : 0, hideOnClub, hideOnClubProvided ? 1 : 0),
+    `).bind(auth.uid, memberCode, auth.email.toLowerCase(), name, nickname || null, phone || null, auth.emailVerified ? 1 : 0, hideOnClub, auth.issuedAt ?? 0, hideOnClubProvided ? 1 : 0),
     ...(!existing ? [memberQrInsert(env, auth.uid)] : []),
     profilePointStatement(env, auth.uid),
   ]);
@@ -45,23 +43,30 @@ async function bootstrapMember(request, env, auth, origin) {
 }
 
 async function getMember(env, auth, origin) {
-  const member = await env.DB.prepare(`
-    SELECT id, member_code, email, name, nickname, phone, role, status, email_verified, hide_on_club, show_program_live, created_at, updated_at,
+  const read = () => env.DB.prepare(`
+    SELECT id, member_code, email, name, nickname, phone, role, status, email_verified, email_claim_iat, hide_on_club, show_program_live, created_at, updated_at,
       (SELECT token FROM member_qr_identities WHERE member_id = members.id) AS qr_token
     FROM members WHERE id = ? LIMIT 1
   `).bind(auth.uid).first();
 
+  let member = await read();
   if (!member) {
     return json({ ok: true, authenticated: true, profileExists: false, firebase: { uid: auth.uid, email: auth.email, emailVerified: auth.emailVerified, name: auth.name || "" } }, 200, origin);
   }
 
-  const emailChanged = auth.email && member.email.toLowerCase() !== auth.email.toLowerCase();
-  const verifiedChanged = !!member.email_verified !== !!auth.emailVerified;
-  if (emailChanged || verifiedChanged) {
-    await env.DB.prepare("UPDATE members SET email = ?, email_verified = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-      .bind(auth.email.toLowerCase(), auth.emailVerified ? 1 : 0, auth.uid).run();
-    member.email = auth.email.toLowerCase();
-    member.email_verified = auth.emailVerified ? 1 : 0;
+  // Only a newer signed claim can replace a verified address. Two tokens may
+  // be minted in the same second. For that address prefer positive verification.
+  const email=auth.email?.toLowerCase(), iat=auth.issuedAt ?? 0, verified=auth.emailVerified ? 1 : 0;
+  if (email && (iat > member.email_claim_iat ||
+      (iat === member.email_claim_iat && email === member.email.toLowerCase() && verified && !member.email_verified))) {
+    await env.DB.prepare(`UPDATE members SET
+      updated_at=CASE WHEN email<>? OR email_verified<>? THEN CURRENT_TIMESTAMP ELSE updated_at END,
+      email=?,email_verified=?,email_claim_iat=?
+      WHERE id=? AND (email_claim_iat<? OR
+        (email_claim_iat=? AND lower(email)=? AND email_verified=0 AND ?=1))`)
+      .bind(email,verified,email,verified,iat,auth.uid,iat,iat,email,verified).run();
+    member=await read();
+    if(!member)return json({ok:false,error:'member_not_found'},404,origin);
   }
 
   return json({ ok: true, authenticated: true, profileExists: true, member: publicMember(member) }, 200, origin);

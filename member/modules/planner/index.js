@@ -248,7 +248,7 @@ export function createMemberPlanner({
       applyPreliminary();return;
     }
     const drafted=draftApplicable(editorDraft)||!!activePlannerHandoff;
-    if(reservationState.registrationOpen){planOpen.hidden=false;planOpen.dataset.planAction='reserve';planOpen.innerHTML=(drafted?'Dokončit registraci na United':'Vyplnit registraci')+' <span>→</span>';return}
+    if(reservationState.registrationOpen){planOpen.hidden=false;planOpen.dataset.planAction='reserve';planOpen.innerHTML=(drafted?'Dokončit registraci na sraz':'Vyplnit registraci')+' <span>→</span>';return}
     planOpen.hidden=!preliminaryEnabled;planOpen.dataset.planAction='create';planOpen.innerHTML=(drafted?'Dokončit předběžnou registraci':'Vyplnit předběžnou registraci')+' <span>→</span>';
   }
   async function cancelPreliminary(){
@@ -469,7 +469,7 @@ export function createMemberPlanner({
     plannerExperience.setMode(mode);
     if(mode==='change'){kicker.textContent='NÁVRH ZMĚNY';title.textContent='Upravit registraci';copy.textContent='Připrav změnu své registrace. Platné údaje zůstanou beze změny až do rozhodnutí United týmu.';label.textContent='NAVRHOVANÁ ZMĚNA';return}
     kicker.textContent=reservationState.registrationOpen?'REGISTRACE':'PŘEDBĚŽNÁ REGISTRACE';label.textContent='SOUHRN REGISTRACE';
-    title.textContent=preliminary?.status==='active'?'Upravit registraci':'Registruj se na United';
+    title.textContent=preliminary?.status==='active'?'Upravit registraci':'Registrace na sraz';
     if(reservationState.registrationOpen&&preliminary?.status==='active')copy.textContent='Zkontroluj aktuální nabídku a svou předběžnou registraci výslovně odešli ke schválení.';
     else if(reservationState.registrationOpen)copy.textContent='Vyber pobyt, posádku, ubytování a Show & Shine. Potom registraci odešli ke schválení.';
     else if(preliminary?.status==='active')copy.textContent='Uprav svůj uložený plán a změny výslovně potvrď.';
@@ -604,10 +604,10 @@ export function createMemberPlanner({
   function renderReservationFormCopy(reservation){
     const kicker=$('[data-reservation-form-kicker]'),title=$('[data-reservation-form-title]');if(!kicker||!title)return;
     if(reservation&&approvedChangeMode){kicker.textContent='ŽÁDOST O ZMĚNU REGISTRACE';title.textContent='Navrhni nové údaje';return}
-    if(!reservation&&plannerModalMode==='plan'&&!reservationState.registrationOpen){kicker.textContent='PŘEDBĚŽNÁ REGISTRACE';title.textContent=preliminary?.status==='active'?'Uprav předběžnou registraci':'Registruj se na United';return}
+    if(!reservation&&plannerModalMode==='plan'&&!reservationState.registrationOpen){kicker.textContent='PŘEDBĚŽNÁ REGISTRACE';title.textContent=preliminary?.status==='active'?'Uprav předběžnou registraci':'Registrace na sraz';return}
     if(!reservation&&plannerModalMode==='plan'&&preliminary?.status==='active'){kicker.textContent='AKTUÁLNÍ NABÍDKA';title.textContent='Zkontroluj a potvrď registraci';return}
     if(reservation){kicker.textContent='TVOJE REGISTRACE';title.textContent='Ubytování a cena';return}
-    if(reservationState.registrationOpen){kicker.textContent='REGISTRACE';title.textContent='Registruj se na United';return}
+    if(reservationState.registrationOpen){kicker.textContent='REGISTRACE';title.textContent='Registrace na sraz';return}
     kicker.textContent='WEEKEND PLANNER';title.textContent='Tvoje registrace';
   }
   function renderSavedReservationPrice(reservation){

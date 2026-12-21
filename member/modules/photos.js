@@ -1,4 +1,4 @@
-import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
+import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20261221-united1';
 import { $, $$, esc, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 
 export function createMemberPhotos({apiRequest,apiRequestForm,apiRequestBlob,getCurrentUser,formatApiError}){

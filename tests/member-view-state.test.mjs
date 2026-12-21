@@ -47,7 +47,7 @@ test('overview: enabled and saved plans have explicit closed/open actions',()=>{
 test('overview: open registration without reservation exposes the event CTA', () => {
   const view = deriveOverviewState({ registrationOpen: true, eventYear: 2027 });
   assert.equal(view.active, true);
-  assert.equal(view.label, 'REGISTRUJ SE NA UNITED');
+  assert.equal(view.label, 'REGISTRUJ SE NA SRAZ');
   assert.equal(view.copy, '');
   assert.equal(view.action, 'Vyplnit registraci');
 });

@@ -1,6 +1,6 @@
 import {authRecoveryCopy,authPersistenceNotice,authDiagnostic} from './united-auth.js?v=20261101-auth1';
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260924-merch2';
-import { renderAccountLinks } from './public-member-state.js?v=20261125-stay1';
+import { renderAccountLinks } from './public-member-state.js?v=20261221-united1';
 import { showArrivalInvitation } from './member/arrival-invite.js?v=20261028-entry1';
 import { performMemberLogout } from './member-logout.js?v=20260826-predeploy-fix';
 import { createMemberApiClient } from './member/api.js?v=20261028-flow2';
@@ -8,17 +8,17 @@ import { loadMemberSessionSnapshot } from './member/refresh.js?v=20260907-feedba
 import { apiError, authError, authOrApiError, createAccountAttempt, createMemberSession } from './member/session.js?v=20261218-signup1';
 import { createMemberData as defaultData, normalizeMember as normalizeMemberState } from './member/state.js?v=20261031-pixel1';
 import { $, $$, setButtonBusy, toast } from './member/ui.js?v=20260924-merch2';
-import { createMemberShell } from './member/shell.js?v=20261218-account1';
-import { createMemberOverview } from './member/modules/overview.js?v=20261218-account1';
-import { createMemberGarage } from './member/modules/garage.js?v=20261218-car1';
-import { createMemberPhotos } from './member/modules/photos.js?v=20261101-detail1';
-import { createMemberPlanner } from './member/modules/planner/index.js?v=20261218-car1';
-import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261218-verify1';
+import { createMemberShell } from './member/shell.js?v=20261221-united1';
+import { createMemberOverview } from './member/modules/overview.js?v=20261221-united1';
+import { createMemberGarage } from './member/modules/garage.js?v=20261221-united1';
+import { createMemberPhotos } from './member/modules/photos.js?v=20261221-united1';
+import { createMemberPlanner } from './member/modules/planner/index.js?v=20261221-united1';
+import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261221-united1';
 import { formatCzk } from './member/modules/planner/payments.js?v=20261101-detail1';
-import { createMemberClub } from './member/modules/club/index.js?v=20261102-admin1';
-import { achievementIcon, pictogram } from './member/modules/club/points.js?v=20261102-admin1';
-import { createMemberAccount } from './member/modules/account.js?v=20261218-verify1';
-import { createMemberLive } from './member/modules/live.js?v=20261031-pixel1';
+import { createMemberClub } from './member/modules/club/index.js?v=20261221-united1';
+import { achievementIcon, pictogram } from './member/modules/club/points.js?v=20261221-united1';
+import { createMemberAccount } from './member/modules/account.js?v=20261221-united1';
+import { createMemberLive } from './member/modules/live.js?v=20261221-united1';
 import { createMemberMerch } from './member/modules/merch.js?v=20261101-detail1';
 import './member/club-tabs.js?v=20261030-refine1';
 import { ACCOUNT_USED_KEY, accountAuthMode, rememberAccountUse, resolveAccountIntent } from './member/deep-links.js?v=20261028-entry1';
@@ -294,7 +294,7 @@ $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
     void verification.then(result=>{
       if(!result.needed||memberSession.currentUser!==createdUser||data.profile.emailVerified)return;
       if(result.requested)memberAccount.watchVerification();
-      toast(result.requested?'Účet je založený. Ověř e-mail odkazem ve zprávě od Firebase.':'Účet je založený. V nastavení účtu si vyžádej nový ověřovací e-mail.');
+      toast(result.requested?'Účet máš. Ověř e-mail odkazem ve zprávě.':'Účet je založený. V nastavení účtu si vyžádej nový ověřovací e-mail.');
     });
   }catch(error){
     console.error('Registration failed',error);if(attempt.active){attempt.finish();toast(authError(error))}return;

@@ -633,7 +633,7 @@ function publicMemberEvent(event) {
   return {
     id: event.id,
     year: Number(event.year || 0),
-    startsOn:event.starts_on, endsOn:event.ends_on, registrationStatus: event.registration_status || "closed",
+    startsOn:event.starts_on, endsOn:event.ends_on, venueName:event.venue_name||null, registrationStatus: event.registration_status || "closed",
     admissionRegisteredCzk:event.admission_registered_czk, fullWeekendNights: Number(event.full_weekend_nights ?? 2),
     saturdayOnlyNights: Number(event.saturday_only_nights ?? 1),
   };

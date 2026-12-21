@@ -76,6 +76,15 @@ export function createMemberPoints({getData,apiRequest,renderOverviewPoints,rend
     if(!rewardSettings&&!settingsLoading&&apiRequest){settingsLoading=true;void apiRequest('/api/merch/catalog').then(result=>{rewardSettings=result.settings||{};renderRewards()}).catch(()=>{rewardSettings={};renderRewards()}).finally(()=>{settingsLoading=false})}
     const data=getData(),p=points(),threshold=Number(rewardSettings?.rewardThreshold??data.club?.rewardThreshold??12),remaining=Math.max(0,threshold-p);
     const progressHost=$('[data-reward-progress]'),filled=Math.min(threshold,p),view=merchBenefit(rewardSettings),unlocked=view.active&&remaining===0;
+    for(const benefit of document.querySelectorAll('[data-onboarding-benefit]')){
+      benefit.hidden=!view.active;
+      benefit.replaceChildren();
+      if(!view.active)continue;
+      const goal=document.createElement('strong'),discount=document.createElement('strong');
+      goal.textContent=view.threshold+' bodů';
+      discount.textContent=view.percent+' %';
+      benefit.append('Za ',goal,' získáš ',discount,' slevu na merch.',view.paused?' Uplatníš ji po obnovení prodeje.':'');
+    }
     if(progressHost)progressHost.innerHTML=`<div class="reward-cycle"><div class="reward-metrics"><span>${unlocked?'Sleva':view.active?`Do slevy ${view.percent} % chybí`:'United Points'}</span> <b>${unlocked?view.percent+' %':view.active?formatPoints(remaining)+'.':formatPoints(p)}</b> ${unlocked?'<span>odemčena</span>':''}</div><div class="reward-segments" role="progressbar" aria-label="Postup k členské slevě" aria-valuemin="0" aria-valuemax="${threshold}" aria-valuenow="${filled}">${Array.from({length:threshold},(_,i)=>`<i class="${i<filled?'is-on':''}"></i>`).join('')}</div><p class="reward-scale"><span>0 bodů</span><span>${threshold} bodů</span></p></div>`;
     const rewardName=$('[data-reward-name]');if(rewardName)rewardName.textContent=view.title;
     const rewardTerms=$('[data-reward-terms]');if(rewardTerms){rewardTerms.textContent=view.active?'':'Nákupní sleva nyní není nastavená.';rewardTerms.hidden=view.active}

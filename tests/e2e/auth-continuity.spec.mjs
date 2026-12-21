@@ -103,9 +103,9 @@ test('PUBLIC NAV standalone links and extensionless entries share the homepage m
  });
  const o=await prepareE2ePage(page);await page.setViewportSize({width:1440,height:900});
  for(const path of ['/merch','/merch.html','/galerie','/galerie.html','/o-nas','/o-nas.html','/index.html']){
-  await page.goto(path);await expect(account(page)).toHaveText('Registrovat se');await publicEntryReady(page);
+  await page.goto(path);await expect(account(page)).toHaveText('Založit účet');await publicEntryReady(page);
   const nav=page.getByRole('navigation',{name:'Hlavní navigace',exact:true}),links=nav.locator('a');
-  await expect(links).toHaveText([...publicLabels,'Registrovat se']);
+  await expect(links).toHaveText([...publicLabels,'Založit účet']);
   for(let i=0;i<6;i++)await expect(links.nth(i)).toHaveAttribute('href',path==='/index.html'&&i<3?publicTargets[i].replace('index.html',''):publicTargets[i]);
   await expect(nav.getByRole('link',{name:'Web',exact:true})).toHaveCount(0);
   if(path!=='/index.html')await expect(nav.locator('.active')).toHaveAttribute('aria-current','page');
@@ -113,7 +113,7 @@ test('PUBLIC NAV standalone links and extensionless entries share the homepage m
  }
  // Follow every Merch link through the actual page navigation, including anchors.
  for(let i=0;i<6;i++){
-  await page.goto('/merch');await expect(account(page)).toHaveText('Registrovat se');await publicEntryReady(page);
+  await page.goto('/merch');await expect(account(page)).toHaveText('Založit účet');await publicEntryReady(page);
   await page.getByRole('navigation',{name:'Hlavní navigace',exact:true}).getByRole('link',{name:publicLabels[i],exact:true}).click();
   await expect(page).toHaveURL(new RegExp('/'+publicTargets[i].replace('.','\\.').replace('#','\\#')+'$'));
   await publicEntryReady(page);
@@ -151,7 +151,7 @@ for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover f
  const attachNetwork = tracePublicModules(page, info);
  try {
  const o=await prepareE2ePage(page,{authenticated});
- await page.goto('/merch');await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await page.goto('/merch');await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Založit účet');
  const trigger=page.locator('.site-header .menu-btn'),dialog=page.getByRole('dialog',{name:'Navigace webu'}),nav=page.getByRole('navigation',{name:'Hlavní navigace',exact:true});
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:theme})),theme);await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
@@ -165,7 +165,7 @@ for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover f
    const cart=page.locator('.shop-header-cart');await expect(cart).toBeVisible();await expect(cart).toHaveAccessibleName('Otevřít košík, 0 kusů');
    if(width<=1180){
     await expect(trigger).toBeVisible();await trigger.click();await expect(dialog).toBeVisible();await expect(trigger).toHaveAttribute('aria-expanded','true');
-    await expect(dialog.locator('nav>a')).toHaveText([...publicLabels,authenticated?'Můj United účet':'Registrovat se']);
+    await expect(dialog.locator('nav>a')).toHaveText([...publicLabels,authenticated?'Můj United účet':'Založit účet']);
     await expect(dialog.getByRole('link',{name:'United Merch',exact:true})).toHaveCSS('text-decoration-line','underline');
     await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(trigger).toHaveAttribute('aria-expanded','false');await expect(trigger).toBeFocused();
    }else{
@@ -195,7 +195,7 @@ for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover f
  await expect(page).toHaveURL(/\/index.html#experience$/);
  await expect(page.locator('#experience')).toBeInViewport();
  await page.goBack();
- await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Založit účet');
  if(browserName==='webkit' && authenticated){
   // Also leave during startup, while the old document still needs this module.
   const requested=Promise.withResolvers(),release=Promise.withResolvers();
@@ -218,7 +218,7 @@ for(const authenticated of [false,true])test(`PUBLIC NAV responsive menu hover f
  await page.setViewportSize({width:1100,height:844});await trigger.click();await page.setViewportSize({width:1120,height:844});await expect(dialog).toBeVisible();await page.setViewportSize({width:1440,height:844});await expect(dialog).toBeHidden();await expect(trigger).toHaveAttribute('aria-expanded','false');
  await page.setViewportSize({width:390,height:844});await trigger.click();await dialog.getByRole('link',{name:'Galerie',exact:true}).click();await expect(page).toHaveURL(/\/galerie.html$/);await expect(page.getByRole('dialog',{name:'Navigace webu'})).toBeHidden();
  await expect(page.locator('.united-mobile-menu')).toBeAttached();
- await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await expect(account(page)).toHaveText(authenticated?'Můj United účet':'Založit účet');
  expectNoUnexpectedClientErrors(o);
  } finally { await attachNetwork(); }
 });

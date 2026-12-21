@@ -13,10 +13,9 @@ test('verification resend shares in-flight request, persists cooldown and handle
 });
 
 test('verification returns to the account login and only retries rejected continue URLs',async()=>{
- const user={uid:'return-email',emailVerified:false};
  const settings={url:'https://e36united.cz/member?section=account&mode=login',handleCodeInApp:false};
  for(const code of [null,'auth/unauthorized-continue-uri','auth/invalid-continue-uri','auth/network-request-failed']){
-  const calls=[];
+  const user={uid:'return-email',emailVerified:false},calls=[];
   const request=resendVerification({async sendEmailVerification(target,options){
    assert.equal(target,user);
    calls.push(options);
@@ -25,5 +24,18 @@ test('verification returns to the account login and only retries rejected contin
   if(code==='auth/network-request-failed')await assert.rejects(request,{code});
   else assert.equal((await request).requested,true);
   assert.deepEqual(calls,code?.includes('continue-uri')?[settings,undefined]:[settings]);
+ }
+});
+
+test('definitive rejection permits a manual retry, uncertain delivery retains its countdown', async()=>{
+ for(const [code,expected] of [['auth/operation-not-allowed',2],['auth/network-request-failed',1]]){
+  const user={uid:code},storage={getItem:()=>null,setItem(){}};
+  let calls=0;
+  const firebase={auth:{},async sendEmailVerification(){if(++calls===1)throw Object.assign(Error(),{code})}};
+  await assert.rejects(resendVerification(firebase,user,{storage,now:100000}),{code});
+  const result=await resendVerification(firebase,user,{storage,now:101000});
+  assert.equal(firebase.auth.languageCode,'cs');assert.equal(calls,expected);
+  assert.equal(result.requested,expected===2);
+  if(expected===1)assert.equal(result.retryAfter,59);
  }
 });

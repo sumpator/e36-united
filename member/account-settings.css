@@ -102,3 +102,28 @@
 .member-page[data-member-section] .reservation-status-card.is-status-none .reservation-state-value strong {margin: 0;padding: 0}
 .member-page[data-member-section] .reservation-status-card.is-status-none .reservation-detail-status {text-align: center;padding: 0}
 .member-page .account-preferences .club-privacy-setting small {font-weight: 450}
+
+.member-page [data-verification-address] {overflow-wrap:anywhere}
+.member-page [data-verification-send]:disabled {opacity:.78;cursor:default}
+.member-page .united-onboarding .united-onboarding-steps {display:grid;grid-template-columns:1fr;gap:12px}
+.member-page .united-onboarding .united-onboarding-steps > [data-onboarding-profile],
+.member-page .united-onboarding .united-onboarding-steps > [data-onboarding-reservation] {
+  display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:14px;
+  min-height:0;width:100%;margin:0;padding:12px;text-align:left;border-radius:16px
+}
+.member-page .united-onboarding-steps > [data-onboarding-reservation]:enabled {
+  background:#0768b9;color:#fff;border:1px solid #0768b9
+}
+.member-page .united-onboarding-steps > [data-onboarding-reservation]:enabled:hover {background:#075ca5}
+.member-page .united-onboarding-steps > [data-onboarding-reservation]:enabled :is(b,small,strong,em,span) {color:white}
+.member-page .united-onboarding-steps > [data-onboarding-reservation]:disabled {cursor:default}
+.member-page .united-onboarding .united-onboarding-steps > :is(button,div) > b {font-size:clamp(34px,10vw,44px);line-height:1;text-align:center}
+.member-page .united-onboarding-steps > [data-onboarding-reservation] > span {display:flex;flex-direction:column;gap:4px;min-width:0}
+.member-page .united-onboarding-steps > [data-onboarding-reservation] [data-onboarding-date] {font-size:14px;line-height:1.4;font-weight:500}
+.member-page .united-onboarding-steps > [data-onboarding-reservation] [data-onboarding-reservation-state] {font-size:16px;line-height:1.35;font-weight:800;margin-top:6px;white-space:normal}
+.member-page .onboarding-optional-copy [data-onboarding-benefit]:not([hidden]) {display:block;margin-top:4px}
+.member-page .onboarding-optional-copy strong {color:inherit;font-weight:800;white-space:nowrap}
+.member-page .history-personal-note {display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px;border:1px solid var(--portal-line,#8c9aad);border-radius:14px;margin:12px 0}
+.member-page .history-personal-note small {flex:1 1 175px;line-height:1.45;font-size:13px}
+.member-page .history-personal-note button {min-height:44px;white-space:normal}
+:root[data-theme=dark] .member-page .united-onboarding-steps > [data-onboarding-profile].is-complete em {color:#77e3b2}

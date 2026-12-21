@@ -26,7 +26,7 @@ export function deriveOverviewState({ reservation = null, registrationOpen = fal
     const closedCopy=eventName?`Registrace na ${eventName} nyní nejsou otevřené.`:'Registrace nyní nejsou otevřené.';
     return {
       active: true,
-      label: activePlan&&registrationOpen?'POTVRĎ SVOU REGISTRACI!':activePlan?'MÁŠ PŘEDBĚŽNOU REGISTRACI.':plannerUnavailable?'PŘEDBĚŽNOU REGISTRACI TEĎ NELZE OVĚŘIT':draft?(registrationOpen?'DOKONČI REGISTRACI NA UNITED':'DOKONČI PŘEDBĚŽNOU REGISTRACI'):(registrationOpen||planEnabled)?'REGISTRUJ SE NA UNITED':'REGISTRACE NYNÍ NEJSOU OTEVŘENÉ',
+      label: activePlan&&registrationOpen?'POTVRĎ SVOU REGISTRACI!':activePlan?'MÁŠ PŘEDBĚŽNOU REGISTRACI.':plannerUnavailable?'PŘEDBĚŽNOU REGISTRACI TEĎ NELZE OVĚŘIT':draft?(registrationOpen?'DOKONČI REGISTRACI NA SRAZ':'DOKONČI PŘEDBĚŽNOU REGISTRACI'):(registrationOpen||planEnabled)?'REGISTRUJ SE NA SRAZ':'REGISTRACE NYNÍ NEJSOU OTEVŘENÉ',
       copy: activePlan&&registrationOpen?'Registrace jsou otevřené.':activePlan?'Až otevřeme registrace, dáme Ti vědět a registraci dokončíš.':plannerUnavailable?'Spojení se serverem se nezdařilo. Stav uložené předběžné registrace teď nelze ověřit.':draft?'':registrationOpen?'':planEnabled?'Zatím přijímáme předběžné registrace.':closedCopy,
       action: activePlan?(registrationOpen?'Zkontrolovat a potvrdit registraci':planEnabled?'Upravit předběžnou registraci':'Zobrazit předběžnou registraci'):plannerUnavailable?'':draft?(registrationOpen?'Pokračovat v Planneru':'Dokončit předběžnou registraci'):registrationOpen?'Vyplnit registraci':planEnabled?'Vyplnit předběžnou registraci':'',
       openEditor: !plannerUnavailable&&(registrationOpen||planEnabled),

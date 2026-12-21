@@ -43,8 +43,8 @@ Je připraveno 25 variant HTML + text; 23 je napojených na provozní události 
 
 | Klíč šablony | Skutečný serverový spouštěč | Příjemce a význam |
 | --- | --- | --- |
-| `account_created` | `email_account_created`: INSERT aktivního člena s `last_login_at` z existujícího `bootstrapMember`; klíč `account-created:memberId` | Aktuální vlastník nově založeného profilu; účet není rezervace. UPDATE při dalších přihlášeních nic nevytváří. |
-| `verify_email` | Vlastní grafika nenapojena. Nová registrace heslem volá existující Firebase `sendEmailVerification` přes `verifyNewPasswordAccount` | Jen nově vytvořený neověřený password účet; ověřený a federovaný účet se vynechá. Login ani změna profilu nic neposílají. |
+| `account_created` | `email_account_created`: INSERT aktivního člena s již ověřenou adresou a `last_login_at` z `bootstrapMember`, klíč `account-created:memberId` | Aktuální vlastník nově založeného profilu; účet není rezervace. UPDATE při dalších přihlášeních nic nevytváří. |
+| `verify_email` | Vlastní grafika nenapojena. Nová registrace heslem volá existující Firebase `sendEmailVerification` přes `verifyNewPasswordAccount` | Nový účet s heslem dostane pouze ověření přes Firebase. Další odeslání může vyžádat člen v Nastavení. Přihlášení ani změna profilu nic neposílají. |
 | `reset_password` | Vlastní grafika nenapojena; zachovaný Firebase SDK reset | Adresa z dosavadního bezpečného toku; bez vlastní identity či tokenů. |
 | `preliminary_saved` | `email_preliminary_created`: první INSERT active v `putPreliminaryReservation` | Člen plánu; nezávazné výslovné uložení, ne schválená rezervace. Pozdější UPDATE Planneru bez další zprávy. |
 | `reservation_submitted` | `email_reservation_created` nebo skutečný přechod statusu do pending | Vlastník rezervace; přijetí žádosti, zatím nic neplatit. |

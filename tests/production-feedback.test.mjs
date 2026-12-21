@@ -170,7 +170,8 @@ test('only new password-account creation requests guarded Firebase verification;
   const registration=member.slice(member.indexOf("$('[data-auth-form=\"register\"]')"),member.indexOf("$('[data-password-reset]')"));
   const login=member.slice(member.indexOf("$('[data-auth-form=\"login\"]')"),member.indexOf("$('[data-auth-form=\"register\"]')"));
   assert.match(registration,/verifyNewPasswordAccount\(firebase,createdUser\)/);assert.doesNotMatch(login,/verifyNewPasswordAccount|sendEmailVerification/);
-  assert.match(member,/sendPasswordResetEmail/);assert.match(worker,/email_verified = excluded.email_verified/);
+  assert.match(member,/sendPasswordResetEmail/);assert.doesNotMatch(worker,/email_verified = excluded.email_verified/);
+  assert.match(worker,/email_verified=\?,email_claim_iat=\?[\s\S]*email_claim_iat<\?[\s\S]*email_verified=0 AND \?=1/);
 });
 
 

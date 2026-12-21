@@ -1,6 +1,7 @@
+import {nextEventPresentation} from '../../public-event-presentation.js?v=20261213-date';
 import {navigationIcon} from '../../navigation-icons.js?v=20261030-history1';
 import { reservationStatusPresentation } from '../reservation-status.js?v=20261031-pixel1';
-import { deriveOverviewState } from '../../member-portal-state.js?v=20261218-account1';
+import { deriveOverviewState } from '../../member-portal-state.js?v=20261221-united1';
 import { $, esc } from '../ui.js?v=20260924-merch2';
 import {admissionInfoMarkup} from '../admission-info.js?v=20261030-portal1';
 
@@ -60,7 +61,7 @@ export function createMemberOverview({
       summary.querySelectorAll('[data-overview-open]').forEach(button=>button.addEventListener('click',()=>{if(button.hasAttribute('data-overview-add-car'))onAddCar?.();else openSection(button.dataset.overviewOpen)}));
     }
     document.querySelectorAll('[data-portal-admission-info]').forEach(root=>{root.innerHTML=admissionInfoMarkup(event);root.hidden=!root.innerHTML});
-    onboardingContext={reservation,registrationOpen,plan};renderOnboarding();
+    onboardingContext={reservation,registrationOpen,plan,planEnabled,event,draft:plannerDraft||plannerWaiting||plan?.status==='active'};renderOnboarding();
   }
 
   function setStep(button, state, complete, disabled=false){
@@ -72,7 +73,7 @@ export function createMemberOverview({
     const data=getData(),{reservation,registrationOpen,plan}=onboardingContext;
     const profileReady=data.club?.profileCompletion?.requiredFields!==false&&!!data.profile?.name;
     const hasCar=Array.isArray(data.cars)&&data.cars.length>0;
-    return {data,reservation,registrationOpen,plan,profileReady,hasCar,complete:profileReady&&hasCar&&(!registrationOpen||!!reservation)};
+    return {...onboardingContext,data,profileReady,hasCar,complete:profileReady&&hasCar&&(!registrationOpen||!!reservation)};
   }
   function renderOnboardingCard(root,state){
     if(!root)return;
@@ -80,10 +81,23 @@ export function createMemberOverview({
     root.classList.toggle('is-complete',complete);root.hidden=complete;
     const kicker=root.querySelector('header span'),title=root.querySelector('header h2');
     if(kicker)kicker.textContent=complete?'Děkujeme, že jsi UNITED':'TVŮJ UNITED ZAČÍNÁ TADY';
-    if(title)title.innerHTML='Doplň profil.<br><em>Získej víc z United.</em>';
-    const profileTitle=root.querySelector('[data-onboarding-profile] strong');if(profileTitle)profileTitle.textContent='United profil';
-    setStep(root.querySelector('[data-onboarding-profile]'),profileReady?'Profil je založený ✓':'Profil doplníš v Účtu.',profileReady);
-    setStep(root.querySelector('[data-onboarding-reservation]'),reservation?'Otevřít registraci →':plan?.status==='active'?'Otevřít předběžnou registraci →':registrationOpen?'Otevřít registraci →':'Připravit plán →',!!reservation||plan?.status==='active');
+    const {planEnabled,event,draft}=state;
+    const call=registrationOpen&&!reservation;
+    if(title)title.innerHTML=call&&profileReady?'Účet máš.<br><em>Teď se přidej na sraz!</em>':'Můj United<br><em>Tvůj přehled</em>';
+    setStep(root.querySelector('[data-onboarding-profile]'),profileReady?'Účet je založený ✓':'Doplň údaje v účtu.',profileReady);
+    const step=root.querySelector('[data-onboarding-reservation]');
+    const year=event?.year||reservation?.eventYear||'';
+    step.querySelector('strong').textContent=('United '+year).trim();
+    const date=step.querySelector('[data-onboarding-date]');
+    const when=nextEventPresentation(event,undefined,'long')?.dateLabel||'';
+    const place=event?.venueName||(event?.id==='united-2027'?'Zbraslavice':'');
+    date.textContent=[when,place].filter(Boolean).join(' · ');
+    date.hidden=!date.textContent;
+    const action=reservation?'Otevřít registraci':call?(draft?'Dokončit registraci na sraz':'Registrovat se na sraz'):
+      planEnabled?(plan?.status==='active'?'Otevřít předběžnou registraci':'Připravit plán'):'Registrace je uzavřená';
+    const closed=!registrationOpen&&!planEnabled&&!reservation;
+    step.toggleAttribute('data-reservation-form-jump',!reservation&&!closed);
+    setStep(step,action+(closed?'':' →'),!!reservation,closed);
     const states=new Map([
       ['garage',data.cars.length>0],
       ['club',(data.club?.history||[]).some(item=>item.attendance?.status==='approved')],

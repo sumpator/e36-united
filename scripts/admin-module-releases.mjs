@@ -66,6 +66,7 @@ export const ADMIN_MODULE_RELEASES = Object.freeze({
   'member/media.js': '20260928-flow1',
   'member/reservation-status.js': '20261031-pixel1',
   'photo-batch.js': '20260928-flow1',
+  'photo-input.js': '20261221-united1',
   'photo-limits.js': '20260928-flow1',
   'image-upload.js': '20260827-garage-photos',
   'live-program.js': '20260928-live2',

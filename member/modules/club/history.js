@@ -1,9 +1,11 @@
-import { createImagePreviewController, selectImageFiles } from '../../../image-upload.js?v=20260827-garage-photos';
+import {prepareEvidence} from '../../../photo-input.js?v=20261221-united1';
+import { createImagePreviewController } from '../../../image-upload.js?v=20260827-garage-photos';
 import { $, $$, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
 
 export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,getCurrentUser,getData,refreshClub,renderAll,formatApiError}){
   const fallbackHistoryCategories=[['sedan','Sedan'],['coupe','Coupé'],['touring','Touring'],['cabrio','Cabrio'],['compact','Compact'],['z3','Z3'],['mpower','///M Power']];
   const historyEditor=$('[data-history-editor]');
+  const evidenceSelections=new WeakMap();
   const historyEvidenceUrls=new Map();
   const historyEvidenceUrlRequests=new Map();
   let historyEvidenceRequestGeneration=0;
@@ -44,7 +46,7 @@ export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,ge
       const status=item.attendance?.status||'not_claimed',approved=status==='approved',pending=status==='pending',rejected=status==='rejected',sns=item.showShine||{},primaryEvidence=approved?item.evidence?.[0]:null,tag=item.concluded?'button':'article';
       const snsState=sns.status==='pending'?'<span class="history-sns-state is-pending">S&amp;S ČEKÁ NA KONTROLU</span>':historyAccoladesMarkup(sns);
       const attrs=item.concluded?`aria-controls="history-editor-modal" aria-label="Otevřít historii United ${item.eventYear}" data-open-history-year="${esc(item.eventId)}" type="button"`:'';
-      return `<${tag} ${attrs} class="history-year ${approved?'is-attended':''} ${pending?'is-pending':''} ${rejected?'is-rejected':''} ${primaryEvidence?'has-evidence-photo':''}">${primaryEvidence?`<span aria-hidden="true" class="history-year-media"><img alt="" data-history-card-evidence-id="${esc(primaryEvidence.id)}"/></span>`:''}<div class="history-year-number">${item.eventYear}</div><div class="history-year-status"><div><b>${approved?'OVĚŘENO':pending?'ČEKÁ NA KONTROLU':rejected?'VRÁCENO K ÚPRAVĚ':item.concluded?'NEUVEDENO':'ROČNÍK NENÍ UKONČEN'}</b><small>${approved?'Účast potvrzena United týmem':pending?'Odeslaná účast čeká na ověření.':rejected?esc(item.attendance.reviewNote||'Doplň údaje a odešli znovu.'):item.concluded?'Historii můžeš doplnit.':'Není možné podat historickou žádost.'}</small>${snsState}</div><span aria-hidden="true" class="history-check">${approved?'✓':pending?'…':rejected?'!':item.concluded?'→':''}</span></div></${tag}>`;
+      return `<${tag} ${attrs} class="history-year ${approved?'is-attended':''} ${pending?'is-pending':''} ${rejected?'is-rejected':''} ${primaryEvidence?'has-evidence-photo':''}">${primaryEvidence?`<span aria-hidden="true" class="history-year-media"><img alt="" data-history-card-evidence-id="${esc(primaryEvidence.id)}"/></span>`:''}<div class="history-year-number">${item.eventYear}</div><div class="history-year-status"><div><b>${approved?'OVĚŘENO':pending?'ČEKÁ NA KONTROLU':rejected?'VRÁCENO K ÚPRAVĚ':item.privateAttendance?'NEOVĚŘENO':item.concluded?'NEUVEDENO':'ROČNÍK NENÍ UKONČEN'}</b><small>${approved?'Účast potvrzena United týmem':pending?'Odeslaná účast čeká na ověření.':rejected?esc(item.attendance.reviewNote||'Doplň údaje a odešli znovu.'):item.privateAttendance?'Byl jsem tam · bez bodů':item.concluded?'Historii můžeš doplnit.':'Není možné podat historickou žádost.'}</small>${snsState}</div><span aria-hidden="true" class="history-check">${approved?'✓':pending?'…':rejected?'!':item.concluded?'→':''}</span></div></${tag}>`;
     }).join(''):'<article class="history-empty">Zatím nejsou dostupné žádné ročníky.</article>';
     $$('[data-open-history-year]',grid).forEach(button=>button.addEventListener('click',event=>openHistoryEditor(event.currentTarget,button.dataset.openHistoryYear)));
     void hydrateHistoryCardEvidence();
@@ -75,11 +77,41 @@ export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,ge
     return `<div class="history-sns-detail"><small>SHOW &amp; SHINE</small><b>${esc(result||'Účast')}</b>${awards.length?`<span>${esc(awards.join(' · '))}</span>`:''}</div>`;
   }
   function historyEditorItemState(item){
-    const attendance=item.attendance?.status||'not_claimed',sns=item.showShine?.status||'not_claimed';if(attendance==='pending'||sns==='pending')return {key:'pending',label:'ČEKÁ'};if(attendance==='approved')return {key:'verified',label:'OVĚŘENO'};if(attendance==='rejected'||sns==='rejected')return {key:'rejected',label:'K ÚPRAVĚ'};return {key:'empty',label:'NEUVEDENO'};
+    const attendance=item.attendance?.status||'not_claimed',sns=item.showShine?.status||'not_claimed';if(attendance==='pending'||sns==='pending')return {key:'pending',label:'ČEKÁ'};if(attendance==='approved')return {key:'verified',label:'OVĚŘENO'};if(attendance==='rejected'||sns==='rejected')return {key:'rejected',label:'K ÚPRAVĚ'};if(item.privateAttendance)return {key:'personal',label:'NEOVĚŘENO'};return {key:'empty',label:'NEUVEDENO'};
   }
   function historyEditorOverview(item){
     const attendance=item.attendance?.status||'not_claimed',sns=item.showShine||{},attendanceLabel=attendance==='approved'?'OVĚŘENA':attendance==='pending'?'ČEKÁ NA KONTROLU':attendance==='rejected'?'VRÁCENA K ÚPRAVĚ':'NEUVEDENA',snsLabel=sns.status==='approved'?'OVĚŘENO':sns.status==='pending'?'ČEKÁ NA KONTROLU':sns.status==='rejected'?'VRÁCENO K ÚPRAVĚ':'NEUVEDENO',canOpenEdit=attendance==='approved';
     return `<article class="history-editor-card history-editor-overview" data-history-event="${esc(item.eventId)}" tabindex="-1"><header><strong>UNITED ${item.eventYear}</strong><span>DETAIL HISTORIE</span></header><div class="history-editor-status-grid"><div class="is-${attendance}"><small>DOCHÁZKA</small><b>${attendanceLabel}</b></div><div class="is-${sns.status||'not_claimed'}"><small>SHOW &amp; SHINE</small><b>${snsLabel}</b></div></div>${historyEvidenceMarkup(item)}${historySnsDetailMarkup(item)}<p>${attendance==='approved'?'Schválená docházka zůstává vždy autoritativní. Nové S&S údaje se projeví až po další kontrole Adminem.':'Odeslané údaje se projeví až po kontrole United týmem.'}</p>${canOpenEdit?`<button class="member-secondary history-edit-selected" data-history-edit-selected="${esc(item.eventId)}" type="button">Upravit údaje</button>`:''}</article>`;
+  }
+  function attendanceNote(item){
+    if(!getData().club?.privateAttendanceEnabled||item.attendance?.status!=='not_claimed')return '';
+    return `<div class="history-personal-note"><button type="button" class="member-secondary" data-attendance-note aria-pressed="${!!item.privateAttendance}">${item.privateAttendance?'Odebrat záznam':'Byl jsem tam bez fotky'}</button><small>${item.privateAttendance?'Neověřeno · ':''}Jen pro tebe, bez bodů a odznaků. Fotku můžeš doplnit později.</small></div>`;
+  }
+  async function toggleNote(button,item){
+    const actor=getCurrentUser(),form=button.closest('form');
+    if(!actor||!form||form.dataset.submitting==='true'||button.disabled)return;
+    const marked=!item.privateAttendance;
+    setButtonBusy(button,true,'Ukládám…');
+    form.dataset.submitting='true';syncHistorySubmitState(form);
+    try{
+      const response=await apiRequest('/api/history/note',{method:'POST',body:{eventId:item.eventId,marked}});
+      if(getCurrentUser()!==actor)return;
+      if(response?.marked!==marked)throw new Error('note_not_confirmed');
+      const current=getData().club.history.find(entry=>entry.eventId===item.eventId);
+      if(!current||current.attendance?.status!=='not_claimed')return;
+      current.privateAttendance=marked;
+      renderHistory();
+      if(button.isConnected){
+        const host=button.closest('.history-personal-note');
+        host.querySelector('small').textContent=(marked?'Neověřeno · ':'')+'Jen pro tebe, bez bodů a odznaků. Fotku můžeš doplnit později.';
+        button.dataset.originalHtml=marked?'Odebrat záznam':'Byl jsem tam bez fotky';
+        button.setAttribute('aria-pressed',String(marked));
+        const tab=$('[data-history-year-select][aria-current=true]',historyEditor);
+        if(tab)tab.outerHTML=historyYearSelectorMarkup(current,true);
+      }
+      toast(marked?'Účast je uložená jako neověřená.':'Soukromý záznam je odebraný.');
+    }catch{if(getCurrentUser()===actor)toast('Záznam se nepodařilo uložit. Zkus to znovu.')}
+    finally{delete form.dataset.submitting;setButtonBusy(button,false);syncHistorySubmitState(form)}
   }
   function historyClaimForm(item,{mode='edit'}={}){
     const status=item.attendance?.status||'not_claimed',approved=status==='approved',pending=status==='pending';
@@ -89,7 +121,7 @@ export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,ge
     if(!approved&&item.showShine?.status==='approved')return `<article class="${cardClass}" ${focusAttrs}><header><strong>UNITED ${item.eventYear}</strong><span>ÚDAJE JSOU UZAMČENÉ</span></header>${historyEvidenceMarkup(item)}${historySnsDetailMarkup(item)}<div class="history-editor-limitation"><b>Tento výsledek už ověřil United tým.</b><span>Pokud potřebuješ opravu, napiš nám na united@e36united.cz.</span></div></article>`;
     if(approved&&['pending','approved'].includes(item.showShine?.status))return `<article class="${cardClass}" ${focusAttrs}><header><strong>UNITED ${item.eventYear}</strong><span>DOCHÁZKA OVĚŘENA</span></header>${historyEvidenceMarkup(item)}${item.showShine?.status==='pending'?historySubmittedSummary(item,{attendance:false}):historySnsDetailMarkup(item)}<div class="history-editor-limitation"><b>${item.showShine?.status==='pending'?'Show & Shine právě čeká na kontrolu.':'Tento výsledek už ověřil United tým.'}</b><span>${item.showShine?.status==='pending'?'Další změna bude možná až po rozhodnutí United týmu.':'Pokud potřebuješ opravu, napiš nám na united@e36united.cz.'}</span></div><button class="member-secondary history-detail-back" data-history-view-selected="${esc(item.eventId)}" type="button">Zpět na detail</button></article>`;
     if(approved)return `<form class="${cardClass}" data-attendance-approved="true" data-history-claim-form="" ${focusAttrs}><input name="eventId" type="hidden" value="${esc(item.eventId)}"/><header><strong>UNITED ${item.eventYear}</strong><span>DOPLŇ SHOW &amp; SHINE</span></header><p>Schválenou účast nelze odebrat. Pokud jsi soutěžil/a, doplň výsledek ke kontrole.</p>${historyEvidenceMarkup(item)}${item.showShine?.reviewNote?`<div class="history-rejection-note"><b>DŮVOD S&S ZAMÍTNUTÍ</b><span>${esc(item.showShine.reviewNote)}</span></div>`:''}${historySnsFields(item,{attendanceApproved:true})}<small data-history-submit-hint role="status"></small><button class="member-primary member-primary--compact" data-history-submit="" disabled type="submit">Odeslat výsledek ke kontrole</button></form>`;
-    return `<form class="${cardClass}" data-attendance-approved="false" data-history-claim-form="" ${focusAttrs}><input name="eventId" type="hidden" value="${esc(item.eventId)}"/><header><strong>UNITED ${item.eventYear}</strong><span>${status==='rejected'?'DOPLŇ A ODEŠLI ZNOVU':'DOLOŽ SVOJI ÚČAST'}</span></header><p>Nahraj důkaz účasti a případně doplň Show &amp; Shine.</p>${historyEvidenceMarkup(item)}${status==='rejected'?`<div class="history-rejection-note"><b>DŮVOD ZAMÍTNUTÍ</b><span>${esc(item.attendance.reviewNote||'Doplň důkaz účasti.')}</span></div>`:''}<div class="history-claim-fields" data-history-claim-fields=""><label class="history-evidence-upload" tabindex="-1" data-history-evidence-field><span>Povinné · alespoň 1 fotografie</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m3 18 6-6 4 4 3-5 5 6"/></svg><input accept="image/jpeg,image/png,image/webp" data-history-evidence-input="" multiple name="evidence" type="file"/><b>Přidat fotografie</b><small>${status==='rejected'?'Nové fotky po schválení bezpečně nahradí předchozí důkaz.':'Fotky uvidíš pouze ty a oprávněný Admin.'}</small><span hidden data-history-evidence-error role="alert"></span></label><div class="image-selection-preview-grid" data-history-evidence-preview=""></div>${historySnsFields(item)}<small data-history-submit-hint role="status"></small><button class="member-primary member-primary--compact" data-history-submit="" type="submit">Odeslat účast ke kontrole</button></div></form>`;
+    return `<form class="${cardClass}" data-attendance-approved="false" data-history-claim-form="" ${focusAttrs}><input name="eventId" type="hidden" value="${esc(item.eventId)}"/><header><strong>UNITED ${item.eventYear}</strong><span>${status==='rejected'?'DOPLŇ A ODEŠLI ZNOVU':'ÚČAST NA SRAZU'}</span></header>${attendanceNote(item)}<p>Pro ověření účasti nahraj fotku. Můžeš doplnit i Show &amp; Shine.</p>${historyEvidenceMarkup(item)}${status==='rejected'?`<div class="history-rejection-note"><b>DŮVOD ZAMÍTNUTÍ</b><span>${esc(item.attendance.reviewNote||'Doplň důkaz účasti.')}</span></div>`:''}<div class="history-claim-fields" data-history-claim-fields=""><label class="history-evidence-upload" tabindex="-1" data-history-evidence-field><span>K ověření potřebuješ alespoň 1 fotku</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m3 18 6-6 4 4 3-5 5 6"/></svg><input accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" data-history-evidence-input="" multiple name="evidence" type="file"/><b>Přidat fotografie</b><small>${status==='rejected'?'Nové fotky po schválení bezpečně nahradí předchozí důkaz.':'Fotky uvidíš pouze ty a oprávněný Admin.'}</small><span hidden data-history-evidence-error role="alert"></span></label><div class="image-selection-preview-grid" data-history-evidence-preview=""></div>${historySnsFields(item)}<small data-history-submit-hint role="status"></small><button class="member-primary member-primary--compact" data-history-submit="" type="submit">Odeslat účast ke kontrole</button></div></form>`;
   }
   function closeHistoryCategoryField(field,{restoreFocus=false}={}){if(!field)return;const menu=$('[data-history-category-menu]',field),trigger=$('[data-history-category-trigger]',field);if(menu)menu.hidden=true;if(trigger)trigger.setAttribute('aria-expanded','false');if(restoreFocus)trigger?.focus()}
   function closeHistoryCategoryMenus({except=null}={}){$$('[data-history-category-field]',historyEditor||document).forEach(field=>{if(field!==except)closeHistoryCategoryField(field)})}
@@ -100,7 +132,7 @@ export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,ge
     const yes=choice==='yes',input=$('[data-history-sns-input]',form),fields=$('[data-history-sns-fields]',form);if(!input)return;form.dataset.dirty='true';input.checked=yes;if(fields)fields.hidden=!yes;$$('[data-history-sns-choice]',form).forEach(button=>{const selected=button.dataset.historySnsChoice===choice;button.classList.toggle('is-selected',selected);button.setAttribute('aria-pressed',String(selected))});if(!yes)closeHistoryCategoryMenus();syncHistorySubmitState(form);
   }
   function syncHistorySubmitState(form){
-    if(!form)return;const button=$('[data-history-submit]',form);if(!button)return;const approved=form.dataset.attendanceApproved==='true',sns=$('[data-history-sns-input]',form)?.checked===true,category=$('[data-history-category-input]',form)?.value||'',evidenceReady=approved||Number($('[data-history-evidence-input]',form)?.files?.length||0)>0;button.disabled=form.dataset.submitting==='true'||approved&&(!sns||!category);const hint=$('[data-history-submit-hint]',form);if(hint){hint.id=`history-submit-hint-${historyDomId(form.elements.eventId?.value||'event')}`;hint.textContent=!evidenceReady?'1–4 fotografie · JPG, PNG nebo WebP · max. 8 MB / soubor':approved&&!sns?'Chceš-li doplnit výsledek, zvol účast v Show & Shine a kategorii.':sns&&!category?'Ještě vyber soutěžní kategorii.':'Připraveno k odeslání ke kontrole United týmu.';button.setAttribute('aria-describedby',hint.id)}
+    if(!form)return;const button=$('[data-history-submit]',form);if(!button)return;const approved=form.dataset.attendanceApproved==='true',sns=$('[data-history-sns-input]',form)?.checked===true,category=$('[data-history-category-input]',form)?.value||'',evidenceReady=approved||Number($('[data-history-evidence-input]',form)?.files?.length||0)>0;button.disabled=form.dataset.submitting==='true'||form.dataset.preparing==='true'||approved&&(!sns||!category);const hint=$('[data-history-submit-hint]',form);if(hint){hint.id=`history-submit-hint-${historyDomId(form.elements.eventId?.value||'event')}`;hint.textContent=!evidenceReady?'1–4 fotky · JPG, PNG, WebP nebo HEIC · max. 50 MiB za fotku':approved&&!sns?'Chceš-li doplnit výsledek, zvol účast v Show & Shine a kategorii.':sns&&!category?'Ještě vyber soutěžní kategorii.':'Připraveno k odeslání ke kontrole United týmu.';button.setAttribute('aria-describedby',hint.id)}
   }
   async function hydrateHistoryCardEvidence(){
     for(const img of $$('[data-history-card-evidence-id]',$('[data-history-grid]')||document)){
@@ -128,13 +160,35 @@ export function createMemberHistory({apiRequest,apiRequestForm,apiRequestBlob,ge
     $$('[data-history-category-trigger]',list).forEach(trigger=>trigger.addEventListener('click',()=>{const field=trigger.closest('[data-history-category-field]'),menu=$('[data-history-category-menu]',field),opening=menu?.hidden!==false;closeHistoryCategoryMenus({except:field});if(menu)menu.hidden=!opening;trigger.setAttribute('aria-expanded',String(opening));if(opening)$('[data-history-category-value]',field)?.focus()}));
     $$('[data-history-category-value]',list).forEach(option=>option.addEventListener('click',()=>{const field=option.closest('[data-history-category-field]');setHistoryCategory(field,option.dataset.historyCategoryValue);closeHistoryCategoryField(field,{restoreFocus:true})}));
     $$('input[name="snsPlacement"],input[name="snsBestOfBest"],input[name="snsBestExhaust"]',list).forEach(input=>input.addEventListener('change',()=>syncHistorySubmitState(input.closest('form'))));
-    $$('[data-history-evidence-input]',list).forEach(input=>{const form=input.closest('form'),controller=createImagePreviewController(form.querySelector('[data-history-evidence-preview]'));historyPreviewControllers.push(controller);input.addEventListener('change',()=>{const selection=selectImageFiles(input.files,{maxFiles:4,maxBytes:8*1024*1024});if(selection.invalidType||selection.tooLarge||selection.truncated){input.value='';controller.clear();syncHistorySubmitState(form);return showEvidenceError(form,selection.tooLarge?'Jedna fotografie může mít nejvýše 8 MB.':selection.truncated?'Vyber nejvýše 4 fotografie.':'Vyber JPG, PNG nebo WebP.')}controller.render(selection.files);clearEvidenceError(form);syncHistorySubmitState(form)})});
+    const note=$('[data-attendance-note]',list);
+    if(note)note.addEventListener('click',()=>toggleNote(note,selected));
+    $$('[data-history-evidence-input]',list).forEach(input=>{
+      const form=input.closest('form'),controller=createImagePreviewController(form.querySelector('[data-history-evidence-preview]'));
+      historyPreviewControllers.push(controller);
+      input.addEventListener('change',async()=>{
+        const selection={files:[]},files=Array.from(input.files);
+        evidenceSelections.set(form,selection);controller.clear();clearEvidenceError(form);
+        form.dataset.preparing='true';syncHistorySubmitState(form);
+        const hint=$('[data-history-submit-hint]',form);
+        if(hint)hint.textContent='Připravuji fotky…';
+        const current=()=>form.isConnected&&evidenceSelections.get(form)===selection;
+        try{
+          if(files.length>4)throw new Error('Vyber nejvýše 4 fotografie.');
+          const ready=[];
+          for(const file of files){ready.push(await prepareEvidence(file));if(!current())return}
+          selection.files=ready;controller.render(ready);
+        }catch(error){
+          if(current()){input.value='';showEvidenceError(form,error.message)}
+        }finally{if(current()){delete form.dataset.preparing;syncHistorySubmitState(form)}}
+      });
+    });
     $$('[data-history-claim-form]',list).forEach(form=>{form.addEventListener('submit',submitHistoryEditorForm);form.addEventListener('change',()=>{form.dataset.dirty='true'});syncHistorySubmitState(form)});void hydrateHistoryEvidence();return historyEditorSelectedEventId;
   }
   async function submitHistoryEditorForm(event){
     event.preventDefault();const data=getData(),form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form),approved=(data.club?.history||[]).find(item=>String(item.eventId)===String(fd.get('eventId')))?.attendance?.status==='approved';
     if(form.dataset.submitting==='true')return;
-    const files=approved?[]:selectImageFiles(form.querySelector('[data-history-evidence-input]')?.files,{maxFiles:4,maxBytes:8*1024*1024}).files;
+    if(form.dataset.preparing==='true')return;
+    const files=approved?[]:(evidenceSelections.get(form)?.files||[]);
     if(!approved&&!files.length){showEvidenceError(form,'Přidej alespoň jednu fotografii účasti.');return}
     if(approved&&!fd.get('snsCompeted'))return toast('Zvol ANO a doplň Show & Shine.');
     if(fd.get('snsCompeted')&&!fd.get('snsCategory'))return toast('Vyber Show & Shine kategorii.');

@@ -10,7 +10,7 @@ test('public homepage loads and opens a representative section', async ({ page }
   await expect(page).toHaveTitle(/E36 United/i);
   await expect(page.locator('.hero h1')).toContainText('E36');
   await expect(page.locator('.nav-links')).toContainText('Program');
-  await expect(page.locator('.nav-links .nav-member')).toHaveText('Registrovat se');
+  await expect(page.locator('.nav-links .nav-member')).toHaveText('Založit účet');
   // Generic menu entry opens the account; the current public section is not a
   // request to leave it again after authentication.
   await expect(page.locator('.nav-links .nav-member')).toHaveAttribute('href', 'member.html?intent=account&mode=register');
@@ -96,7 +96,7 @@ for (const width of [390, 1440]) test(`public readability layout remains usable 
   }
   await expect(page.locator('.band-section')).toHaveCount(0);
   await expect(page.locator('.story-preview--community .section-title')).toHaveText(/Šest ročníků\.\s*Jedna komunita\./);
-  await expect(page.locator('#planer .section-title')).toHaveText('Registruj se na United');
+  await expect(page.locator('#planer .section-title')).toHaveText('Registrace na sraz');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   expectNoUnexpectedClientErrors(observations);

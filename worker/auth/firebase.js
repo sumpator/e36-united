@@ -34,7 +34,7 @@ async function verifyFirebaseIdToken(token) {
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, decodeBase64UrlBytes(signaturePart), new TextEncoder().encode(`${headerPart}.${payloadPart}`));
   if (!valid) throw new Error("Invalid JWT signature");
 
-  return { uid: payload.sub, email: typeof payload.email === "string" ? payload.email : "", emailVerified: payload.email_verified === true, name: typeof payload.name === "string" ? payload.name : "" };
+  return { uid: payload.sub, issuedAt: payload.iat, email: typeof payload.email === "string" ? payload.email : "", emailVerified: payload.email_verified === true, name: typeof payload.name === "string" ? payload.name : "" };
 }
 
 async function getFirebaseJwk(kid) {

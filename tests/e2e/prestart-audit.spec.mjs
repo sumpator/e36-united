@@ -46,8 +46,9 @@ test('audit keyboard pauses program rotation',async({page})=>{
 
 test('audit member resends verification with cooldown and refreshes verified profile',async({page})=>{
  const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
+ await page.clock.install();
  let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
- const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified});
+ const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified,issuedAt:verified?200:100});
  for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
   if(route.request().method()==='OPTIONS')return route.fallback();
   const response=path==='bootstrap'?await bootstrapMember(new Request('https://test.invalid',{method:'POST',body:route.request().postData()}),runtime.env,auth(),'https://e36united.cz'):await getMember(runtime.env,auth(),'https://e36united.cz');
@@ -56,10 +57,12 @@ test('audit member resends verification with cooldown and refreshes verified pro
  try{
  await page.goto('/member.html?section=account');
  const send=page.locator('[data-verification-send]'),status=page.locator('[data-verification-status]');
- await expect(send).toBeVisible();await send.click();await expect(status).toContainText('byl odeslán');
- await send.click();await expect(status).toContainText('sekund');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
- await page.reload();await send.click();await expect(status).toContainText('sekund');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
+ await expect(send).toBeVisible();await send.click();await expect(status).toContainText('Žádost o odeslání byla přijata');
+ await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ await page.reload();await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
  await page.locator('[data-verification-refresh]').click();await expect(status).toContainText('zatím není ověřená');
+ await page.clock.fastForward(61000);await expect(send).toBeEnabled();
+ await send.click();await expect(send).toBeDisabled();expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
  verified=true;await page.evaluate(()=>window.__emailVerified=true);
  await page.locator('[data-verification-refresh]').click();await expect(status).toHaveText('E-mail je ověřený.');
  await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');await expect(send).toBeHidden();

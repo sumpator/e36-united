@@ -1,6 +1,7 @@
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260823-auth2';
 import { initUnitedAuth,authDiagnostic } from './united-auth.js?v=20261101-auth1';
-import { createImagePreviewController, selectImageFiles } from './image-upload.js?v=20260827-garage-photos';
+import {preparePhoto,photoForUpload} from './photo-input.js?v=20261221-united1';
+import { createImagePreviewController } from './image-upload.js?v=20260827-garage-photos';
 import { initScrollAffordance } from './scroll-affordance.js?v=20260907-mobile';
 import { createClubProfileViewer } from './member/club-profile.js?v=20261031-compose1';
 
@@ -92,30 +93,26 @@ async function authorizedFetchBlob(path,retry=true){
 }
 const galleryProfileViewer=createClubProfileViewer({apiBaseUrl:apiBase,apiRequest:authorizedFetch,apiRequestBlob:authorizedFetchBlob});
 
-async function compressImage(file,max=1800,quality=.82){
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('type');
-  if(file.size>12*1024*1024)throw new Error('size');
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader(),img=new Image();
-    reader.onerror=reject;reader.onload=()=>img.src=String(reader.result||'');
-    img.onload=()=>{
-      const scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
-      const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
-      canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('compress')),'image/jpeg',quality);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-let selectedUploadFiles=[];
+let selectedUploadFiles=[],selectionVersion=0,preparing=false;
 const uploadPreviewController=createImagePreviewController($('[data-upload-preview]'));
-function renderFilePreview(){
-  const input=$('[data-upload-input]'),preview=$('[data-upload-preview]'),count=$('[data-upload-count]');if(!input||!preview)return;
-  const selection=selectImageFiles(input.files,{maxFiles:8});selectedUploadFiles=selection.files;uploadPreviewController.render(selectedUploadFiles);if(count)count.textContent=`${selectedUploadFiles.length} / 8 vybráno`;
-  if(selection.tooLarge)setUploadStatus('Každá fotka může mít nejvýše 12 MB.','error');
-  else if(selection.invalidType)setUploadStatus('Podporujeme JPG, PNG a WEBP.','error');
-  else if(selection.truncated)setUploadStatus('Najednou můžeš nahrát maximálně 8 fotek.','info');
+async function renderFilePreview(){
+  const input=$('[data-upload-input]'),preview=$('[data-upload-preview]'),count=$('[data-upload-count]');
+  if(!input||!preview)return;
+  const version=++selectionVersion,files=Array.from(input.files),errors=[];
+  preparing=true;selectedUploadFiles=[];uploadPreviewController.clear();
+  if(count)count.textContent='Připravuji fotky…';
+  for(const file of files.slice(0,8)){
+    try{
+      const photo=await preparePhoto(file);
+      if(version!==selectionVersion)return;
+      selectedUploadFiles.push(photo);
+    }catch(error){errors.push(error.message)}
+    if(version!==selectionVersion)return;
+  }
+  preparing=false;
+  uploadPreviewController.render(selectedUploadFiles);
+  if(count)count.textContent=selectedUploadFiles.length+' / 8 vybráno';
+  setUploadStatus(errors[0]||(files.length>8?'Najednou můžeš nahrát maximálně 8 fotek.':''),errors.length?'error':'info');
 }
 
 function renderApprovedGallery(){
@@ -178,6 +175,7 @@ dropzone?.addEventListener('drop',event=>{
 
 form?.addEventListener('submit',async event=>{
   event.preventDefault();if(!currentUser)return setUploadStatus('Nejdřív se přihlas do Můj United.','error');
+  if(preparing)return setUploadStatus('Počkej na dokončení přípravy fotek.','info');
   if(!form.reportValidity())return;
   const files=[...selectedUploadFiles],caption=String(new FormData(form).get('caption')||'').trim(),submit=$('[data-upload-submit]');
   if(!files.length)return setUploadStatus('Vyber alespoň jednu fotografii.','error');
@@ -185,14 +183,14 @@ form?.addEventListener('submit',async event=>{
   try{
     for(let i=0;i<files.length;i++){
       setUploadStatus(`Optimalizuji a nahrávám ${i+1} / ${files.length}…`,'info');
-      const blob=await compressImage(files[i]);
+      const blob=await photoForUpload(files[i]);
       const fd=new FormData();fd.append('file',blob,`${files[i].name.replace(/\.[^.]+$/,'')||'united'}.jpg`);fd.append('caption',caption);
       await authorizedFetch('/api/gallery/submissions',{method:'POST',body:fd});
     }
     form.reset();selectedUploadFiles=[];uploadPreviewController.clear();const count=$('[data-upload-count]');if(count)count.textContent='0 / 8 vybráno';setUploadStatus('Hotovo. Fotky jsou na serveru a čekají na schválení United týmem.','success');
   }catch(error){
     console.error('Gallery upload failed',error);
-    const msg=error.message==='type'?'Podporujeme JPG, PNG a WEBP.':error.message==='size'?'Jeden ze souborů je větší než 12 MB.':error.status===429?'Dnešní limit nahrávání byl dosažen.':'Upload se nepodařil. Zkus to znovu.';
+    const msg=error.status===429?'Dnešní limit nahrávání byl dosažen.':'Upload se nepodařil. Zkus to znovu.';
     setUploadStatus(msg,'error');
   }finally{submit.disabled=false;setAuthState()}
 });

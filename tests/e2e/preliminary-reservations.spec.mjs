@@ -33,7 +33,7 @@ for(const width of [1440,390])test(`PLAN shared modal saves without a car and su
 
  const modal=page.locator('[data-member-planner-modal]'),form=modal.locator('[data-reservation-form]'),submit=form.locator('[data-reservation-submit]');
  await expect(page.locator('[data-reservation-status-card], .reservation-status-card')).toContainText('Zatím přijímáme předběžné registrace.');await expect(page.locator('[data-preliminary-detail]')).toBeVisible();await page.locator('[data-member-plan-open]').click();await expect(modal).toBeVisible();
- await expect(modal.locator('[data-member-planner-title]')).toHaveText('Registruj se na United');await expect(modal).not.toContainText('WEEKEND PLANNER');await expect(modal.getByRole('button',{name:'Zavřít',exact:true})).toBeVisible();
+ await expect(modal.locator('[data-member-planner-title]')).toHaveText('Registrace na sraz');await expect(modal).not.toContainText('WEEKEND PLANNER');await expect(modal.getByRole('button',{name:'Zavřít',exact:true})).toBeVisible();
  await expect(submit).toContainText('Uložit předběžnou registraci');await expect(form.locator('[name="carId"]')).toHaveValue('');
  const plannerCar=modal.locator('[data-car-select]'),add=modal.locator('[data-member-planner-add-car]');
  await expect(plannerCar).toBeHidden();await expect(add).toBeVisible();await expect(modal.locator('[data-car-later]')).toBeVisible();

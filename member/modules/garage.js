@@ -1,5 +1,6 @@
-import { createImagePreviewController, selectImageFiles } from '../../image-upload.js?v=20260827-garage-photos';
-import { compressImageBlob, IMAGE_ERROR_MESSAGE } from '../media.js?v=20260928-flow1';
+import { createImagePreviewController } from '../../image-upload.js?v=20260827-garage-photos';
+import {preparePhoto,photoForUpload} from '../../photo-input.js?v=20261221-united1';
+import { IMAGE_ERROR_MESSAGE } from '../media.js?v=20260928-flow1';
 import { $, $$, esc, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 
 export function createMemberGarage({
@@ -19,7 +20,7 @@ export function createMemberGarage({
 }){
   const carPhotoObjectUrls=new Map(),carPhotoObjectUrlRequests=new Map();
   const carModal=$('[data-car-modal]'),carForm=$('[data-car-form]'),carPhotoInput=$('[data-car-photo-input]');
-  let carPhotoRequestGeneration=0,editingCarId='',selectedCarPhoto=null,returnToReservationAfterCar=false,returnToPlannerAfterCar=false,carPhotoPreview=null,bound=false;
+  let selectionVersion=0,preparing=false,carPhotoRequestGeneration=0,editingCarId='',selectedCarPhoto=null,returnToReservationAfterCar=false,returnToPlannerAfterCar=false,carPhotoPreview=null,bound=false;
   let carSelectionTarget=null;
 
   function clearCarPhotoObjectUrls(){carPhotoRequestGeneration+=1;for(const url of carPhotoObjectUrls.values())URL.revokeObjectURL(url);carPhotoObjectUrls.clear();carPhotoObjectUrlRequests.clear()}
@@ -69,11 +70,11 @@ export function createMemberGarage({
   function syncCarPhotoSelection(){
     const action=$('[data-car-photo-action]'),name=$('[data-car-photo-name]'),clear=$('[data-car-photo-clear]'),current=$('[data-car-current-photo]');
     if(action)action.textContent=selectedCarPhoto?'Změnit fotku':editingCarId&&current&&!current.hidden?'Změnit fotku':'Vybrat fotku';
-    if(name)name.textContent=selectedCarPhoto?selectedCarPhoto.name:'JPG, PNG nebo WEBP · max. 12 MB';
+    if(name)name.textContent=selectedCarPhoto?selectedCarPhoto.name:'JPG, PNG, WebP nebo HEIC · max. 50 MiB';
     if(clear)clear.hidden=!selectedCarPhoto;
     if(current)current.hidden=Boolean(selectedCarPhoto)||!current.dataset.available;
   }
-  function clearSelectedCarPhoto(){selectedCarPhoto=null;if(carPhotoInput)carPhotoInput.value='';carPhotoPreview?.clear();syncCarPhotoSelection()}
+  function clearSelectedCarPhoto(){selectionVersion++;preparing=false;selectedCarPhoto=null;if(carPhotoInput)carPhotoInput.value='';carPhotoPreview?.clear();syncCarPhotoSelection()}
   function fitCarViewport(){
     if(!carModal)return;const viewport=window.visualViewport;carModal.style.setProperty('--car-viewport-height',`${viewport?.height||innerHeight}px`);carModal.style.setProperty('--car-viewport-top',`${viewport?.offsetTop||0}px`);
   }
@@ -110,20 +111,33 @@ export function createMemberGarage({
     });
     $$('[data-preliminary-add-car],[data-member-planner-add-car]').forEach(button=>button.addEventListener('click',openCarForReservation));
     $$('[data-close-car]').forEach(button=>button.addEventListener('click',closeCarModal));
-    carPhotoInput?.addEventListener('change',()=>{
-      const selection=selectImageFiles(carPhotoInput.files,{maxFiles:1});
-      if(selection.invalidType||selection.tooLarge){carPhotoInput.value='';selectedCarPhoto=null;carPhotoPreview.clear();syncCarPhotoSelection();return toast(selection.tooLarge?'Fotka může mít nejvýše 12 MB.':'Vyber JPG, PNG nebo WebP.')}
-      selectedCarPhoto=selection.files[0]||null;carPhotoPreview.render(selection.files);syncCarPhotoSelection();
+    carPhotoInput?.addEventListener('change',async()=>{
+      const file=carPhotoInput.files[0],version=++selectionVersion;
+      selectedCarPhoto=null;carPhotoPreview.clear();syncCarPhotoSelection();
+      if(!file){preparing=false;return}
+      preparing=true;
+      const label=$('[data-car-photo-name]',carForm);
+      if(label)label.textContent='Připravuji fotku…';
+      try{
+        const prepared=await preparePhoto(file);
+        if(version!==selectionVersion)return;
+        selectedCarPhoto=prepared;carPhotoPreview.render([prepared]);
+      }catch(error){
+        if(version===selectionVersion){carPhotoInput.value='';toast(error.message)}
+      }finally{
+        if(version===selectionVersion){preparing=false;syncCarPhotoSelection()}
+      }
     });
     $('[data-car-photo-clear]')?.addEventListener('click',clearSelectedCarPhoto);
     carForm?.addEventListener('submit',async event=>{
       event.preventDefault();
       if(!getCurrentUser())return toast('Nejdřív se přihlas.');
+      if(preparing)return toast('Počkej na dokončení přípravy fotky.');
       const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form),file=selectedCarPhoto,carId=editingCarId,actor=getCurrentUser();
       if(button.disabled)return;
       setButtonBusy(button,true,'Ukládám auto…');
       try{
-        const blob=file?await compressImageBlob(file,1800,.82):null,payload={nickname:fd.get('nickname'),body:fd.get('body'),model:fd.get('model'),year:fd.get('year'),color:fd.get('color'),primary:fd.get('primary')==='on',preservePrimary:returnToReservationAfterCar};
+        const blob=file?await photoForUpload(file):null,payload={nickname:fd.get('nickname'),body:fd.get('body'),model:fd.get('model'),year:fd.get('year'),color:fd.get('color'),primary:fd.get('primary')==='on',preservePrimary:returnToReservationAfterCar};
         if(getCurrentUser()!==actor)return;
         let savedCarId=carId;
         if(carId)await apiRequest(`/api/cars/${encodeURIComponent(carId)}`,{method:'PUT',body:payload});

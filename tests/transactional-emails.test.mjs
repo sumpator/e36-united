@@ -141,7 +141,7 @@ test('Firebase verification uses the existing SDK only once for a newly created 
 test('transactional migration preserves populated predecessor and never backfills messages',()=>{
  const migration=readFileSync(new URL('../db/migrations/2026-10-23-transactional-emails.sql',import.meta.url),'utf8'),schema=readFileSync(new URL('../db/schema.sql',import.meta.url),'utf8');assert.ok(schema.includes(migration.trim()));
  const db=new DatabaseSync(':memory:');try{
-  db.exec(schema.replace(migration.trim(),''));db.exec("INSERT INTO members(id,member_code,email,name) VALUES('m','M','m@example.invalid','Fixture'); INSERT INTO events(id,year,title) VALUES('e',2026,'Fixture'); INSERT INTO reservations(id,member_id,event_id,amount_paid_czk) VALUES('r','m','e',500)");
+  db.exec(schema.replace(readFileSync(new URL('../db/migrations/2026-12-21-member-verification-history.sql',import.meta.url),'utf8').trim(),'').replace(migration.trim(),''));db.exec("INSERT INTO members(id,member_code,email,name) VALUES('m','M','m@example.invalid','Fixture'); INSERT INTO events(id,year,title) VALUES('e',2026,'Fixture'); INSERT INTO reservations(id,member_id,event_id,amount_paid_czk) VALUES('r','m','e',500)");
   const before=db.prepare('SELECT * FROM reservations').all();db.exec(migration);
   assert.deepEqual(db.prepare('SELECT * FROM reservations').all(),before);assert.equal(db.prepare('SELECT COUNT(*) n FROM email_outbox').get().n,0);assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE 'email_%'").get().n,19);

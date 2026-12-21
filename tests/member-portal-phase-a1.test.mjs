@@ -62,7 +62,7 @@ test('Member Card renders real profile identity and meaningful progress data', (
 test('Garage exposes one shared add/edit form and one profile-photo selector', () => {
   assert.match(js, /data-edit-car/);
   assert.match(js, /openCarModal\(car\)/);
-  assert.match(js, /selectedCarPhoto=selection\.files\[0\]\|\|null/);
+  assert.match(js, /const file=carPhotoInput\.files\[0\][\s\S]*const prepared=await preparePhoto\(file\)[\s\S]*selectedCarPhoto=prepared;carPhotoPreview\.render\(\[prepared\]\)/);
   assert.match(js, /method:carId\?'PUT':'POST'/);
   assert.equal((html.match(/data-car-form=""/g)||[]).length,1);
   assert.doesNotMatch(html, /Profilová fotka[^<]*max 3|name="photos"[^>]*multiple/);

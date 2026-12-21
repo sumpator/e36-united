@@ -30,7 +30,7 @@ test('next United displays configured range and optional venue; no fallback fill
   await expect(page.locator('[data-next-event-date]')).toHaveText('13.–15. srpna 2037');await expect(page.locator('[data-next-event-venue]')).toHaveText('Test kemp');
   const date = page.locator('[data-next-event]');
   const actions = page.locator('.home-hero-copy .hero-actions');
-  const register = actions.getByRole('link', {name:'Registrovat se', exact:true});
+  const register = actions.getByRole('link', {name:'Registrovat se na sraz', exact:true});
   await expect(register).toHaveAttribute('href', '#planer');
   for (const width of [390, 1366]) {
     await page.setViewportSize({width, height:844});

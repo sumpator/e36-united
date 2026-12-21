@@ -1,7 +1,5 @@
-import { compressImageBlob } from './member/media.js?v=20260928-flow1';
-import { IMAGE_UPLOAD_TYPES } from './image-upload.js?v=20260827-garage-photos';
-import { validatePhotoInput, PHOTO_INPUT_MAX_BYTES, PHOTO_OUTPUT_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_MAX_EDGE } from './photo-limits.js?v=20260928-flow1';
-
+import {preparePhoto,photoForUpload,supportsPhoto} from './photo-input.js?v=20261221-united1';
+import {PHOTO_INPUT_MAX_BYTES} from './photo-limits.js?v=20260928-flow1';
 // One queue per editor. Successful items are receipts, never part of a retry.
 export function createPhotoBatch({maxFiles=8,items=[],onChange=()=>{},onNotice=()=>{}}={}){
   let running=false,generation=0;
@@ -9,14 +7,14 @@ export function createPhotoBatch({maxFiles=8,items=[],onChange=()=>{},onNotice=(
   function add(files){
     if(running)return;
     for(const file of Array.from(files||[])){
-      if(!IMAGE_UPLOAD_TYPES.includes(file.type)){onNotice(`${file.name}: podporujeme JPG, PNG a WebP. HEIC nejdřív ulož jako JPG.`);continue}
+      if(!supportsPhoto(file)){onNotice(`${file.name}: podporujeme JPG, PNG, WebP a HEIC.`);continue}
       if(!file.size||file.size>PHOTO_INPUT_MAX_BYTES){onNotice(`${file.name}: vstupní soubor musí mít 1 B až 50 MiB.`);continue}
       if(items.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified))continue;
       if(items.filter(item=>item.status!=='uploaded').length>=maxFiles){onNotice(`Najednou můžeš připravit nejvýše ${maxFiles} fotografií.`);break}
       const item={id:crypto.randomUUID(),file,url:'',status:'ready',error:'',receipt:null};
       items.push(item);
-      item.validation=validatePhotoInput(file).then(()=>{
-        if(items.includes(item)){item.url=URL.createObjectURL(file);emit()}
+      item.validation=preparePhoto(file).then(prepared=>{
+        if(items.includes(item)){item.prepared=prepared;item.url=URL.createObjectURL(prepared);emit()}
         return null;
       }).catch(error=>{if(items.includes(item)){item.status='error';item.error=error.message;emit()}return error});
     }
@@ -34,8 +32,7 @@ export function createPhotoBatch({maxFiles=8,items=[],onChange=()=>{},onNotice=(
         try{
           const invalid=await item.validation;if(invalid)throw invalid;
           if(epoch!==generation)break;
-          item.blob ||= await compressImageBlob(item.file,1800,.82,{maxInputBytes:PHOTO_INPUT_MAX_BYTES,maxPixels:PHOTO_MAX_PIXELS,maxEdge:PHOTO_MAX_EDGE});
-          if(item.blob.size>PHOTO_OUTPUT_MAX_BYTES)throw new Error('Fotografii se nepodařilo zmenšit pod 8 MiB.');
+          item.blob ||= await photoForUpload(item.prepared);
           if(epoch!==generation)break;
           item.status='uploading';emit();
           const receipt=await upload(item.blob,item);

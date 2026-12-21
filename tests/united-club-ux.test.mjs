@@ -36,7 +36,9 @@ test('member history editor only lists concluded server events and locks approve
   assert.match(memberJs,/Schválenou účast nelze odebrat/);
   assert.match(memberJs,/attendanceApproved:true/);
   assert.match(memberJs,/apiRequestForm\('\/api\/history\/claims'/);
-  assert.match(memberJs,/maxFiles:4,maxBytes:8\*1024\*1024/);
+  assert.match(memberJs,/if\(files.length>4\)throw/);
+  assert.match(memberJs,/await prepareEvidence\(file\)/);
+  assert.match(readFileSync(new URL('../photo-input.js',import.meta.url),'utf8'),/input.size<=PHOTO_OUTPUT_MAX_BYTES[\s\S]*await photoForUpload\(input\)/);
   assert.match(memberJs,/apiRequestBlob\(`\/api\/history\/evidence\//);
   assert.match(memberJs,/data-history-complete/);
   assert.match(memberJs,/historyCompletedAt/);
@@ -46,9 +48,9 @@ test('focused history claim immediately collects evidence without an attendance 
   const claimForm=memberJs.slice(memberJs.indexOf('function historyClaimForm'),memberJs.indexOf('function closeHistoryCategoryField'));
   const submit=memberJs.slice(memberJs.indexOf('async function submitHistoryEditorForm'),memberJs.indexOf('function openHistoryEditor'));
   assert.doesNotMatch(claimForm,/Byl\/a jsem tam|data-history-attended-toggle|name="attended"/);
-  assert.match(claimForm,/DOLOŽ SVOJI ÚČAST/);
-  assert.match(claimForm,/Nahraj důkaz účasti/);
-  assert.match(claimForm,/případně doplň Show/);
+  assert.match(claimForm,/ÚČAST NA SRAZU/);
+  assert.match(claimForm,/Pro ověření účasti nahraj fotku/);
+  assert.match(claimForm,/Můžeš doplnit i Show/);
   assert.match(claimForm,/data-history-claim-fields=""/);
   assert.doesNotMatch(claimForm,/data-history-claim-fields="" hidden/);
   assert.match(memberJs,/renderHistoryEditor\(eventId,eventId\?'view':''\)/);

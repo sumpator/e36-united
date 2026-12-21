@@ -1,5 +1,5 @@
 import { createLiveHistory } from '../../live-history.js?v=20260930-flow2';
-import { createPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
+import { createPhotoBatch } from '../../photo-batch.js?v=20261221-united1';
 import {memberQrMarkup} from '../../member-qr-renderer.js?v=20260923-live6';
 import { $, $$, esc, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 

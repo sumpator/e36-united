@@ -12,7 +12,7 @@ test('account menu login after logout stays in the account instead of returning 
  page.on('console',message=>{if(message.text().startsWith('ACCOUNT_RENDERED '))renders.push(message.text().slice(17))});
  await page.addInitScript(()=>{let shown=false;new MutationObserver(()=>{const app=document.querySelector('[data-app-view]');if(!shown&&app&&!app.hidden&&document.body?.classList.contains('member-authenticated')){shown=true;console.debug('ACCOUNT_RENDERED '+location.href)}}).observe(document,{subtree:true,childList:true,attributes:true})});
  await page.goto('/member.html?section=account');await expect(page.locator('[data-member-panel=account]')).toBeVisible();await page.locator('.account-logout').click();await expect(page.locator('[data-auth-view]')).toBeVisible();
- await page.goto('/index.html');const entry=page.locator('.site-header .nav-links .nav-member');await expect(entry).toHaveText(/Registrovat se|Přihlásit se/);const label=await entry.innerText();await entry.click();await expect(page.locator('[data-auth-view]')).toBeVisible();
+ await page.goto('/index.html');const entry=page.locator('.site-header .nav-links .nav-member');await expect(entry).toHaveText(/Založit účet|Přihlásit se/);const label=await entry.innerText();await entry.click();await expect(page.locator('[data-auth-view]')).toBeVisible();
  const register=page.locator('[data-auth-form=register]');if(await register.isVisible())await register.locator('[data-auth-switch=login]').click();const login=page.locator('[data-auth-form=login]');await expect(login).toBeVisible();
  await login.locator('[name=email]').fill('isolated@example.test');await login.locator('[name=password]').fill('isolated-password');await login.locator('[type=submit]').click();
  await expect.poll(()=>renders.length).toBeGreaterThan(1);
@@ -29,9 +29,9 @@ test('an authenticated visitor who logs out gets the returning-member login entr
 for(const authenticated of [false,true])for(const path of ['/index.html','/o-nas.html','/galerie.html','/merch.html','/member.html'])test(`Account entry ${path} authenticated=${authenticated}`,async({page})=>{
  const observations=await prepareE2ePage(page,{authenticated});await page.setViewportSize({width:390,height:844});await page.goto(path);
  const links=page.locator('.site-header .nav-member');await expect(links).not.toHaveCount(0);
- await expect(links.nth(0)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await expect(links.nth(0)).toHaveText(authenticated?'Můj United účet':'Založit účet');
  if(!authenticated){await expect(links.nth(0)).toHaveAttribute('href',/mode=register/);}
- await page.reload();await expect(links.nth(0)).toHaveText(authenticated?'Můj United účet':'Registrovat se');
+ await page.reload();await expect(links.nth(0)).toHaveText(authenticated?'Můj United účet':'Založit účet');
  expectNoUnexpectedClientErrors(observations);
 });
 test('Overview prioritizes reservation over points and keeps details accessible',async({page})=>{
@@ -77,7 +77,7 @@ test('a remembered LIVE session cannot override an explicit member section after
 });
 
 test('clean visitor follows the account menu to registration and can explicitly choose login',async({page})=>{
- const o=await prepareE2ePage(page);await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Registrovat se');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();
+ const o=await prepareE2ePage(page);await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Založit účet');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();
  await page.locator('[data-auth-form=register] [data-auth-switch=login]').click();await submitAccountForm(page);await expectCompletedAccount(page);expect(await page.evaluate(key=>localStorage.getItem(key),usedAccountKey)).toBe('1');expectNoUnexpectedClientErrors(o);
 });
 
@@ -88,7 +88,7 @@ test('successful account use survives logout and homepage reload, while registra
 });
 
 for(const path of ['/o-nas.html','/galerie.html','/merch.html'])test(`public account entry ${path} completes in the account`,async({page})=>{
- const o=await prepareE2ePage(page);await page.goto(path);await expect(mainAccountLink(page)).toHaveText('Registrovat se');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();await page.locator('[data-auth-form=register] [data-auth-switch=login]').click();await submitAccountForm(page);await expectCompletedAccount(page);expectNoUnexpectedClientErrors(o);
+ const o=await prepareE2ePage(page);await page.goto(path);await expect(mainAccountLink(page)).toHaveText('Založit účet');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();await page.locator('[data-auth-form=register] [data-auth-switch=login]').click();await submitAccountForm(page);await expectCompletedAccount(page);expectNoUnexpectedClientErrors(o);
 });
 
 for(const section of ['garage','account'])test(`direct ${section} link survives login and reload`,async({page})=>{
@@ -129,8 +129,8 @@ for(const action of ['stay','section','logout'])test(`late optional Club and pho
 
 test('blocked browser storage keeps explicit forms usable without pretending to remember a returning account',async({page})=>{
  const o=await prepareE2ePage(page,{authMemoryOnly:true});await page.addInitScript(()=>{for(const method of ['getItem','setItem','removeItem'])Storage.prototype[method]=function(){throw new DOMException('Controlled storage denial','SecurityError')}});
- await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Registrovat se');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();await page.locator('[data-auth-form=register] [data-auth-switch=login]').click();await submitAccountForm(page);await expectCompletedAccount(page);await expect(page.locator('[data-memory-session-notice]')).toBeVisible();
- await page.locator('.member-sidebar-logout').click();await expect(page.locator('[data-auth-view]')).toBeVisible();await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Registrovat se');expectNoUnexpectedClientErrors(o);
+ await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Založit účet');await mainAccountLink(page).click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();await page.locator('[data-auth-form=register] [data-auth-switch=login]').click();await submitAccountForm(page);await expectCompletedAccount(page);await expect(page.locator('[data-memory-session-notice]')).toBeVisible();
+ await page.locator('.member-sidebar-logout').click();await expect(page.locator('[data-auth-view]')).toBeVisible();await page.goto('/index.html');await expect(mainAccountLink(page)).toHaveText('Založit účet');expectNoUnexpectedClientErrors(o);
 });
 
 test('memory session returns truthfully to login after reload and retains its nonidentifying account marker',async({page})=>{
@@ -198,7 +198,7 @@ test('a late Planner promotion cannot restore the previous account after logout 
 
 
 test('successful memory-only account use updates another tab without replacing its registration form',async({page,context})=>{
- const first=await prepareE2ePage(page,{authMemoryOnly:true});await page.goto('/member.html?mode=register');const register=page.locator('[data-auth-form=register]');await expect(register).toBeVisible();await register.locator('[name=name]').fill('Unsent registration');await expect(page.locator('.site-header .nav-member')).toHaveText('Registrovat se');
+ const first=await prepareE2ePage(page,{authMemoryOnly:true});await page.goto('/member.html?mode=register');const register=page.locator('[data-auth-form=register]');await expect(register).toBeVisible();await register.locator('[name=name]').fill('Unsent registration');await expect(page.locator('.site-header .nav-member')).toHaveText('Založit účet');
  const other=await context.newPage();try{
   const second=await prepareE2ePage(other,{authMemoryOnly:true});await other.goto('/member.html?mode=login');await submitAccountForm(other);await expectCompletedAccount(other);await expect(other.locator('[data-memory-session-notice]')).toBeVisible();
   await expect(page.locator('.site-header .nav-member')).toHaveText('Přihlásit se');await expect(register).toBeVisible();await expect(register.locator('[name=name]')).toHaveValue('Unsent registration');await expect(page.locator('[data-auth-form=login]')).toBeHidden();expect(await page.evaluate(key=>localStorage.getItem(key),usedAccountKey)).toBe('1');expect(first.profileWrites).toEqual([]);expect(second.profileWrites).toEqual([]);expectNoUnexpectedClientErrors(first);expectNoUnexpectedClientErrors(second);
@@ -262,7 +262,7 @@ for (const width of [390, 1440]) {
       await expect(checkbox).toBeChecked({checked});
       for (const [name,value] of Object.entries(fields)) await expect(form.locator('[name='+name+']')).toHaveValue(value);
     }
-    await form.getByRole('button',{name:/Založit United ID/}).click();
+    await form.getByRole('button',{name:/Založit účet/}).click();
     await expect(page.locator('[data-member-panel="account"]')).toBeVisible();
     expectNoUnexpectedClientErrors(observations);
   });

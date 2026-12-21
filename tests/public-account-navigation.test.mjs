@@ -15,7 +15,7 @@ test('all account menu clones reflect the resolved state and use the account int
  const root=linksRoot();
  for(const [state,label,mode,busy] of [
   [{status:'loading',knownAccount:true},'Účet',null,true],
-  [{status:'anonymous',knownAccount:false},'Registrovat se','register',false],
+  [{status:'anonymous',knownAccount:false},'Založit účet','register',false],
   [{status:'anonymous',knownAccount:true},'Přihlásit se','login',false],
   [{status:'authenticated',authenticated:true,knownAccount:true},'Můj United účet',null,false],
   [{status:'error',authenticated:true,knownAccount:false},'Můj United účet',null,false],
@@ -33,7 +33,7 @@ test('a marker storage event refreshes cached public navigation without treating
  const before=states.length;storage.values.set(ACCOUNT_USED_KEY,'1');storageEvent(eventTarget,'unrelated-key',storage);assert.equal(states.length,before);
  storageEvent(eventTarget,ACCOUNT_USED_KEY,storage);assert.equal(states.at(-1).knownAccount,true);assert.equal(states.at(-1).status,'anonymous');assert.equal(states.at(-1).authenticated,false);assert.equal(fetches,0);
  const root=linksRoot();renderAccountLinks(states.at(-1),root);assert.equal(root.links[1].textContent,'Přihlásit se');
- storage.values.clear();storageEvent(eventTarget,null,storage);assert.equal(states.at(-1).knownAccount,false);renderAccountLinks(states.at(-1),root);assert.equal(root.links[1].textContent,'Registrovat se');
+ storage.values.clear();storageEvent(eventTarget,null,storage);assert.equal(states.at(-1).knownAccount,false);renderAccountLinks(states.at(-1),root);assert.equal(root.links[1].textContent,'Založit účet');
  const finalCount=states.length;controller.stop();controller.stop();storage.values.set(ACCOUNT_USED_KEY,'1');storageEvent(eventTarget,ACCOUNT_USED_KEY,storage);notify({status:'authenticated',user:{getIdToken:()=>{throw new Error('Stopped service must not read a token')}}});assert.equal(states.length,finalCount);assert.equal(stops,1);assert.equal(fetches,0);
 });
 
@@ -58,5 +58,5 @@ test('a marker event during a slow read cannot start another request or revive a
 test('unavailable account-marker storage falls back safely and unrelated storage areas are ignored',()=>{
  const storage={getItem(){throw new DOMException('Denied','SecurityError')}},eventTarget=new EventTarget(),states=[];let notify;
  const controller=initPublicMemberState({config:{},apiBaseUrl:'https://local.test',storage,eventTarget,onStateChange:state=>states.push(state),authFactory:options=>{notify=options.onStateChange;return{stop(){}}},fetchImpl:()=>{throw new Error('No API request expected')}});
- notify({status:'anonymous'});assert.equal(states.at(-1).knownAccount,false);const before=states.length;storageEvent(eventTarget,ACCOUNT_USED_KEY,{});assert.equal(states.length,before);storageEvent(eventTarget,ACCOUNT_USED_KEY,storage);assert.equal(states.at(-1).knownAccount,false);const root=linksRoot();renderAccountLinks(states.at(-1),root);assert.equal(root.links[1].textContent,'Registrovat se');controller.stop();
+ notify({status:'anonymous'});assert.equal(states.at(-1).knownAccount,false);const before=states.length;storageEvent(eventTarget,ACCOUNT_USED_KEY,{});assert.equal(states.length,before);storageEvent(eventTarget,ACCOUNT_USED_KEY,storage);assert.equal(states.at(-1).knownAccount,false);const root=linksRoot();renderAccountLinks(states.at(-1),root);assert.equal(root.links[1].textContent,'Založit účet');controller.stop();
 });

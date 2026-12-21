@@ -23,7 +23,7 @@ document.addEventListener('click',event=>{if(event.target.closest('.nav-member')
 qsa('.nav-cta').forEach(cta=>{cta.hidden=true});
 void (async()=>{
 try{
-const [{firebaseConfig,portalConfig},memberStateModule]=await Promise.all([import('./firebase-config.js?v=20260823-auth2'),import('./public-member-state.js?v=20261125-stay1')]);
+const [{firebaseConfig,portalConfig},memberStateModule]=await Promise.all([import('./firebase-config.js?v=20260823-auth2'),import('./public-member-state.js?v=20261221-united1')]);
 const {initPublicMemberState}=memberStateModule;renderAccountLinks=memberStateModule.renderAccountLinks;renderPublicAuthStatus=memberStateModule.renderPublicAuthStatus;
 publicMemberController=initPublicMemberState({config:firebaseConfig,apiBaseUrl:portalConfig.apiBaseUrl,onStateChange:publishPublicMemberState});
 }catch(error){publishPublicMemberState({status:'error',authenticated:false,showJoinCta:false,error});console.debug('Public member state unavailable; join CTA remains hidden.')}
@@ -1041,7 +1041,7 @@ function showEventOffer(event,helper){
     ics.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar.ics);ics.download=event.id+'.ics';
   }else{ googleCalendar.removeAttribute('href');ics.removeAttribute('href'); }
   if(open){
-    qs('.planner-intro-v8 .section-title',planner).textContent=event.registrationOpen?'Registruj se na United':'Předběžná registrace';
+    qs('.planner-intro-v8 .section-title',planner).textContent=event.registrationOpen?'Registrace na sraz':'Předběžná registrace';
     qs('.planner-intro-v8 .section-lead',planner).textContent=helper.nextEventPresentation(event).dateLabel+' · '+(event.registrationOpen?'Vyber pobyt a zkontroluj cenu před odesláním.':'Ulož si nezávazný plán. Kapacitu ubytování tím nezískáš.');
   }
   return open;

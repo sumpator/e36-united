@@ -69,7 +69,7 @@ test('member navigation, milestones, account QR and compact layouts',async({page
 });
 test('public mobile menu, sign-in return and light Planner choices',async({page})=>{
  const errors=await setup(page);await page.setViewportSize({width:390,height:844});await page.goto('/index.html#planer');
- await expect(page.locator('.mobile-auth-link')).toHaveText('Registrovat se');await page.locator('.menu-btn').click();await expect(page.locator('.united-mobile-menu')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.menu-btn')).toBeFocused();
+ await expect(page.locator('.mobile-auth-link')).toHaveText('Založit účet');await page.locator('.menu-btn').click();await expect(page.locator('.united-mobile-menu')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.menu-btn')).toBeFocused();
  await page.locator('.mobile-auth-link').click();await expect(page.locator('[data-auth-form=register]')).toBeVisible();await page.locator('[data-auth-switch=login]').click();await expect(page.locator('[data-auth-form=login]')).toBeVisible();await page.locator('[data-auth-form=login] [name=email]').fill('eva@example.test');await page.locator('[data-auth-form=login] [name=password]').fill('example-password');await page.locator('[data-auth-form=login] [type=submit]').click();
  // A generic account entry now completes on Přehled. Returning to the public
  // Planner is a voluntary navigation, not an implicit post-login redirect.

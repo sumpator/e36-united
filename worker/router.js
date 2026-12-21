@@ -19,6 +19,7 @@ import { json } from "./http/responses.js";
 import { routeAdminMailing } from "./domains/mailing/index.js";
 import {publicMailingImage} from './domains/mailing/media.js';
 import { getAdminFunnel, trackOnboarding, trackPlannerHandoff } from './domains/planner/funnel.js';
+import { saveAttendanceNote } from './domains/club/index.js';
 import { getAdminHistoryCounts } from './domains/club/history.js';
 import { handleSmtp2goWebhook } from './domains/mailing/tracking.js';
 import { getPreliminaryReservation, putPreliminaryReservation, cancelPreliminaryReservation, listAdminPreliminaryReservations, savePreliminarySettings } from './domains/reservations/preliminary.js';
@@ -36,6 +37,7 @@ const PROTECTED_MEMBER_EXACT_ROUTES = new Set([
   "GET /api/united-club",
   "GET /api/united-club/members",
   "GET /api/united-club/gallery-links",
+  "POST /api/history/note",
   "POST /api/history/claims",
   "POST /api/history/completed",
   "GET /api/planner-draft",
@@ -371,6 +373,7 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
     if(url.pathname==='/api/united-club/members'&&request.method==='GET')return await domain.getClubMembers(env,auth,url,origin);
     const clubMemberProfileMatch = url.pathname.match(/^\/api\/united-club\/members\/([^/]+)$/);
     if (clubMemberProfileMatch && request.method === 'GET') return await domain.getClubMemberProfile(env, auth, decodeURIComponent(clubMemberProfileMatch[1]), origin);
+    if (url.pathname === "/api/history/note" && request.method === "POST") return saveAttendanceNote(request,env,auth,origin);
     if (url.pathname === "/api/history/claims" && request.method === "POST") return await domain.submitHistoryClaim(request, env, auth, origin);
     if (url.pathname === "/api/history/completed" && request.method === "POST") return await domain.completeMemberHistory(env, auth, origin);
     const memberHistoryEvidenceMatch = url.pathname.match(/^\/api\/history\/evidence\/([^/]+)$/);
