@@ -12,6 +12,11 @@
   // Remove the one-time link before any SDK, subresource or navigation.
   const link = new URL(location.href);
   history.replaceState(null, '', location.pathname);
+  // Opening a second fragment link in the same tab is normally just a scroll.
+  // Reset the entire action, including any listeners bound to the previous code.
+  window.addEventListener('hashchange', () => {
+    if (location.hash) location.reload();
+  });
   document.addEventListener('DOMContentLoaded', async () => {
     try {
       if (self !== top) throw new Error();

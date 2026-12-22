@@ -62,6 +62,16 @@ test('expired link never displays success and offers settings',async({page})=>{
   await expect(page.getByRole('link')).toHaveAttribute('href','/member?section=account&mode=login');
   expect(await page.evaluate(()=>window.applied)).toEqual(0);
 });
+
+test('opening another mail in the same tab discards the previous success and code',async({page})=>{
+  await setup(page,'test');
+  await page.goto('/overeni#mode=verifyEmail&oobCode=test-code');
+  await expect(page.getByRole('heading')).toHaveText('E-mail je ověřený');
+  await page.goto('/overeni#mode=verifyEmail&oobCode=expired-test');
+  await expect(page.getByRole('heading')).toHaveText('Odkaz už neplatí');
+  await expect(page).toHaveURL(/\/overeni$/);
+  expect(await page.evaluate(()=>window.applied)).toEqual(0);
+});
 test('successful verification with a stale profile does not prompt a second verification',async({page})=>{
   await setup(page,'test',{sync:false});
   await page.goto('/overeni?mode=verifyEmail&oobCode=test-code');
