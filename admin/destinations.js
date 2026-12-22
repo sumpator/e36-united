@@ -15,7 +15,11 @@ export const primaryAdminTarget=(view,mode)=>view==='gallery'?(mode==='history'?
 export const DESTINATIONS=Object.freeze({
   members:{label:'Členové',view:'members',scope:'global'},
   reservations:{label:'Všechny registrace',view:'reservations'},
-  active:{label:'Aktivní registrace · pending + approved',view:'reservations',scope:'active'},
+  active:{label:'Aktivní registrace · čekající a schválené',view:'reservations',scope:'active'},
+  tents:{label:'Se stanem · platba v kempu',view:'reservations',scope:'tents'},
+  noLodging:{label:'Bez ubytování',view:'reservations',scope:'noLodging'},
+  plans:{label:'Rozpracované registrace a uložené plány',view:'reservations',scope:'plans'},
+  changes:{label:'Čekající změny a storna',view:'reservations',scope:'changes'},
   pending:{label:'Čekající registrace',view:'reservations',scope:'pending'},
   reservationApprovals:{label:'Rezervační schvalování',view:'reservations',scope:'approvals'},
   approved:{label:'Schválené registrace',view:'reservations',scope:'approved'},
@@ -58,8 +62,8 @@ export function destination(key,extra={}){
   if(!Object.hasOwn(DESTINATIONS,key))return null;const target=DESTINATIONS[key];
   return {...target,drill:cleanDrill({scope:target.scope,...extra})};
 }
-export function drillLabel(drill={}){
-  return [DESTINATIONS[drill.scope]?.label,drill.option?'Ubytování: '+drill.option:null,
+export function drillLabel(drill={},options=[]){
+  return [DESTINATIONS[drill.scope]?.label,drill.option?'Ubytování · '+(options.find(o=>o.id===drill.option)?.name||drill.option):null,
     drill.occupancy?VIEW_LABELS[drill.occupancy]||({pending:'Čekající poptávka',approved:'Potvrzené jednotky'})[drill.occupancy]:null,
     drill.attendance?({full_weekend:'Celý víkend',friday_only:'Pátek → Sobota',saturday_only:'Sobota',day_visit:'Na otočku'})[drill.attendance]:null,
     drill.sns?'Deklarovaný S&S zájem: '+drill.sns:null,

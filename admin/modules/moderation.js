@@ -1,5 +1,5 @@
-import { canonicalMemberLink } from '../member-detail.js?v=20261102-admin1';
-import {compactMemberIdentity,compactMemberPhoto,createCardMedia} from '../member-cards.js?v=20261014-admin1';
+import { canonicalMemberLink } from '../member-detail.js?v=20261222-admin1';
+import {compactMemberIdentity,compactMemberPhoto,createCardMedia} from '../member-cards.js?v=20261222-admin1';
 const historyCardMedia=createCardMedia();
 export function releaseHistoryCardMedia(){historyCardMedia.clear()}
 if(typeof window!=='undefined'){
@@ -7,12 +7,12 @@ if(typeof window!=='undefined'){
  window.addEventListener('admin:accesslost',()=>historyCardMedia.clear());
  window.addEventListener('admin:eventchanged',()=>historyCardMedia.clear());
 }
-import {listChanged,renderListPagination} from '../lists.js?v=20261103-adminfix1';
+import {listChanged,renderListPagination} from '../lists.js?v=20261222-admin1';
 import { adminCommand, editorProtected, forgetAdminEditor } from '../editors.js?v=20260930-arrivals2';
 import { apiMedia, apiRequest } from '../api.js?v=20260930-arrivals2';
-import { renderAttentionCounts } from './dashboard-events.js?v=20261103-adminfix1';
+import { renderAttentionCounts } from './dashboard-events.js?v=20261222-admin1';
 import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261103-adminfix1';
+import { setDenied } from '../shell.js?v=20261222-admin1';
 import { $, $$, escapeHtml, formatDate, galleryStatusLabel, numeric, photosLabel, recordsLabel, rememberSessionChoice, toast } from '../ui.js?v=20260924-merch2';
 
 const galleryFilterLabels={pending:'Žádosti',approved:'Schválené',rejected:'Zamítnuté',all:'Všechny'};
@@ -43,6 +43,7 @@ function galleryIdentity(item){const member=item.member||{};return member.nickna
 function galleryCard(item){
   const member=item.member||{};
   return `<article class="admin-gallery-card" data-gallery-id="${escapeHtml(item.id)}">
+    ${item.status==='pending'?`<button type="button" class="u-photo-pick" data-photo-pick aria-pressed="false" aria-label="Vybrat fotografii od ${escapeHtml(galleryIdentity(item))}">Vybrat</button>`:''}
     <button aria-label="Otevřít náhled fotografie od ${escapeHtml(galleryIdentity(item))}" class="admin-gallery-image" data-gallery-preview="${escapeHtml(item.id)}" type="button">
       <img alt="Fotografie od ${escapeHtml(galleryIdentity(item))}" data-gallery-media="${escapeHtml(item.id)}"/>
       <span>Otevřít náhled</span>
@@ -72,8 +73,20 @@ function renderGalleryList(){
   const neededIds=new Set(photos.map(item=>item.id));if(selectedGalleryId)neededIds.add(selectedGalleryId);pruneGalleryMedia(neededIds);
   $('[data-gallery-count]').textContent=`${photosLabel(photos.length)} z ${adminState.galleryPagination?.total??adminState.galleryItems.length}`;
   const list=$('[data-gallery-list]');
+  const context=[adminState.sessionGeneration,adminState.galleryPage,adminState.galleryFilter,adminState.queueMember].join('|');
+  if(context!==selectionKey){clearPhotoSelection();selectionKey=context}
+  for(const [id,revision] of selectedPhotos)if(!photos.some(v=>v.id===id&&v.status==='pending'&&v.revision===revision))selectedPhotos.delete(id);
+  $('[data-photo-tools]').hidden=!photos.some(i=>i.status==='pending')&&!photoBusy;
   if(!photos.length){list.innerHTML=`<div class="admin-empty">V záložce ${escapeHtml(galleryFilterLabels[adminState.galleryFilter].toLowerCase())} nejsou žádné fotografie.</div>`;return}
-  list.innerHTML=photos.map(galleryCard).join('');
+  const groups=new Map();
+  for(const item of photos){
+    const key=item.memberId||item.member?.id||'photo-'+item.id;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(item);
+  }
+  list.innerHTML=[...groups].map(([key,items])=>`<header class="u-photo-author u-actions"><b>${escapeHtml(galleryIdentity(items[0]))} · ${items.length}</b>
+    ${items.filter(item=>item.status==='pending').length>1?`<button type="button" class="admin-button" data-pick-author="${escapeHtml(key)}">Vybrat fotky autora</button>`:''}</header>${items.map(galleryCard).join('')}`).join('');
+  syncPhotoSelection();
   hydrateGalleryMedia(list);
 }
 export function renderGallery(payload){
@@ -204,7 +217,7 @@ function hydrateGalleryMedia(root=document){
 }
 function releaseGalleryMediaId(id){const url=galleryMediaUrls.get(id);if(url)URL.revokeObjectURL(url);galleryMediaUrls.delete(id);galleryMediaTokens.delete(id);galleryMediaPromises.delete(id)}
 function pruneGalleryMedia(neededIds){const knownIds=new Set([...galleryMediaUrls.keys(),...galleryMediaTokens.keys()]);knownIds.forEach(id=>{if(!neededIds.has(id))releaseGalleryMediaId(id)})}
-export function releaseGalleryMedia(){pruneGalleryMedia(new Set())}
+export function releaseGalleryMedia(){clearPhotoSelection();pruneGalleryMedia(new Set())}
 
 function renderGalleryLightbox(){
   const item=adminState.galleryItems.find(photo=>photo.id===selectedGalleryId);
@@ -262,3 +275,70 @@ export function setHistorySearch(value){adminState.historySearch=value;rememberH
 export function setHistoryYear(value){adminState.historyYear=value;rememberHistoryFilters();refreshHistoryClaims(1)}
 export function setHistoryClaimType(value){adminState.historyClaimType=value;rememberHistoryFilters();refreshHistoryClaims(1)}
 export function hydrateOpenHistoryCard(target){const card=target.closest?.('details[data-history-id]');if(card?.open)hydrateHistoryEvidence(card)}
+
+// Selection is page-local, never applies to proof-of-attendance media.
+const selectedPhotos=new Map();
+let selectionKey='',photoBusy=false,photoGeneration=0;
+function clearPhotoSelection(){
+  selectedPhotos.clear();photoGeneration++;photoBusy=false;
+  const note=$('[data-photo-result]');if(note)note.textContent='';
+}
+function visiblePending(){
+  return $$('[data-gallery-list] [data-photo-pick]').map(button=>{
+    const card=button.closest('[data-gallery-id]'),item=adminState.galleryItems.find(i=>i.id===card.dataset.galleryId);
+    return {button,card,item};
+  }).filter(v=>v.item?.status==='pending');
+}
+function syncPhotoSelection(){
+  const rows=visiblePending();
+  for(const {button,item} of rows){
+    const picked=selectedPhotos.has(item.id);
+    button.setAttribute('aria-pressed',String(picked));button.textContent=picked?'✓ Vybráno':'Vybrat';
+  }
+  const action=$('[data-photos-approve]');
+  action.disabled=photoBusy||selectedPhotos.size===0;
+  action.textContent='Schválit vybrané · '+selectedPhotos.size;
+  $('[data-photos-all]').disabled=photoBusy;
+  $('[data-photos-all]').textContent=selectedPhotos.size===rows.length?'Zrušit výběr':'Vybrat tuto stránku';
+  $('[data-gallery-list]').inert=photoBusy;
+}
+async function approveSelected(){
+  const batch=[...selectedPhotos],current=photoGeneration;
+  if(!batch.length||!confirm('Zveřejnit vybrané fotografie v komunitní galerii? Počet fotografií: '+batch.length))return;
+  photoBusy=true;syncPhotoSelection();
+  const status=$('[data-photo-result]');
+  let done=0;
+  try{
+    for(const [id,revision] of batch){
+      if(current!==photoGeneration||adminState.galleryMode!=='community'||adminState.activeAdminView!=='gallery')break;
+      const row=visiblePending().find(v=>v.item.id===id);
+      if(!row||row.item.revision!==revision||!selectedPhotos.has(id))break;
+      status.textContent='Schvaluji '+(done+1)+' z '+batch.length+'…';
+      const result=await adminCommand('/api/admin/gallery/'+encodeURIComponent(id),{method:'PATCH',
+        editor:row.card,body:{status:'approved',reviewNote:row.item.reviewNote||''},submitted:{}});
+      if(current!==photoGeneration||result.operation?.entityId!==id)break;
+      selectedPhotos.delete(id);done++;
+    }
+    if(current===photoGeneration)status.textContent='Potvrzeno '+done+' z '+batch.length+(done<batch.length?'. Výběr se změnil. Zkontroluj zbývající fotky.':'.');
+  }catch(error){if(current===photoGeneration)status.textContent='Potvrzeno '+done+' z '+batch.length+'. '+error.message}
+  finally{
+    if(current===photoGeneration){
+      photoBusy=false;syncPhotoSelection();window.dispatchEvent(new Event('admin:invalidate'));
+    }
+  }
+}
+if(typeof window!=='undefined'){
+  for(const name of ['admin:accesslost','admin:viewchange','admin:eventchanged'])window.addEventListener(name,()=>{
+    clearPhotoSelection();if($('[data-photo-tools]'))syncPhotoSelection();
+  });
+  document.addEventListener('click',e=>{
+    const action=e.target.closest('[data-photo-pick],[data-pick-author],[data-photos-all],[data-photos-approve]');
+    if(!action||photoBusy||adminState.galleryMode!=='community'||adminState.activeAdminView!=='gallery')return;
+    if(action.hasAttribute('data-photos-approve')){void approveSelected();return}
+    const candidates=visiblePending().filter(({button,item})=>action===button||action.hasAttribute('data-photos-all')||
+      action.hasAttribute('data-pick-author')&&action.dataset.pickAuthor===(item.memberId||item.member?.id));
+    const remove=candidates.every(({item})=>selectedPhotos.has(item.id));
+    for(const {item} of candidates){if(remove)selectedPhotos.delete(item.id);else selectedPhotos.set(item.id,item.revision)}
+    $('[data-photo-result]').textContent='';syncPhotoSelection();
+  });
+}

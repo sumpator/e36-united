@@ -23,7 +23,7 @@
   <link href="admin/compact-overviews.css?v=20260923-theme2" rel="stylesheet"/>
   <link href="admin/live.css?v=20260930-flow2" rel="stylesheet"/>
   <link href="admin/transactional.css?v=20261102-mailing2" rel="stylesheet"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/></head>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/><link rel="stylesheet" href="admin/workspace.css?v=20261222-admin1"/></head>
 <body class="admin-page">
   <header class="site-header scrolled admin-header">
     <div class="container nav">
@@ -98,15 +98,24 @@
           </section>
 
           <section class="admin-reservations admin-view-panel" data-admin-panel="reservations" hidden>
-            <div class="admin-section-head"><div><span class="admin-kicker">REGISTRATIONS</span><h2>Registrace členů.</h2><p>Schvalování účasti, aut a volitelného ubytování.</p></div><span class="admin-count" data-reservation-count>0 záznamů</span></div>
+            <div class="admin-section-head"><div><span class="admin-kicker">SRAZ</span><h2>Registrace členů.</h2><p>Schvalování účasti, aut a volitelného ubytování.</p></div><span class="admin-count" data-reservation-count>0 záznamů</span></div>
             <div class="admin-view-body" id="admin-reservations-content">
             <div class="admin-agenda-toolbar">
               <label class="admin-search"><span>HLEDAT REGISTRACI</span><input autocomplete="off" data-reservation-search placeholder="Jméno, přezdívka, e-mail nebo VS" type="search"/></label>
               <div aria-label="Režim tabulky registrací" class="admin-view-switch" data-reservation-view-switch role="group">
-                <button aria-pressed="true" class="is-active" data-reservation-mode="quick" type="button">Quick overview</button>
+                <button aria-pressed="true" class="is-active" data-reservation-mode="quick" type="button">Rychlý přehled</button>
                 <button aria-pressed="false" data-reservation-mode="detail" type="button">Detail</button>
               </div>
             </div>
+            <div class="u-actions u-stages" role="group" aria-label="Vybrat agendu registrací" data-agenda>
+              <button type="button" data-u-go="pending">Ke schválení <b></b></button>
+              <button type="button" data-u-go="approved">Schválené <b></b></button>
+              <button type="button" data-u-go="plans">Rozpracované <b></b></button>
+              <button type="button" data-u-go="changes">Změny a storna <b></b></button>
+              <button type="button" data-u-go="reservations">Všechny <b></b></button>
+            </div>
+            <div data-server-plans class="u-box" hidden></div>
+            <details class="u-extra" data-agenda-more><summary>Další filtry</summary>
             <div aria-label="Filtrovat registrace podle stavu" class="admin-reservation-tabs" data-reservation-tabs role="tablist">
               <button aria-selected="true" class="admin-reservation-tab is-active" data-reservation-filter="all" role="tab" type="button">Vše <b data-reservation-filter-count="all">0</b></button>
               <button aria-selected="false" class="admin-reservation-tab" data-reservation-filter="action" role="tab" type="button">Vyžaduje akci <b data-reservation-filter-count="action">0</b></button>
@@ -117,7 +126,7 @@
             <div class="admin-reservation-detail-filters" data-reservation-detail-panel hidden id="admin-reservation-detail-filters">
               <div><span>PODROBNÉ STAVY</span><button data-reservation-filter-clear type="button">Vymazat filtry</button></div>
               <div aria-label="Podrobné filtry registrací" class="admin-filter-chip-list">
-                <button aria-pressed="false" data-reservation-detail-filter="pending" type="button">Pending</button>
+                <button aria-pressed="false" data-reservation-detail-filter="pending" type="button">Čeká na schválení</button>
                 <button aria-pressed="false" data-reservation-detail-filter="approved" type="button">Schváleno</button>
                 <button aria-pressed="false" data-reservation-detail-filter="payment" type="button">K platbě</button>
                 <button aria-pressed="false" data-reservation-detail-filter="underpaid" type="button">Doplatek</button>
@@ -127,17 +136,18 @@
                 <button aria-pressed="false" data-reservation-detail-filter="cancelled" type="button">Zrušeno</button>
               </div>
             </div>
+            </details>
             <div class="admin-reservation-list" data-reservation-list></div></div>
           </section>
 
           <section class="admin-preliminary admin-view-panel" data-admin-panel="preliminary" hidden>
-            <div class="admin-section-head"><div><span class="admin-kicker">PRELIMINARY REGISTRATIONS</span><h2>Předběžné registrace.</h2><p>Nezávazný uložený zájem bez blokace kapacity, platby nebo QR.</p></div><span class="admin-count"><b data-admin-preliminary-count>—</b> aktivních</span></div>
+            <div class="admin-section-head"><div><span class="admin-kicker">PRELIMINARY SRAZ</span><h2>Předběžné registrace.</h2><p>Nezávazný uložený zájem bez blokace kapacity, platby nebo QR.</p></div><span class="admin-count"><b data-admin-preliminary-count>—</b> aktivních</span></div>
             <div class="admin-preliminary-toolbar"><p>Příjem pro vybraný event: <strong data-admin-preliminary-setting-state>—</strong></p><button class="admin-secondary" type="button" data-preliminary-setting>Nastavení</button></div>
             <div class="admin-preliminary-list" data-admin-preliminary-content></div>
           </section>
 
           <section class="admin-gallery admin-view-panel" data-admin-panel="gallery" hidden>
-            <div class="admin-section-head"><div><span class="admin-kicker">PHOTO &amp; HISTORY REVIEW</span><h2>Fotky od členů.</h2><p>Komunitní galerie a soukromé důkazy účasti zůstávají ve dvou oddělených frontách.</p></div><span class="admin-count" data-gallery-count>0 fotografií</span></div>
+            <div class="admin-section-head"><div><span class="admin-kicker">KOMUNITA</span><h2>Fotky od členů.</h2><p>Komunitní galerie a soukromé důkazy účasti zůstávají ve dvou oddělených frontách.</p></div><span class="admin-count" data-gallery-count>0 fotografií</span></div>
             <div aria-label="Režim kontroly fotek" class="admin-view-switch admin-gallery-mode-switch" role="group"><button aria-pressed="true" class="is-active" data-gallery-mode="community" type="button">Komunitní fotky <b class="admin-action-count" data-gallery-mode-count="community" hidden>0</b></button><button aria-pressed="false" data-gallery-mode="history" type="button">Ověření účasti <b class="admin-action-count" data-gallery-mode-count="history" hidden>0</b></button></div>
             <div class="admin-view-body" data-gallery-community id="admin-gallery-content"><div aria-label="Filtrovat fotografie podle stavu" class="admin-reservation-tabs" data-gallery-tabs role="tablist">
               <button aria-selected="true" class="admin-reservation-tab is-active" data-gallery-filter="pending" role="tab" type="button">Žádosti <b data-gallery-filter-count="pending">0</b></button>
@@ -145,7 +155,11 @@
               <button aria-selected="false" class="admin-reservation-tab" data-gallery-filter="rejected" role="tab" type="button">Zamítnuté <b data-gallery-filter-count="rejected">0</b></button>
               <button aria-selected="false" class="admin-reservation-tab" data-gallery-filter="all" role="tab" type="button">Všechny <b data-gallery-filter-count="all">0</b></button>
             </div>
-            <div class="admin-gallery-grid" data-gallery-list></div></div>
+            <div class="u-actions u-gallery-bar" data-photo-tools hidden>
+              <button type="button" class="admin-button" data-photos-all>Vybrat tuto stránku</button>
+              <button type="button" class="admin-button admin-button--primary" data-photos-approve disabled>Schválit vybrané</button>
+              <span role="status" data-photo-result></span>
+            </div><div class="admin-gallery-grid" data-gallery-list></div></div>
             <div class="admin-view-body admin-history-review" data-gallery-history hidden>
               <div class="admin-history-summary" aria-label="Souhrn fronty"><span>Čeká <b data-history-summary="pending">0</b></span><span data-history-current-summary hidden><b data-history-summary-year>—</b> <strong data-history-summary="current">0</strong></span><span>Starší <b data-history-summary="older">0</b></span></div>
               <div class="admin-history-filterbar">
@@ -161,7 +175,7 @@
           </section>
 
           <section class="booking-block admin-view-panel" data-admin-panel="payments" hidden>
-            <div class="admin-section-head booking-heading"><div><span class="admin-kicker">PAYMENTS</span><h2>Platby a závazky.</h2><p>Celková cena, skutečně uhrazená částka a aktuální doplatek nebo přeplatek každé registrace.</p></div><span class="admin-count" data-payment-count>0 plateb</span></div>
+            <div class="admin-section-head booking-heading"><div><span class="admin-kicker">SRAZ</span><h2>Platby a závazky.</h2><p>Celková cena, skutečně uhrazená částka a aktuální doplatek nebo přeplatek každé registrace.</p></div><span class="admin-count" data-payment-count>0 plateb</span></div>
             <div class="booking-collapse-body" id="admin-booking-content">
               <div class="booking-primary"><small>Závazek United</small><strong data-booking-commitment>0 Kč</strong><span>Splatnost <b data-booking-due>—</b></span></div>
               <div class="booking-grid">
@@ -173,11 +187,15 @@
               <div class="booking-gap"><span>Závazek mínus zaznamenané úhrady (orientačně)</span><strong data-booking-gap>0 Kč</strong></div>
               <div class="admin-payment-overview">
                 <div class="payment-test-warning" data-admin-payment-test hidden>TESTOVACÍ PLATBA – NEPLAŤTE</div>
-                <div class="admin-payment-totals"><span><small>PŘEDEPSÁNO · PENDING + SCHVÁLENÉ</small><b data-payment-total-due>0 Kč</b></span><span><small>ZAZNAMENANÉ ÚHRADY · VŠECHNY STAVY</small><b data-payment-total-paid>0 Kč</b></span><span><small>NEDOPLATKY · PENDING + SCHVÁLENÉ</small><b data-payment-total-remaining>0 Kč</b></span></div>
+                <div class="admin-payment-totals"><span><small>PŘEDEPSÁNO · ČEKAJÍCÍ A SCHVÁLENÉ</small><b data-payment-total-due>0 Kč</b></span><span><small>ZAZNAMENANÉ ÚHRADY · VŠECHNY STAVY</small><b data-payment-total-paid>0 Kč</b></span><span><small>NEDOPLATKY · ČEKAJÍCÍ A SCHVÁLENÉ</small><b data-payment-total-remaining>0 Kč</b></span></div>
                 <p>Ručně zaznamenané částky nejsou bankovní párování. Přeplatky se neodečítají od cizích nedoplatků. <span data-payment-extra></span></p><div class="admin-payment-counts" aria-label="Platební stavy všech registrací vybraného eventu"><span>Nezaplaceno <b data-payment-count-unpaid>0</b></span><span>Částečně <b data-payment-count-underpaid>0</b></span><span>Zaplaceno <b data-payment-count-paid>0</b></span><span>Přeplatek <b data-payment-count-overpaid>0</b></span><span>Po splatnosti <b data-payment-count-overdue>0</b></span></div>
               </div>
             </div>
-            <div class="admin-payment-workspace">
+            <details class="u-box" data-fio>
+                <summary>Fio · Párování plateb</summary>
+                <p data-fio-status role="status"></p><div data-fio-list></div>
+              </details>
+              <div class="admin-payment-workspace">
               <div class="admin-agenda-toolbar">
                 <label class="admin-search"><span>HLEDAT PLATBU</span><input autocomplete="off" data-payment-search placeholder="Jméno, e-mail nebo VS" type="search"/></label>
               </div>
@@ -194,9 +212,18 @@
           </section>
 
           <section class="admin-event-accommodation admin-view-panel" data-admin-panel="accommodation" hidden>
-            <div class="admin-section-head"><div><span class="admin-kicker">EVENT ACCOMMODATION</span><h2>Ubytování a kapacity.</h2><p>Fyzické jednotky, jejich obsazenost a ceník vybraného ročníku.</p></div><span class="admin-count" data-accommodation-option-count>0 možností</span></div>
+            <div class="admin-section-head"><div><span class="admin-kicker">POBYT</span><h2>Ubytování a kapacity.</h2><p>Volnou kapacitu sníží až schválení registrace.</p></div><span class="admin-count" data-accommodation-option-count>0 možností</span></div>
             <div class="admin-view-body" id="admin-accommodation-content">
               <div class="admin-accommodation-grid" data-accommodation-list></div>
+              <section class="u-box" data-other-stays hidden>
+                <h3>Další možnosti pobytu</h3>
+                <p>Stan se platí přímo v kempu. Dostupnost řeší kemp. Obě skupiny evidujeme zvlášť, bez blokace chatek a apartmánů.</p>
+                <div class="u-actions">
+                  <button type="button" data-u-go="tents">Se stanem <b></b> →</button>
+                  <button type="button" data-u-go="noLodging">Bez ubytování <b></b> →</button>
+                  <small>Počet čekajících a schválených registrací</small>
+                </div>
+              </section>
               <details class="admin-config-card admin-accommodation-create">
                 <summary>+ Přidat typ ubytování</summary>
                 <form class="admin-config-form" data-accommodation-create-form>
@@ -267,20 +294,28 @@
                 <label class="admin-field admin-field--wide"><span>Hledat kontakt</span><input autocomplete="off" name="q" placeholder="Jméno, přezdívka, e-mail nebo tag" type="search"/></label>
                 <label class="admin-field"><span>Zdroj</span><select name="scope"><option value="relevant">Aktuální / relevantní</option><option value="current">Členové portálu</option><option value="historical">Historické kontakty</option><option value="all">Všechny kontakty</option></select></label>
                 <label class="admin-field"><span>Způsobilost</span><select name="eligibility"><option value="all">Všechny stavy</option><option value="eligible">Způsobilé</option><option value="review_required">Nutná kontrola</option><option value="suppressed">Potlačené</option><option value="ineligible">Odběr odmítnut</option></select></label>
-                <button class="admin-button" type="submit">Hledat</button><button class="admin-button admin-button--primary" type="button" data-contacts-selection>Vybrat příjemce</button>
+                <button class="admin-button" type="submit">Hledat</button><button class="admin-button admin-button--primary" type="button" data-contacts-selection>Upřesnit výběr</button>
               </form>
               <div class="admin-mailing-result-head"><span class="admin-kicker">KONTAKTY</span><strong data-mailing-contact-count>0 kontaktů</strong></div>
               <div data-mailing-contact-list></div>
             </div>
 
             <div data-mailing-area="campaigns">
-              <section class="admin-mailing-drafts" data-mailing-campaign-overview><div class="admin-mailing-result-head"><h3>Kampaně</h3><strong data-mailing-campaign-count>0 konceptů</strong><button class="admin-button admin-button--primary" data-mailing-campaign-new type="button">Nový koncept</button></div><div class="admin-mailing-campaign-list" data-mailing-campaign-list></div></section>
+              <section class="admin-mailing-drafts" data-mailing-campaign-overview>
+              <section class="u-box u-ai" data-ai-campaign>
+                <h3>Připravit mailing s AI</h3>
+                <div class="u-actions"><button type="button" class="admin-button" data-ai-example="0">Rozpracované plány</button><button type="button" class="admin-button" data-ai-example="1">Minulí účastníci</button><button type="button" class="admin-button" data-ai-example="2">Hosté v chatkách</button></div>
+                <div class="u-fields"><label class="admin-field">Koho chceš oslovit?<textarea maxlength="450" data-ai-audience placeholder="Např. členy s uloženým plánem bez registrace" rows="3"></textarea></label>
+                <label class="admin-field">Co jim chceš říct?<textarea maxlength="1100" data-ai-brief placeholder="Stručně popiš zprávu a další krok" rows="3"></textarea></label></div>
+                <div class="u-actions"><button class="admin-button admin-button--primary" type="button" data-ai-generate>Připravit návrh →</button><small>Bez osobních údajů. AI připraví koncept. Příjemce i text před odesláním zkontroluješ.</small></div>
+                <p role="status"></p>
+              </section><div class="admin-mailing-result-head"><h3>Kampaně</h3><strong data-mailing-campaign-count>0 konceptů</strong><button class="admin-button admin-button--primary" data-mailing-campaign-new type="button">Nový koncept ručně</button></div><div class="admin-mailing-campaign-list" data-mailing-campaign-list></div></section>
               <div data-mailing-editor-workspace data-mobile-pane="editor" hidden>
               <div class="admin-mailing-editor-head">
                 <div><button class="admin-button" data-mailing-back type="button">← Kampaně</button><h3 data-mailing-editor-mode>Nový koncept.</h3></div>
                 <div><span class="admin-mailing-save-state" data-mailing-save-state>Nový koncept</span><button class="admin-button admin-button--primary" data-mailing-save type="submit" form="mailing-campaign-form">Uložit koncept</button></div>
               </div>
-              <ol class="mailing-steps" aria-label="Postup kampaně"><li>1. Obsah</li><li>2. Příjemci</li><li>3. Kontrola a odeslání</li></ol><section class="mailing-campaign-selection"><div><h4>Příjemci</h4><p data-campaign-selection-summary>Všechny kontakty; odesílání pouze se souhlasem.</p></div><button type="button" data-campaign-selection>Vybrat příjemce</button></section><div class="portal-tabs portal-mailing-mobile-tabs" data-mailing-workspace-tabs role="group" aria-label="Pracovní pohled"><button type="button" data-mailing-workspace-tab="editor" aria-pressed="true">Editor</button><button type="button" data-mailing-workspace-tab="preview" aria-pressed="false">Náhled</button></div>
+              <ol class="mailing-steps" aria-label="Postup kampaně"><li>1. Obsah</li><li>2. Příjemci</li><li>3. Kontrola a odeslání</li></ol><section class="mailing-campaign-selection"><div><h4>Příjemci</h4><p data-campaign-selection-summary>Všechny kontakty; odesílání pouze se souhlasem.</p></div><button type="button" data-campaign-selection>Upřesnit výběr</button></section><div class="portal-tabs portal-mailing-mobile-tabs" data-mailing-workspace-tabs role="group" aria-label="Pracovní pohled"><button type="button" data-mailing-workspace-tab="editor" aria-pressed="true">Editor</button><button type="button" data-mailing-workspace-tab="preview" aria-pressed="false">Náhled</button></div>
               <div class="admin-mailing-editor-layout" data-mailing-editor>
                 <form class="admin-mailing-editor" id="mailing-campaign-form" data-mailing-campaign-form>
                   <section class="admin-mailing-editor-card admin-mailing-meta-card">
@@ -338,6 +373,6 @@
     </aside>
   </div>
   <div aria-live="polite" class="admin-toast" data-toast role="status"></div>
-  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261218-tent1" type="module"></script>
+  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261222-admin1" type="module"></script>
 </body>
 </html>

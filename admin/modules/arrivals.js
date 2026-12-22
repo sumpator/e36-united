@@ -3,8 +3,8 @@ import { apiRequest, apiMedia, apiUpload } from '../api.js?v=20260930-arrivals2'
 import { adminState } from '../state.js?v=20260930-arrivals2';
 import { escapeHtml as esc, toast } from '../ui.js?v=20260924-merch2';
 import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
-import {memberInitials} from '../member-cards.js?v=20261014-admin1';
-import {commandIcon} from '../command-icons.js?v=20261014-admin1';
+import {memberInitials} from '../member-cards.js?v=20261222-admin1';
+import {commandIcon} from '../command-icons.js?v=20261222-admin1';
 
 const controllers=new Map(),owners=new WeakMap();
 const czk=v=>v==null?'Cena není nastavená':new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK',maximumFractionDigits:0}).format(v);

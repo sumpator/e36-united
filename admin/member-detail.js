@@ -5,8 +5,8 @@ import {esc as merchEscape,statusLabel} from '../merch/order-view.js?v=20261101-
 import {money} from '../merch/catalog.js?v=20260924-merch2';
 import {ADMIN_REFRESH} from './refresh-policy.js?v=20260924-merch2';
 import {memberQrMarkup,memberQrSvg} from '../member-qr-renderer.js?v=20260924-merch2';
-import {MEMBER_TABS,memberSectionKey,knownMemberTab,memberProfile,memberIdentity,memberOverview,memberReservation,memberSection,memberEmpty} from './member-presentation.js?v=20261102-admin1';
-import {compactMemberDetails,compactMemberIdentity,compactMemberPhoto,createCardMedia} from './member-cards.js?v=20261014-admin1';
+import {MEMBER_TABS,memberSectionKey,knownMemberTab,memberProfile,memberIdentity,memberOverview,memberReservation,memberSection,memberEmpty} from './member-presentation.js?v=20261222-admin1';
+import {compactMemberDetails,compactMemberIdentity,compactMemberPhoto,createCardMedia} from './member-cards.js?v=20261222-admin1';
 const cardsMedia=createCardMedia();
 let memberListMarkup=null;
 function clearCards(){cardsMedia.clear();memberListMarkup=null}
@@ -36,13 +36,24 @@ export function renderMemberReadState(){
  if(group==='overview')html=memberOverview(headerData,clubData,{headerState:adminState.resourceStates['member-header'],clubState:adminState.resourceStates['member-tab']})+(adminState.memberTab==='qr'?sectionPart('qr','Členské QR'):'');
  if(group==='event'){
   html='<label class="admin-field admin-member-year"><span>Ročník</span><select data-member-year>'+adminState.events.map(e=>'<option value="'+esc(e.id)+'" '+(e.id===adminState.selectedEventId?'selected':'')+'>'+esc(e.title||e.year)+'</option>').join('')+'</select></label>';
-  html+=headerData?(headerData.reservations?.length?headerData.reservations.map(memberReservation).join(''):memberEmpty('Pro tento ročník nemá registraci ani platby za sraz.','reservations')):'<p>Načítám sraz…</p>';
+  html+=headerData?(headerData.reservations?.length?headerData.reservations.map(r=>memberReservation(r,adminState.memberTab)).join(''):memberEmpty('Pro tento ročník nemá registraci ani platby za sraz.','reservations')):'<p>Načítám sraz…</p>';
   html+=(headerData?.arrivals||[]).map(a=>'<article><h3>'+esc(a.model)+'</h3><p>Příjezd '+esc(a.arrivedAt)+' · '+a.crew+' osob · celkem '+a.due+' Kč · uhrazeno '+a.paid+' Kč</p><button class="admin-button" data-gate-arrival="'+esc(a.id)+'" type="button">Příjezd a jednotlivé úhrady →</button></article>').join('');
   html+='<details class="admin-member-merch" '+(adminState.memberTab==='merch'?'open':'')+'><summary data-member-merch-toggle>Objednávky a platby Merche · odděleně od srazu</summary><div data-member-content="merch">'+(parts.get('merch')?merchOrders(parts.get('merch')):'<p>Otevřením načteš objednávky Merche.</p>')+'</div></details>';
  }
  if(group==='club')html=sectionPart('club','United Club')+sectionPart('history','Historie účastí a Show & Shine')+sectionPart('points','Pohyby bodů');
  if(group==='media')html='<div class="admin-member-media-columns">'+sectionPart('photos','Fotky')+sectionPart('garage','Garáž')+'</div>';
  if(group==='profile')html=memberProfile(headerData?.member)+sectionPart('mailing','Komunikace a mailing');
+ const focus=adminState.memberTab;
+ const tabs={overview:[['profile','Profil'],['garage','Garáž'],['reservations','Registrace'],['payments','Platby'],['photos','Fotky'],['history','Historie'],['points','Body'],['mailing','Komunikace']],
+   event:[['event','Vše'],['reservations','Registrace'],['payments','Platby']],club:[['club','Vše'],['history','Historie'],['points','Body']],
+   media:[['media','Vše'],['garage','Garáž'],['photos','Fotky']],profile:[['profile','Profil'],['mailing','Komunikace']]};
+ if(group==='media'&&focus!=='media'){
+  const garage=sectionPart('garage','Garáž'),photos=sectionPart('photos','Fotky');
+  html=focus==='garage'?garage+photos:photos+garage;
+ }
+ if(group==='club'&&focus!=='club')html=sectionPart(focus,focus==='history'?'Historie účastí a Show & Shine':'Pohyby bodů');
+ if(focus==='mailing')html=sectionPart('mailing','Komunikace a mailing');
+ html='<div class="u-actions u-member-tabs" role="group" aria-label="Rychlá volba">'+tabs[group].map(([key,title])=>`<button type="button" aria-pressed="${focus===key}" data-member-section="${key}">${title}</button>`).join('')+'</div>'+html;
  if(html!==overviewSignature){overviewSignature=html;$('[data-member-tab-content]').innerHTML=html;hydrateMemberMedia();}
 }
 function merchOrders(p){return '<h3>Merch objednávky</h3>'+p.orders.map(o=>'<p><a href="admin.html?section=merch&order='+encodeURIComponent(o.id)+'">'+merchEscape(o.number)+' · '+money(o.snapshot.totalMinor)+' · '+statusLabel[o.state.status]+' · '+statusLabel[o.payment.status]+'</a></p>').join('')+(p.orders.length?'':'<p>Žádné objednávky Merche.</p>')+`<nav class="admin-member-pagination" aria-label="Stránkování objednávek Merche"><button type="button" data-member-page-scope="merch" data-member-page-kind="tab" data-member-page="${Math.max(1,(memberPages.get('merch')||1)-1)}" ${(memberPages.get('merch')||1)<=1?'disabled':''}>Předchozí</button><button type="button" data-member-page-scope="merch" data-member-page-kind="tab" data-member-page="${(memberPages.get('merch')||1)+1}" ${p.hasMore?'':'disabled'}>Další</button></nav>`;}
@@ -78,7 +89,7 @@ function selectMemberSection(tab){
  adminState.memberTab=tab;adminState.memberPage=1;syncTabs();$('[data-member-panel]').scrollTop=0;
  $('[data-member-tab-content]').textContent='Načítám sekci…';renderMemberReadState();window.dispatchEvent(new CustomEvent('admin:membertab'));routeChange();
 }
-function pagination(payload,kind,scope=''){const p=payload.pagination;if(!p)return '';return `<nav class="admin-member-pagination" aria-label="Stránkování"><button type="button" data-member-page-scope="${scope}" data-member-page-kind="${kind}" data-member-page="${p.page-1}" ${p.page<=1?'disabled':''}>Předchozí</button><span>Celkem ${p.total} · ${p.page}/${p.totalPages}</span><button type="button" data-member-page-scope="${scope}" data-member-page-kind="${kind}" data-member-page="${p.page+1}" ${p.page>=p.totalPages?'disabled':''}>Další</button></nav>`}
+function pagination(payload,kind,scope=''){const p=payload.pagination;if(!p||p.totalPages<=1)return '';return `<nav class="admin-member-pagination" aria-label="Stránkování"><button type="button" data-member-page-scope="${scope}" data-member-page-kind="${kind}" data-member-page="${p.page-1}" ${p.page<=1?'disabled':''}>Předchozí</button><span>Celkem ${p.total} · ${p.page}/${p.totalPages}</span><button type="button" data-member-page-scope="${scope}" data-member-page-kind="${kind}" data-member-page="${p.page+1}" ${p.page>=p.totalPages?'disabled':''}>Další</button></nav>`}
 function rows(items,render){return items?.length?items.map(render).join(''):'<p>Žádné záznamy v tomto rozsahu.</p>'}
 export function renderMemberHeader(payload){
  ensureProjectionContext();headerData=payload;

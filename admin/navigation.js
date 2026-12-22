@@ -1,5 +1,5 @@
 import { ADMIN_VIEW_IDS } from '../admin-view-model.js?v=20260930-arrivals2';
-import {ADMIN_AREAS,areaFor,cleanDrill} from './destinations.js?v=20261103-adminfix1';
+import {ADMIN_AREAS,areaFor,cleanDrill} from './destinations.js?v=20261222-admin1';
 
 const id=value=>/^[a-z0-9_-]{1,128}$/i.test(value||'')?value:null;
 export function adminRoute(search,fallback='dashboard'){
@@ -12,7 +12,7 @@ export function adminRoute(search,fallback='dashboard'){
   const galleryMode=section==='club'?'history':params.get('mode')==='history'?'history':'community';if(section==='club')section='gallery';
   if(section==='united-club')section='members';
   return {section,galleryMode,paymentKind:params.get('payment')==='merch'?'merch':'sraz',merchOrder:id(params.get('order')),merchReturn:params.get('from')==='merch-payments',drill:cleanDrill(Object.fromEntries(params)),composition:params.get('composition')==='onsite'?'onsite':'preparation',range:['7','30','all'].includes(params.get('range'))?params.get('range'):'all',
-    queueMember:id(params.get('queueMember')),eventId:id(params.get('event')),reservationId:id(params.get('reservation')),memberId:id(params.get('member')),memberTab:['overview','media','profile','event','reservations','garage','photos','club','history','points','mailing','qr','merch'].includes(params.get('tab'))?params.get('tab'):'overview'};
+    queueMember:id(params.get('queueMember')),eventId:id(params.get('event')),reservationId:id(params.get('reservation')),memberId:id(params.get('member')),memberTab:['overview','media','profile','event','reservations','payments','garage','photos','club','history','points','mailing','qr','merch'].includes(params.get('tab'))?params.get('tab'):'overview'};
 }
 export function adminRouteUrl(route){
   const section=ADMIN_VIEW_IDS.includes(route.section)?route.section:'dashboard',area=areaFor(section);
@@ -27,7 +27,7 @@ export function adminRouteUrl(route){
   if(section==='merch'&&route.merchReturn)params.set('from','merch-payments');
   if(id(route.queueMember))params.set('queueMember',route.queueMember);
   if(id(route.reservationId))params.set('reservation',route.reservationId);
-  if(id(route.memberId)){params.set('member',route.memberId);if(['media','profile','event','reservations','garage','photos','club','history','points','mailing','qr','merch'].includes(route.memberTab))params.set('tab',route.memberTab)}
+  if(id(route.memberId)){params.set('member',route.memberId);if(['media','profile','event','reservations','payments','garage','photos','club','history','points','mailing','qr','merch'].includes(route.memberTab))params.set('tab',route.memberTab)}
   return `${location.pathname}?${params}`;
 }
 

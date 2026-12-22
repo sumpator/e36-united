@@ -1,7 +1,7 @@
 import {isOwnTent} from './camping.js';
 import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay, storedStay, stayFitsEvent } from '../../../event-stay.js';
-import { reservationListQuery, reservationFilterSql } from '../../admin/lists.js';
+import { reservationListQuery, reservationFilterSql, reservationSearch } from '../../admin/lists.js';
 import { reservationPrice } from '../arrivals.js';
 import { registeredAdmissionSql, eventIsPublished, pragueToday, getCurrentEvent, getEventById, getRequestedAdminEvent, publicAdminEvent } from "../events.js";
 import { json } from "../../http/responses.js";
@@ -96,7 +96,14 @@ async function getAdminReservations(env, url, origin) {
       r.updated_at DESC, r.id
 
   `;
-  let rows, pagination, counts;
+  let rows, pagination, counts, plans;
+  const agenda=env.ADMIN_READ&&!detailOnly&&url.searchParams.get('view')==='reservations'&&url.searchParams.get('agenda')==='1';
+  const showPlans=agenda&&url.searchParams.get('scope')==='plans';
+  const planSearch=reservationSearch(url,true);
+  const planWhere=planSearch.where?' AND '+planSearch.where:'';
+  const planFrom=`FROM member_planner_drafts d JOIN members m ON m.id=d.member_id
+    WHERE d.event_id=? AND julianday(d.expires_at)>julianday('now')
+    AND NOT EXISTS(SELECT 1 FROM reservations done WHERE done.member_id=d.member_id AND done.event_id=d.event_id)`;
   if(detailOnly){
     // The source drawer does not consume event-wide list facets. Legacy/default
     // responses retain them; only this explicit read projection omits the scans.
@@ -106,12 +113,16 @@ async function getAdminReservations(env, url, origin) {
   }else if(env.ADMIN_READ){
     const base="FROM reservations r JOIN members m ON m.id=r.member_id JOIN events e ON e.id=r.event_id WHERE r.event_id=?";
     const tabs=['all','action','active','complete','pending','approved','rejected','cancelled','payment','unpaid','underpaid','paid','overpaid','attention'];
+    const planPage=Math.min(10000,Math.max(1,parseInt(url.searchParams.get('planPage'),10)||1));
+    const extra=agenda?", COUNT(CASE WHEN r.status='draft' THEN 1 END) AS draft, (SELECT count(*) "+planFrom+") AS savedPlans, COUNT(CASE WHEN EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending') THEN 1 END) AS changes":"";
     const results=await env.DB.batch([
       env.DB.prepare(query).bind(event.id,...page.bindings,page.pageSize,(page.page-1)*page.pageSize),
       env.DB.prepare(`SELECT COUNT(*) total ${base} AND ${page.where}`).bind(event.id,...page.bindings),
-      env.DB.prepare('SELECT '+tabs.map(key=>`COUNT(CASE WHEN ${reservationFilterSql(key,key==='attention')} THEN 1 END) AS "${key}"`).join(',')+' '+base).bind(event.id),
+      env.DB.prepare('SELECT '+tabs.map(key=>`COUNT(CASE WHEN ${reservationFilterSql(key,key==='attention')} THEN 1 END) AS "${key}"`).join(',')+extra+' '+base).bind(...(agenda?[event.id,event.id]:[event.id])),
+      ...(showPlans?[env.DB.prepare(`SELECT m.id,COALESCE(NULLIF(m.nickname,''),m.name) display,d.updated_at updated `+planFrom+planWhere+' ORDER BY d.updated_at DESC,m.id LIMIT 50 OFFSET ?').bind(event.id,...planSearch.bindings,(planPage-1)*50),
+        env.DB.prepare('SELECT COUNT(*) total '+planFrom+planWhere).bind(event.id,...planSearch.bindings)]:[]),
     ]);
-    rows=results[0];const total=Number(results[1].results[0].total);counts=results[2].results[0];
+    rows=results[0];const total=Number(results[1].results[0].total);counts=results[2].results[0];if(showPlans)plans={page:planPage,items:results[3].results,total:results[4].results[0].total};
     pagination={page:page.page,pageSize:page.pageSize,total,totalPages:Math.max(1,Math.ceil(total/page.pageSize))};
   }else rows=await env.DB.prepare(query).bind(event.id).all();
 
@@ -133,7 +144,7 @@ async function getAdminReservations(env, url, origin) {
     event: publicAdminEvent(event),
     reservations: (rows.results || []).map(row=>({...publicAdminReservation(row),...(commandDetail?{reviewContext:{version:1,qrIssued:!!row.qr_issued,
       selectedCarPhoto:row.selected_photo_id?`/api/admin/members/${encodeURIComponent(row.member_id)}/media/cars/${encodeURIComponent(row.car_id)}/${encodeURIComponent(row.selected_photo_id)}`:null}}:{})})),
-    ...(env.ADMIN_READ?{pagination,counts,context:{eventId:event.id,sourceType:'reservation'},freshness:{generatedAt:new Date().toISOString(),businessUpdatedAt:null,consistency:detailOnly?'primary-detail':'primary-batch-list-and-total'}}:{}),
+    ...(env.ADMIN_READ?{pagination,counts,...(plans?{plans}:{}),context:{eventId:event.id,sourceType:'reservation'},freshness:{generatedAt:new Date().toISOString(),businessUpdatedAt:null,consistency:detailOnly?'primary-detail':'primary-batch-list-and-total'}}:{}),
   }, 200, origin);
 }
 

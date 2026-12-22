@@ -1,0 +1,91 @@
+/* United operations. Existing theme tokens also cover high contrast and dark mode. */
+.admin-page{--u-tint:color-mix(in srgb,var(--admin-blue) 8%,var(--admin-card));--u-solid:var(--appearance-ink,#edf7ff)}
+.admin-page .u-box,.admin-page .u-calc,.admin-page .u-extra,.admin-page .u-group{
+  display:block;min-width:0;max-width:100%;margin:12px 0;padding:16px;background:var(--admin-card);color:var(--u-solid);
+  border:1px solid var(--admin-line);border-radius:14px;overflow-wrap:anywhere;
+}
+.admin-page .u-box[hidden],.admin-page .u-actions[hidden]{display:none!important}
+.admin-page :is(.u-box,.u-extra,.u-group)>summary{font-size:.94rem;font-weight:750;cursor:pointer;line-height:1.55;padding:10px 0}
+.admin-page :is(.u-box,.u-calc) :is(h3,h4,p){margin:0 0 10px}
+.admin-page :is(.u-box,.u-calc) :is(small,p){color:var(--admin-muted);line-height:1.5;font-size:.86rem}
+.admin-page .u-actions{display:flex;flex-flow:row wrap;gap:8px;align-items:center;margin:10px 0;min-width:0}
+.admin-page .u-actions>button,.admin-page .u-photo-pick,.admin-page .reservation-meal-dialog button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:9px 14px;min-height:45px;min-width:45px;width:auto;max-width:100%;
+  color:var(--u-solid);background:var(--admin-card);border:1px solid var(--admin-line);border-radius:9px;
+  font:inherit;font-weight:650;font-size:.875rem;line-height:1.35;cursor:pointer;overflow-wrap:anywhere;white-space:normal;
+}
+.admin-page .u-actions>button:is(:hover,[aria-pressed=true]),.admin-page .u-photo-pick:hover{
+  border-color:var(--admin-blue);color:var(--admin-blue);background:var(--u-tint);opacity:1
+}
+.admin-page .u-actions>button.admin-button--primary,.admin-page .u-photo-pick[aria-pressed=true]{
+  background:#0766b5;color:white;border-color:#0766b5;
+}
+.admin-page .u-actions>button:disabled:not([aria-pressed=true]){opacity:.6;cursor:default}
+.admin-page .u-actions>small{flex:1 1 270px}
+.admin-page .u-actions b{font-variant-numeric:tabular-nums}
+.admin-page .u-stages b{border-radius:6px;min-width:24px;padding:2px 6px;background:var(--u-tint)}
+.admin-page .u-stages b:empty{display:none}
+.admin-page .u-extra,.admin-page .u-group{padding:0 12px;border-radius:10px}
+.admin-page .u-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--admin-line)}
+.admin-page .u-row>div{flex:1 1 190px}
+.admin-page .u-row small{display:block}
+.admin-page .u-row .u-actions{justify-content:flex-end;flex:1.2 1 270px}
+.admin-page .u-ai,.admin-page .u-calc{background:var(--u-tint)}
+.admin-page .u-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;margin:16px 0}
+.admin-page .u-fields label{font-size:.95rem;font-weight:700;min-width:0;display:grid;gap:7px}
+.admin-page .u-fields textarea{color:var(--u-solid);background:var(--admin-card);resize:vertical;min-height:100px;border-radius:10px;border:1px solid var(--admin-line);padding:12px;font:inherit;font-size:1rem;font-weight:450;line-height:1.5;width:100%;min-width:0}
+.admin-page .u-ai [role=status]:empty{display:none}
+.admin-page .u-ai [role=status]{font-weight:700}
+.admin-page .u-calc output{display:block;font-size:1.15rem;font-weight:750;margin:12px 0 4px;color:var(--admin-blue)}
+.admin-page .admin-accommodation-grid{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr))}
+.admin-page .admin-accommodation-card{align-content:start}
+.admin-page .u-capacity{grid-column:1/-1;min-width:0}
+.admin-page .u-capacity b{font-size:.86rem;margin-left:auto}
+.admin-page .u-bar{height:8px;border-radius:5px;display:flex;overflow:hidden;background:var(--appearance-subtle,#526579)}
+.admin-page .u-bar i:first-child{background:var(--admin-blue)}
+.admin-page .u-bar i+i{background:repeating-linear-gradient(120deg,#d97c05 0 3px,#ffd484 3px 6px)}
+.admin-page [data-event-meal-settings]{margin:14px 0}
+.admin-page .admin-accommodation-card>details>summary{min-height:46px;padding:12px 8px;cursor:pointer;font-size:.88rem;letter-spacing:.025em}
+.admin-page .admin-accommodation-card>details[open]>summary{color:var(--admin-blue);background:var(--u-tint);border-radius:8px}
+.admin-page .admin-gallery-grid[data-gallery-list]{grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:15px;align-items:start}
+.admin-page [data-gallery-list] .u-photo-author{grid-column:1/-1;justify-content:space-between;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--admin-line)}
+.admin-page [data-gallery-list] .admin-gallery-card{position:relative;min-width:0;border-radius:12px;overflow:hidden;background:var(--admin-card)}
+.admin-page [data-gallery-list] .admin-gallery-card:has([data-photo-pick][aria-pressed=true]){outline:2px solid var(--admin-blue)}
+.admin-page [data-gallery-list] .u-photo-pick{position:absolute;inset:8px auto auto 8px;z-index:2;box-shadow:0 1px 5px #0003}
+.admin-page [data-gallery-list] .admin-gallery-image{aspect-ratio:3/2;height:auto;width:100%}
+.admin-page [data-gallery-list] .admin-gallery-quick-actions button[data-gallery-action]{min-width:45px;min-height:45px;width:45px;height:45px}
+.admin-page [data-gallery-list] .admin-gallery-card-body{overflow-wrap:anywhere}
+.admin-page .u-member-tabs{margin-top:0}
+.admin-page .admin-member-reservation-columns[data-focus=payments]>:first-child,.admin-page .admin-member-reservation-columns[data-focus=reservations]>:last-child{display:none}
+.admin-page .admin-member-reservation-columns:is([data-focus=payments],[data-focus=reservations]){grid-template-columns:1fr}
+.admin-page .dashboard-card button.u-metric{
+  display:inline-block;min-height:0;min-width:0;padding:0;margin:0;width:auto;border:0;border-radius:3px;
+  color:inherit;font:inherit;line-height:inherit;text-align:inherit;background:none;cursor:pointer;box-shadow:none
+}
+.admin-page .dashboard-card button.u-metric:hover{color:var(--admin-blue);text-decoration:underline;text-underline-offset:3px}
+.admin-page .command-approvals section:has(.command-approval-preview){border-top:3px solid var(--admin-blue)}
+.admin-page .command-approvals section:has(.command-approval-preview) strong>.u-metric{color:var(--admin-blue)}
+.admin-page .dashboard-card .command-info{margin:8px 0}
+.admin-page .dashboard-card .command-info>summary{cursor:pointer;color:var(--admin-muted);font-size:.8rem}
+.admin-page .admin-section-nav{overflow-y:auto;scrollbar-width:thin}
+.admin-page .admin-section-nav button[data-meal-link],.admin-page .admin-section-nav button[data-stay-link]{display:flex;align-items:center;gap:12px}
+.admin-page .admin-header [data-event-select]{width:auto;min-width:210px}
+.admin-page .reservation-meal-dialog{width:min(920px,95vw);max-height:90dvh;padding:22px;border-radius:14px;border:1px solid var(--admin-line);background:var(--admin-card);color:var(--u-solid)}
+.admin-page .reservation-meal-dialog::backdrop{background:#07172699}
+.admin-page .reservation-meal-dialog form{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0;border-bottom:1px solid var(--admin-line)}
+.admin-page .reservation-meal-dialog label{display:grid;gap:4px;max-width:100%}
+.admin-page .reservation-meal-dialog input:not([type=checkbox]){min-height:44px;background:var(--u-tint);border:1px solid var(--admin-line);color:inherit;max-width:100%;border-radius:7px;padding:6px}
+@media(max-width:700px){
+  .admin-page .u-fields{grid-template-columns:1fr}
+  .admin-page :is(.u-box,.u-calc){padding:12px}
+  .admin-page .u-actions>button{flex:1 1 auto}
+  .admin-page .u-member-tabs,.admin-page .u-stages{display:grid;grid-template-columns:1fr 1fr}
+  .admin-page .u-capacity b{margin-left:0}
+  .admin-page .admin-accommodation-card>.admin-accommodation-summary{grid-column:1/-1}
+  .admin-page .admin-accommodation-card>.admin-accommodation-preview{grid-row:1}
+  .admin-page .admin-accommodation-card>.admin-accommodation-head{gap:6px}
+  .admin-page .admin-accommodation-card>.admin-accommodation-head h3{font-size:1.05rem}
+  .admin-page .admin-accommodation-card>.admin-accommodation-head>*{text-align:left}
+  .admin-page .admin-accommodation-card .admin-accommodation-gallery-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+  .admin-page .reservation-meal-dialog form>*{width:100%}
+}

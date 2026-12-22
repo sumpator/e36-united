@@ -1,10 +1,12 @@
-import {initializeDashboard,renderDashboard,receiveDashboardPreferences,dashboardWantsPlanner,dashboardWantsMailing,clearDashboard} from './admin/dashboard.js?v=20261218-tent1';
-import {initializeCommandShell} from './admin/command-shell.js?v=20261103-adminfix1';
+import {openMenuSettings} from './reservation-services.js?v=20261203-services1';
+import {initializeFio,clearFio} from './admin/modules/fio.js?v=20261222-admin1';
+import {initializeDashboard,renderDashboard,receiveDashboardPreferences,dashboardWantsPlanner,dashboardWantsMailing,clearDashboard} from './admin/dashboard.js?v=20261222-admin1';
+import {initializeCommandShell} from './admin/command-shell.js?v=20261222-admin1';
 import {initializeMobileAgendas} from './admin/mobile-agendas.js?v=20261103-mobile1';
-import {initializeMembers,openMember,closeMember,clearMemberPrivateState,memberContextKey,memberRefreshTasks,renderMemberReadState} from './admin/member-detail.js?v=20261102-admin1';
+import {initializeMembers,openMember,closeMember,clearMemberPrivateState,memberContextKey,memberRefreshTasks,renderMemberReadState} from './admin/member-detail.js?v=20261222-admin1';
 import {ADMIN_REFRESH,resourceDue} from './admin/refresh-policy.js?v=20260924-merch2';
-import {reservationRequestPath,galleryRequestPath} from './admin/lists.js?v=20261103-adminfix1';
-import { initializeAdminNavigation } from './admin/navigation.js?v=20261103-adminfix1';
+import {reservationRequestPath,galleryRequestPath} from './admin/lists.js?v=20261222-admin1';
+import { initializeAdminNavigation } from './admin/navigation.js?v=20261222-admin1';
 import { createAdminRefresh } from './admin/refresh.js?v=20260924-merch2';
 import { initializeAdminEditors, bindCurrentEditors, forgetAdminEditor, allowAdminNavigation, clearAdminPrivateEdits, adminRenderPending } from './admin/editors.js?v=20260930-arrivals2';
 import { firebaseConfig } from './firebase-config.js?v=20260924-merch2';
@@ -13,19 +15,19 @@ import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, s
 
 import { apiRequest } from './admin/api.js?v=20260930-arrivals2';
 import { adminState, resetAdminDomainState, resetAdminFiltersForEvent, resetAdminFiltersForLogin } from './admin/state.js?v=20260930-arrivals2';
-import { initializeAdminShell, setAdminSectionCollapsed, setAdminView, setDenied, setLoading, setView } from './admin/shell.js?v=20261103-adminfix1';
+import { initializeAdminShell, setAdminSectionCollapsed, setAdminView, setDenied, setLoading, setView } from './admin/shell.js?v=20261222-admin1';
 import { $, toast } from './admin/ui.js?v=20260924-merch2';
-import { renderEventSelector, renderEventSettings, renderOverview, saveEventSettings } from './admin/modules/dashboard-events.js?v=20261103-adminfix1';
-import { moveAccommodationGalleryPhoto, previewAccommodationGalleryPhoto, previewAccommodationPhoto, removeAccommodationGalleryPhoto, resetAccommodationMedia, removeAccommodationPhoto, renderAccommodation, saveAccommodation, uploadAccommodationGalleryPhoto, uploadAccommodationPhoto } from './admin/modules/accommodation.js?v=20261103-adminfix1';
-import { clearReservationDetailFilters, closeReservationDrawer, openReservationDrawer, renderReservations, renderReservationDetail, reviewReservationRequest, saveReservationNotes, setPaymentFilter, setPaymentSearch, setReservationFilter, setReservationSearch, setReservationViewMode, toggleReservationDetailFilter, toggleReservationFilters, updateReservation, updateReservationPayment } from './admin/modules/reservations-payments.js?v=20261218-tent1';
-import { changeHistoryPage, clearHistoryFilters, closeGalleryLightbox, closeHistoryEvidence, historyRequestPath, hydrateOpenHistoryCard, openGalleryLightbox, openHistoryEvidence, releaseGalleryMedia, releaseHistoryEvidence, renderGallery, renderHistoryClaims, reviewHistoryClaim, setGalleryFilter, setGalleryMode, setHistoryClaimType, setHistoryFilter, setHistorySearch, setHistoryYear, updateGallery } from './admin/modules/moderation.js?v=20261103-adminfix1';
-import { initializeMailingCenter, resetMailingCenter, refreshMailingCenter } from './admin/modules/mailing/index.js?v=20261103-adminfix1';
+import { renderEventSelector, renderEventSettings, renderOverview, saveEventSettings } from './admin/modules/dashboard-events.js?v=20261222-admin1';
+import { moveAccommodationGalleryPhoto, previewAccommodationGalleryPhoto, previewAccommodationPhoto, removeAccommodationGalleryPhoto, resetAccommodationMedia, removeAccommodationPhoto, renderAccommodation, saveAccommodation, uploadAccommodationGalleryPhoto, uploadAccommodationPhoto } from './admin/modules/accommodation.js?v=20261222-admin1';
+import { clearReservationDetailFilters, closeReservationDrawer, openReservationDrawer, renderReservations, renderReservationDetail, reviewReservationRequest, saveReservationNotes, setPaymentFilter, setPaymentSearch, setReservationFilter, setReservationSearch, setReservationViewMode, toggleReservationDetailFilter, toggleReservationFilters, updateReservation, updateReservationPayment } from './admin/modules/reservations-payments.js?v=20261222-admin1';
+import { changeHistoryPage, clearHistoryFilters, closeGalleryLightbox, closeHistoryEvidence, historyRequestPath, hydrateOpenHistoryCard, openGalleryLightbox, openHistoryEvidence, releaseGalleryMedia, releaseHistoryEvidence, renderGallery, renderHistoryClaims, reviewHistoryClaim, setGalleryFilter, setGalleryMode, setHistoryClaimType, setHistoryFilter, setHistorySearch, setHistoryYear, updateGallery } from './admin/modules/moderation.js?v=20261222-admin1';
+import { initializeMailingCenter, resetMailingCenter, refreshMailingCenter } from './admin/modules/mailing/index.js?v=20261222-admin1';
 import { renderAdminFunnel } from './admin/modules/funnel.js?v=20260930-arrivals2';
-import {releaseHistoryCardMedia} from './admin/modules/moderation.js?v=20261103-adminfix1';
-import { refreshHistoryAttention } from './admin/modules/dashboard-events.js?v=20261103-adminfix1';
+import {releaseHistoryCardMedia} from './admin/modules/moderation.js?v=20261222-admin1';
+import { refreshHistoryAttention } from './admin/modules/dashboard-events.js?v=20261222-admin1';
 import {initializePreliminary,clearPreliminary,preliminaryContext,preliminaryTasks} from './admin/modules/preliminary.js?v=20260930-arrivals2';
-import {initializeAdminLive} from './admin/modules/live.js?v=20261025-flow1';
-import { initializeArrivals } from './admin/modules/arrivals.js?v=20261014-admin1';
+import {initializeAdminLive} from './admin/modules/live.js?v=20261222-admin1';
+import { initializeArrivals } from './admin/modules/arrivals.js?v=20261222-admin1';
 import {initializeMerch} from './admin/modules/merch.js?v=20261102-admin1';
 
 const app=initializeApp(firebaseConfig);
@@ -41,8 +43,11 @@ let startupGeneration=0,displayEvent=null,eventsReady=false;
 function beginEventContext(eventId){
   if(displayEvent===eventId)return;displayEvent=eventId;resourceCache.clear();
   clearPreliminary();
+  $('[data-server-plans]').replaceChildren();$('[data-server-plans]').hidden=true;adminState.planPage=1;
   adminState.summary=null;adminState.dashboardAnalytics=null;adminState.reservationItems=[];adminState.reservationDetail=null;adminState.reservationCounts=null;adminState.reservationPagination=null;adminState.accommodationItems=[];
   for(const name of ['summary','dashboard-analytics','reservations','reservation-detail','accommodation','events'])delete adminState.resourceStates[name];
+  $('[data-other-stays]').hidden=true;
+  $('[data-server-plans]').hidden=true;$('[data-server-plans]').replaceChildren();
   for(const selector of ['[data-reservation-list]','[data-payment-list]','[data-accommodation-list]']){const node=$(selector);if(node)node.textContent='Data tohoto eventu zatím nejsou načtena.';}
   document.querySelectorAll('[data-list-pagination]').forEach(node=>node.remove());
   for(const selector of ['[data-event-settings-form]','[data-accommodation-create-form]']){const form=$(selector);if(form){forgetAdminEditor(form);form.reset();form.inert=true;delete form.dataset.hydratedEvent;delete form.dataset.hydratedRevision;}}
@@ -167,13 +172,13 @@ function clearPrivateState(){
   clearPreliminary();
   adminState.queueMember=null;
   releaseHistoryCardMedia();
-  startupGeneration++;displayEvent=null;eventsReady=false;refreshCoordinator.suspend();resourceCache.clear();resourceData.clear();resourceFreshness.clear();clearMemberPrivateState();clearAdminPrivateEdits();
+  startupGeneration++;displayEvent=null;eventsReady=false;refreshCoordinator.suspend();resourceCache.clear();resourceData.clear();resourceFreshness.clear();clearMemberPrivateState();clearAdminPrivateEdits();clearFio();
   adminState.restoringRoute=true;closeAdminOverlays();adminState.restoringRoute=false;releaseGalleryMedia();releaseHistoryEvidence();resetAccommodationMedia();resetAdminDomainState();resetMailingCenter();clearDashboard();
   $('[data-admin-account]').textContent='';$('[data-event-settings-form]')?.reset();
   adminState.historySearch='';adminState.reservationSearch='';adminState.paymentSearch='';try{sessionStorage.removeItem('e36UnitedAdmin.historySearch')}catch{}
   document.querySelectorAll('[data-history-search],[data-reservation-search],[data-payment-search],[data-mailing-contact-form] input[name="q"]').forEach(input=>input.value='');
   document.querySelectorAll('[data-operation-status]').forEach(node=>node.remove());
-  for(const selector of ['[data-reservation-list]','[data-payment-list]','[data-accommodation-list]','[data-gallery-list]','[data-history-list]','[data-reservation-drawer-content]','[data-gallery-lightbox-content]','[data-admin-funnel]']){
+  for(const selector of ['[data-reservation-list]','[data-payment-list]','[data-accommodation-list]','[data-gallery-list]','[data-server-plans]','[data-history-list]','[data-reservation-drawer-content]','[data-gallery-lightbox-content]','[data-admin-funnel]']){
     const node=$(selector);if(node)node.replaceChildren();
   }
 }
@@ -191,11 +196,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)refreshCoor
 // The normal context refresh still reloads missing/stale resources at their own cadence.
 window.addEventListener('admin:membercontext',()=>{if(adminState.currentUser&&!adminState.restoringRoute){refreshCoordinator.invalidate();void refreshCoordinator.trigger('context')}});
 initializeMembers({
-  openReservation:async(id,eventId)=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();if(adminState.selectedEventId!==eventId){adminState.selectedEventId=eventId;resetAdminFiltersForEvent()}adminState.requestedReservationId=id;}finally{adminState.restoringRoute=false}navigation.write({replace:true,detail:true});await loadEventData()},
-  openHistory:()=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();setGalleryMode('history');setAdminView('gallery')}finally{adminState.restoringRoute=false}navigation.write({replace:true});void loadEventData()},
-  openPhotoModeration:(status,memberId)=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();adminState.queueMember=memberId||null;setGalleryMode('community');setGalleryFilter(['pending','approved','rejected'].includes(status)?status:'all');setAdminView('gallery')}finally{adminState.restoringRoute=false}navigation.write({replace:true});void loadEventData()}
+  openReservation:async(id,eventId)=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();if(adminState.selectedEventId!==eventId){adminState.selectedEventId=eventId;resetAdminFiltersForEvent()}adminState.requestedReservationId=id;}finally{adminState.restoringRoute=false}navigation.write({detail:true});await loadEventData()},
+  openHistory:()=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();setGalleryMode('history');setAdminView('gallery')}finally{adminState.restoringRoute=false}navigation.write();void loadEventData()},
+  openPhotoModeration:(status,memberId)=>{if(!allowAdminNavigation())return;adminState.restoringRoute=true;try{closeMember({route:false});closeReservationDrawer();adminState.queueMember=memberId||null;setGalleryMode('community');setGalleryFilter(['pending','approved','rejected'].includes(status)?status:'all');setAdminView('gallery')}finally{adminState.restoringRoute=false}navigation.write();void loadEventData()}
 });
-initializeCommandShell();
+initializeCommandShell();initializeFio();
 const adminMerch=initializeMerch();
 const adminLive=initializeAdminLive({setAdminView}); const adminArrivals=initializeArrivals();
 initializePreliminary(()=>{
@@ -215,17 +220,33 @@ initializeDashboard({onRefresh:reason=>refreshCoordinator.trigger(reason||'navig
   if(!allowAdminNavigation())return;
   adminState.queueMember=/^[a-z0-9_-]{1,128}$/i.test(target.queueMember||'')?target.queueMember:null;
   window.dispatchEvent(new CustomEvent('admin:beforenavigation'));adminState.restoringRoute=true;
-  try{closeAdminOverlays();adminState.dashboardDrill=clear?{}:target.drill;adminState.reservationFilter='all';adminState.reservationDetailFilters=new Set();adminState.reservationPage=1;adminState.paymentFilter=target.filter||'all';adminState.reservationSearch='';adminState.paymentSearch='';
+  try{closeAdminOverlays();adminState.planPage=1;adminState.dashboardDrill=clear?{}:target.drill;adminState.reservationFilter='all';adminState.reservationDetailFilters=new Set();adminState.reservationPage=1;adminState.paymentFilter=target.filter||'all';adminState.reservationSearch='';adminState.paymentSearch='';
     for(const selector of ['[data-reservation-search]','[data-payment-search]'])if($(selector))$(selector).value='';
     adminState.requestedReservationId=/^[a-z0-9_-]{1,128}$/i.test(target.reservationId||'')?target.reservationId:null;
     if(adminState.queueMember&&target.view==='reservations')adminState.reservationDetailFilters=new Set(['pending']);
     if(target.galleryMode){adminState.galleryFilter='pending';adminState.galleryPage=1;adminState.historyYear=/^\d{4}$/.test(target.historyYear||'')?target.historyYear:'all';adminState.historyClaimType=['attendance','sns'].includes(target.historyClaimType)?target.historyClaimType:'all';adminState.historyFilter='pending';adminState.historySearch='';adminState.historyPagination.page=1;setGalleryMode(target.galleryMode);}
+    if(target.view==='payments')adminState.paymentKind='sraz';
     setAdminView(target.view);
   }finally{adminState.restoringRoute=false}
   navigation.write();renderDashboard();void loadEventData();
 }});
 document.addEventListener('click',async event=>{
   if(event.target.closest('[data-member-queue-clear]')){if(!allowAdminNavigation())return;window.dispatchEvent(new CustomEvent('admin:beforenavigation'));adminState.queueMember=null;setAdminView(adminState.activeAdminView);navigation.write();await loadEventData();return}
+  if(event.target.closest('[data-open-fio],[data-remind-plans]')){
+    if(!allowAdminNavigation())return;
+    if(event.target.closest('[data-open-fio]')){
+      adminState.paymentKind='sraz';setAdminView('payments');
+      const panel=$('[data-fio]');panel.open=true;panel.querySelector('summary').focus();
+      panel.scrollIntoView({block:'center'});
+    }else{
+      setAdminView('mailing');
+      if(!$('[data-ai-audience]').value&&!$('[data-ai-brief]').value)$('[data-ai-example="0"]').click();
+      $('[data-ai-campaign]').scrollIntoView({block:'center'});
+    }
+    return;
+  }
+  const plan=event.target.closest('[data-plan-page]');
+  if(plan&&allowAdminNavigation()){adminState.planPage=Number(plan.dataset.planPage);window.dispatchEvent(new Event('admin:invalidate'));return}
   const pending=event.target.closest('[data-member-pending]');
   if(pending){
     event.preventDefault();if(!allowAdminNavigation())return;
@@ -273,6 +294,12 @@ document.addEventListener('click',event=>{
   const logout=event.target.closest('[data-logout]');if(logout){if(!allowAdminNavigation())return;signOut(auth);return}
   const refresh=event.target.closest('[data-refresh]');if(refresh){void refreshCoordinator.trigger('manual');return}
   const collapse=event.target.closest('[data-admin-collapse-toggle]');if(collapse){const section=collapse.dataset.adminCollapseToggle;setAdminSectionCollapsed(section,collapse.getAttribute('aria-expanded')==='true',{persist:true});return}
+  if(event.target.closest('[data-meal-link]')){
+    if(adminState.selectedEventId!=='united-2027'){toast('Stravování je dostupné pro United 2027. Přepni ročník.');return}
+    if(!allowAdminNavigation())return;
+    if(event.target.closest('[data-portal-sheet]'))document.querySelector('[data-portal-sheet-dialog] [data-portal-sheet-close]')?.click();
+    void openMenuSettings(apiRequest,adminState.selectedEventId);return;
+  }
   const jump=event.target.closest('[data-admin-jump]');if(jump){if(!allowAdminNavigation())return;adminState.queueMember=null;setAdminView(jump.dataset.adminJump);return}
   const filter=event.target.closest('[data-reservation-filter]');if(filter){setReservationFilter(filter.dataset.reservationFilter);return}
   if(event.target.closest('[data-reservation-filter-toggle]')){toggleReservationFilters();return}

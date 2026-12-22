@@ -9,7 +9,10 @@ const origin='https://e36united.cz';
 const post=body=>new Request(origin,{method:'POST',body:JSON.stringify(body)});
 test('upgrade preserves previous members and outbox without replaying mail',t=>{
  const sql=readFileSync('db/migrations/2026-12-21-member-verification-history.sql','utf8');
- const all=readFileSync('db/schema.sql','utf8');
+ const snapshot=readFileSync('db/schema.sql','utf8');
+ const fio=readFileSync('db/migrations/2026-12-22-fio.sql','utf8');
+ assert.ok(snapshot.endsWith('\n'+fio));
+ const all=snapshot.slice(0,-fio.length-1);
  const next=readFileSync('db/migrations/2026-12-22-verification-email.sql','utf8');
  assert.ok(all.endsWith(sql+'\n'+next));
  const schema=all.slice(0,-next.length-1);assert.ok(schema.endsWith(sql));
@@ -18,6 +21,7 @@ test('upgrade preserves previous members and outbox without replaying mail',t=>{
  db.exec("INSERT INTO members(id,member_code,email,name,last_login_at) VALUES('u','code','a@example.invalid','Fixture',CURRENT_TIMESTAMP)");
  const read=()=>db.prepare('SELECT * FROM email_outbox').all(),before=read();
  assert.equal(before.length,1);db.exec(sql);assert.deepEqual(read(),before);
+ db.exec(next);db.exec(fio);assert.deepEqual(read(),before);
  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 });

@@ -1,8 +1,8 @@
 import {adminState} from './state.js?v=20260930-arrivals2';
-import {mobileShortcuts,MOBILE_ADMIN_TARGETS} from './dashboard-model.js?v=20261103-adminfix1';
-import {VIEW_LABELS,primaryAdminTarget} from './destinations.js?v=20261103-adminfix1';
-import {commandIcon} from './command-icons.js?v=20261014-admin1';
-import {commandBadges,BADGE_SCOPE} from './command-model.js?v=20261103-adminfix1';
+import {mobileShortcuts,MOBILE_ADMIN_TARGETS} from './dashboard-model.js?v=20261222-admin1';
+import {VIEW_LABELS,primaryAdminTarget} from './destinations.js?v=20261222-admin1';
+import {commandIcon} from './command-icons.js?v=20261222-admin1';
+import {commandBadges,BADGE_SCOPE} from './command-model.js?v=20261222-admin1';
 
 // Presentation only: every destination still goes through setAdminView and its router/guards.
 export function initializeAdminMobileShell({select}){
@@ -36,9 +36,9 @@ export function initializeAdminMobileShell({select}){
     edit.disabled=!adminState.dashboardPreferences;
     const chosen=mobileShortcuts(adminState.dashboardPreferences?.mobileShortcuts),nextKey=JSON.stringify([adminState.currentUser?.uid,chosen]);
     if(key!==nextKey){key=nextKey;bar.innerHTML=chosen.map(id=>`<button type="button" data-mobile-admin-target="${id}">${commandIcon(({settings:'settings',photos:'photos',club:'history',accommodation:'reservation-summary',arrivals:'car',preliminary:'reservations'})[id]||id)}<span>${MOBILE_ADMIN_TARGETS[id]}</span><b data-mobile-badge="${id}" hidden></b></button>`).join('');bar.style.setProperty('--shortcut-count',chosen.length);}
-    const badges=commandBadges(adminState.summary);for(const button of bar.querySelectorAll('button')){const id=button.dataset.mobileAdminTarget,isActive=id===primary||id===active;button.classList.toggle('is-active',isActive);if(isActive)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');const badge=button.querySelector('b'),count=badges[id==='club'?'history':id];badge.hidden=!Number.isFinite(count)||count===0;const text=Number.isFinite(count)?String(count):'';if(badge.textContent!==text)badge.textContent=text;button.title=BADGE_SCOPE[id==='club'?'history':id]||MOBILE_ADMIN_TARGETS[id];}
+    const badges=commandBadges(adminState.summary);for(const button of bar.querySelectorAll('button')){const id=button.dataset.mobileAdminTarget,isActive=id===active||id===primary&&active!=='accommodation';button.classList.toggle('is-active',isActive);if(isActive)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');const badge=button.querySelector('b'),count=badges[id==='club'?'history':id];badge.hidden=!Number.isFinite(count)||count===0;const text=Number.isFinite(count)?String(count):'';if(badge.textContent!==text)badge.textContent=text;button.title=BADGE_SCOPE[id==='club'?'history':id]||MOBILE_ADMIN_TARGETS[id];}
     // One state mapping for desktop and mobile primary menus; secondary tabs stay exact.
-    for(const control of root.querySelectorAll('.admin-section-nav [data-portal-target],.admin-section-nav [data-admin-jump],.portal-nav-sheet-list [data-portal-target],.portal-nav-sheet-list [data-admin-jump]')){const id=control.dataset.adminJump||control.dataset.portalTarget,isActive=id===primary||id===active;control.classList.toggle('is-active',isActive);if(isActive)control.setAttribute('aria-current','page');else control.removeAttribute('aria-current');}
+    for(const control of root.querySelectorAll('.admin-section-nav [data-portal-target],.admin-section-nav [data-admin-jump],.portal-nav-sheet-list [data-portal-target],.portal-nav-sheet-list [data-admin-jump]')){const id=control.dataset.adminJump||control.dataset.portalTarget,isActive=id===active||id===primary&&active!=='accommodation';control.classList.toggle('is-active',isActive);if(isActive)control.setAttribute('aria-current','page');else control.removeAttribute('aria-current');}
     if(media.matches){if(account.parentElement!==menuAccount)menuAccount.append(account);if(year.parentElement!==menuYear)menuYear.append(year);}
     else{if(year.parentElement!==header)yearHome.after(year);if(account.parentElement!==header)accountHome.after(account);close({restoreFocus:false});}
     blocked();

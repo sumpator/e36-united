@@ -1,10 +1,11 @@
+import {allocateGuests} from '../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMenuSettings} from '../../reservation-services.js?v=20261203-services1';
 import { adminCommand, editorProtected, adminEditorDirty } from '../editors.js?v=20260930-arrivals2';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
 import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
 import { apiBaseUrl, apiRequest, apiUpload } from '../api.js?v=20260930-arrivals2';
 import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261103-adminfix1';
+import { setDenied } from '../shell.js?v=20261222-admin1';
 import { $, escapeHtml, formatMoney, numeric, toast } from '../ui.js?v=20260924-merch2';
 
 const accommodationPhotoSelections=new Map();
@@ -23,25 +24,36 @@ window.addEventListener('admin:accesslost',()=>previewDialog?.close());
 function accommodationAvailability(item){
   if(item.inventoryMode==='unlimited')return '<strong>bez omezení</strong><small>kapacita se neblokuje</small>';
   const soldOut=numeric(item.freeUnits)===0;
-  return `<strong>${numeric(item.approvedUnits)} / ${numeric(item.unitsTotal)} potvrzeno</strong><small class="${soldOut?'is-sold-out':''}">${soldOut?'0 volných':`${numeric(item.freeUnits)} volné`}</small><small class="admin-accommodation-pending">+ ${numeric(item.pendingUnits)} pending</small>`;
+  return `<strong class="${soldOut?'is-sold-out':''}">Volné · ${numeric(item.freeUnits)} z ${numeric(item.unitsTotal)}</strong><small>Potvrzeno · ${numeric(item.approvedUnits)}</small>`;
 }
 
+const examples=new Map();
+function occupancy(item){
+  const total=numeric(item.unitsTotal),approved=numeric(item.approvedUnits),pending=numeric(item.pendingUnits),limited=item.inventoryMode!=='unlimited';
+  const drill=state=>escapeHtml(JSON.stringify({option:item.id,occupancy:state}));
+  return `<div class="u-capacity">
+    ${limited&&total?`<div class="u-bar" aria-hidden="true"><i style="width:${100*Math.min(approved,total)/total}%"></i><i style="width:${100*Math.min(pending,Math.max(0,total-approved))/total}%"></i></div>`:''}
+    <div class="u-actions"><button type="button" data-dashboard-destination="reservations" data-dashboard-drill="${drill('approved')}">Obsazenost · ${approved} →</button>
+    <button type="button" data-dashboard-destination="reservations" data-dashboard-drill="${drill('pending')}">Čeká · ${pending} →</button>
+    ${limited?`<b>Po schválení zbude · ${Math.max(0,numeric(item.freeUnits)-pending)}</b>`:''}</div></div>`;
+}
 function accommodationCard(item){
   const inactive=item.active?'':' is-inactive',photos=Array.isArray(item.photos)?item.photos:[],cover=photos.find(photo=>photo.role==='cover'),additional=photos.filter(photo=>photo.role!=='cover'),hasPhoto=!!cover,photoCount=photos.length,atLimit=photoCount>=5,conflict=numeric(item.pendingConflictUnits);
   const additionalMarkup=additional.length?additional.map((photo,index)=>`<article class="admin-accommodation-gallery-item" data-accommodation-gallery-photo="${escapeHtml(photo.id)}"><img alt="${escapeHtml(item.name)} – doplňková fotografie ${index+1}" loading="lazy" src="${escapeHtml(apiBaseUrl+photo.imageUrl)}"/><div><b>Doplňková ${index+1}</b><small>Pořadí ${index+2} z ${photoCount}</small></div><div class="admin-accommodation-gallery-order"><button aria-label="Posunout fotografii nahoru" data-accommodation-gallery-move="up" ${index===0?'disabled':''} type="button">↑</button><button aria-label="Posunout fotografii dolů" data-accommodation-gallery-move="down" ${index===additional.length-1?'disabled':''} type="button">↓</button><button class="is-danger" data-accommodation-gallery-remove type="button">Odebrat</button></div></article>`).join(''):'<p class="admin-accommodation-gallery-empty">Zatím bez doplňkových fotografií.</p>';
   return `<article class="admin-accommodation-card${inactive}" data-accommodation-id="${escapeHtml(item.id)}">
     <button type="button" class="admin-accommodation-preview" aria-label="Zvětšit náhled: ${escapeHtml(item.name)}" data-accommodation-preview>${accommodationVisualMarkup(item,{apiBaseUrl,className:'admin-accommodation-visual'})}</button>
     <div class="admin-accommodation-head"><div><span class="admin-kicker">${item.kind==='apartment'?'APARTMÁN':item.kind==='cabin'?'CHATKA':'STAN'}${item.active?'':' · NEAKTIVNÍ'}</span><h3>${escapeHtml(item.name)}</h3></div><div class="admin-accommodation-availability">${accommodationAvailability(item)}</div></div>
-    <div class="admin-accommodation-summary"><span>max. <b>${numeric(item.capacityPerUnit)}</b> osob / jednotku</span><span><b>${escapeHtml(formatMoney(item.unitPriceCzk))}</b> / jednotku / noc</span><span><b>${escapeHtml(formatMoney(item.personPriceCzk))}</b> / osobu${item.nightlyMinPeople?" / noc":""}</span></div>
-    ${conflict?`<p class="admin-capacity-warning"><b>${conflict} pending</b> ${conflict===1?'požadavek již nebude možné schválit':'požadavky již nebude možné schválit'} bez uvolnění kapacity.</p>`:''}
+    <div class="admin-accommodation-summary"><span>max. <b>${numeric(item.capacityPerUnit)}</b> osob / jednotku</span>${numeric(item.unitPriceCzk)?`<span><b>${escapeHtml(formatMoney(item.unitPriceCzk))}</b> / jednotku / noc</span>`:''}<span><b>${escapeHtml(formatMoney(item.personPriceCzk))}</b> / osobu${item.nightlyMinPeople?" / noc":""}</span>${item.nightlyMinPeople?`<span>Účtované minimum · ${numeric(item.nightlyMinPeople)} os.</span>`:''}</div>
+    ${occupancy(item)}
+    ${conflict?`<p class="admin-capacity-warning">Pro schválení všech žádostí chybí <b>${conflict} ${conflict===1?'jednotka':conflict<5?'jednotky':'jednotek'}</b>.</p>`:''}
     <details data-accommodation-disclosure="photos"><summary>Fotografie · ${photoCount} / 5</summary><div class="admin-accommodation-photo">
-      <div><span class="admin-kicker">HLAVNÍ FOTOGRAFIE</span><p>${hasPhoto?'Cover je první fotografií galerie. Jeho nahrazení se projeví ve všech rozhraních.':additional.length?'Cover chybí; jako náhled se používá první doplňková fotografie.':'Používá se generovaný přehled z aktuálních parametrů.'}</p></div>
+      <div><span class="admin-kicker">HLAVNÍ FOTOGRAFIE</span><p>${hasPhoto?'Hlavní fotka je první fotografií galerie. Jeho nahrazení se projeví ve všech rozhraních.':additional.length?'Hlavní fotka chybí. Jako náhled se používá první doplňková fotografie.':'Používá se generovaný přehled z aktuálních parametrů.'}</p></div>
       <label class="admin-photo-picker"><input accept="image/jpeg,image/png,image/webp" data-accommodation-photo-input hidden type="file"/><span>${hasPhoto?'Vybrat náhradu':'Vybrat fotografii'}</span><small>JPG, PNG nebo WebP · automatické zmenšení</small></label>
       <div class="admin-accommodation-photo-preview" data-accommodation-photo-preview hidden></div>
       <div class="admin-accommodation-photo-actions"><button class="admin-button admin-button--primary" data-accommodation-photo-upload disabled type="button">${hasPhoto?'Nahradit fotografii':'Nahrát fotografii'}</button>${hasPhoto?'<button class="admin-button" data-accommodation-photo-remove type="button">Odebrat vlastní foto</button>':''}</div>
     </div>
     <section class="admin-accommodation-gallery" aria-label="Fotografie ubytování">
-      <div class="admin-accommodation-gallery-head"><div><span class="admin-kicker">FOTOGRAFIE UBYTOVÁNÍ</span><p>Cover a doplňkové fotografie v pořadí pro Planner.</p></div><strong>${photoCount} / 5</strong></div>
+      <div class="admin-accommodation-gallery-head"><div><span class="admin-kicker">FOTOGRAFIE UBYTOVÁNÍ</span><p>Hlavní a další fotografie v pořadí pro Planner.</p></div><strong>${photoCount} / 5</strong></div>
       <div class="admin-accommodation-gallery-list">${additionalMarkup}</div>
       <div class="admin-accommodation-gallery-upload">
         <label class="admin-photo-picker${atLimit?' is-disabled':''}"><input accept="image/jpeg,image/png,image/webp" multiple data-accommodation-gallery-input ${atLimit?'disabled':''} hidden type="file"/><span>${atLimit?'Limit pěti fotografií je naplněn':'Vybrat další fotografii'}</span><small>JPG, PNG nebo WebP · automatické zmenšení</small></label>
@@ -50,7 +62,12 @@ function accommodationCard(item){
         <p aria-live="polite" class="admin-accommodation-gallery-status" data-accommodation-gallery-status>${atLimit?'Pro další upload nejdřív odeber jednu doplňkovou fotografii.':''}</p>
       </div>
     </section></details>
-    <details data-accommodation-disclosure="configuration"><summary>Upravit konfiguraci</summary>
+    <details data-accommodation-disclosure="configuration"><summary>Ceník a nastavení</summary>
+      <section class="u-calc"><h4>Ukázková cena ubytování</h4>
+        <div class="u-actions"><span>Osob</span><button type="button" data-price-step="-1" aria-label="Ubrat osobu">−</button><b data-price-people>2</b><button type="button" data-price-step="1" aria-label="Přidat osobu">+</button>
+        <button type="button" data-price-nights="1" aria-pressed="false">1 noc</button><button type="button" data-price-nights="2" aria-pressed="true">2 noci</button></div>
+        <output aria-live="polite" data-price-result></output><small>Podle uložených cen včetně povlečení a místního poplatku. Bez vstupného a stravy.</small>
+      </section>
       <form class="admin-config-form" data-accommodation-edit-form>
         <label class="admin-field admin-field--wide"><span>Název</span><input maxlength="80" name="name" required value="${escapeHtml(item.name)}"/></label>
         <label class="admin-field"><span>Druh</span><select name="kind"><option value="cabin" ${item.kind==='cabin'?'selected':''}>Chatka</option><option value="tent" ${item.kind==='tent'?'selected':''}>Stan</option><option value="apartment" ${item.kind==='apartment'?'selected':''}>Apartmán</option></select></label>
@@ -76,7 +93,7 @@ export function renderAccommodation(payload){
   let menuButton=document.querySelector('[data-event-meal-settings]');
   if(!menuButton && listRoot){
     menuButton=document.createElement('button');menuButton.type='button';menuButton.dataset.eventMealSettings='';
-    menuButton.textContent='Nabídka jídel a součet pro kuchyň';listRoot.before(menuButton);
+    menuButton.textContent='Stravování a součet pro kuchyň →';menuButton.className='admin-button';listRoot.after(menuButton);
     menuButton.onclick=()=>openMenuSettings(apiRequest,adminState.selectedEventId);
   }
   if(menuButton)menuButton.hidden=adminState.selectedEventId!=='united-2027';
@@ -106,6 +123,28 @@ export function renderAccommodation(payload){
   list.innerHTML=adminState.accommodationItems.length?adminState.accommodationItems.map(accommodationCard).join(''):'<div class="admin-empty">Pro tento event zatím nejsou nastavené žádné typy ubytování.</div>';
   list.querySelectorAll('[data-accommodation-disclosure]').forEach(detail=>{detail.open=accommodationDisclosureState.get(`${list.dataset.eventId}:${detail.closest('[data-accommodation-id]').dataset.accommodationId}:${detail.dataset.accommodationDisclosure}`)===true;});
   if(adminState.selectedEventId==='united-2027')list.querySelectorAll('select[name=kind] option[value=tent],select[name=inventoryMode] option[value=unlimited]').forEach(option=>{option.disabled=true;option.hidden=!option.selected});
+  for(const card of list.querySelectorAll('[data-accommodation-id]')){
+    const calc=card.querySelector('.u-calc'),key=adminState.selectedEventId+':'+card.dataset.accommodationId;
+    const state=examples.get(key)||{people:2,nights:2};
+    const item=adminState.accommodationItems.find(i=>i.id===card.dataset.accommodationId);
+    function show(){
+      const units=Math.ceil(state.people/Math.max(1,item.capacityPerUnit));
+      const billed=allocateGuests(state.people,units).reduce((n,value)=>n+Math.max(value,numeric(item.nightlyMinPeople)),0);
+      const total=units*state.nights*numeric(item.unitPriceCzk)+billed*numeric(item.personPriceCzk)*(item.nightlyMinPeople?state.nights:1)
+        +state.people*(numeric(item.beddingFeePerPersonCzk)+(state.nights+Number(item.cityTaxBasis==='calendar_day'))*numeric(item.cityTaxPerPersonPerNightCzk));
+      calc.querySelector('[data-price-people]').textContent=state.people;
+      calc.querySelector('[data-price-step="-1"]').disabled=state.people===1;
+      calc.querySelector('[data-price-step="1"]').disabled=state.people===8;
+      for(const b of calc.querySelectorAll('[data-price-nights]'))b.setAttribute('aria-pressed',String(Number(b.dataset.priceNights)===state.nights));
+      calc.querySelector('output').textContent=units+'× '+item.name+' · '+formatMoney(total);
+    }
+    calc.onclick=e=>{
+      if(e.target.dataset.priceStep)state.people=Math.max(1,Math.min(8,state.people+Number(e.target.dataset.priceStep)));
+      if(e.target.dataset.priceNights)state.nights=Number(e.target.dataset.priceNights);
+      examples.set(key,state);show();
+    };
+    show();
+  }
   bindAccommodationVisualFallbacks(list);
 }
 

@@ -1,15 +1,15 @@
 import {allocationLabel} from '../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261203-services1';
-import { canonicalMemberLink } from '../member-detail.js?v=20261102-admin1';
+import { canonicalMemberLink } from '../member-detail.js?v=20261222-admin1';
 import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20260930-arrivals2';
-import {listChanged,renderListPagination} from '../lists.js?v=20261103-adminfix1';
+import {listChanged,renderListPagination} from '../lists.js?v=20261222-admin1';
 import { adminCommand, editorProtected, allowAdminNavigation, forgetAdminEditor } from '../editors.js?v=20260930-arrivals2';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
 import { RESERVATION_DETAIL_FILTERS, RESERVATION_PRIMARY_FILTERS, RESERVATION_VIEW_MODES, adminItemPayment, filterAdminPayments, filterAdminReservations, paymentMatchesFilter, reservationMatchesFilter } from '../../admin-view-model.js?v=20260930-arrivals2';
 import { apiBaseUrl, apiRequest } from '../api.js?v=20260930-arrivals2';
-import { renderAttentionCounts } from './dashboard-events.js?v=20261103-adminfix1';
+import { renderAttentionCounts } from './dashboard-events.js?v=20261222-admin1';
 import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261103-adminfix1';
+import { setDenied } from '../shell.js?v=20261222-admin1';
 import { $, $$, attendanceLabel, attendanceShortLabel, escapeHtml, formatDate, formatMoney, numeric, paymentLabel, paymentQrSvg, recordsLabel, rememberSessionChoice, statusLabel, toast } from '../ui.js?v=20260924-merch2';
 
 const paymentFilterLabels={attention:'Vyžaduje kontrolu',all:'Vše',unpaid:'K platbě',underpaid:'Doplatek',paid:'Zaplaceno',overpaid:'Přeplatek'};
@@ -139,6 +139,11 @@ function renderReservationList(){
   const reservations=filterAdminReservations(adminState.reservationItems,{filter:adminState.reservationFilter,filters:adminState.reservationDetailFilters,query:adminState.reservationSearch});
   $('[data-reservation-count]').textContent=`${recordsLabel(reservations.length)} z ${adminState.reservationPagination?.total??adminState.reservationItems.length}`;
   const list=$('[data-reservation-list]');
+  if(adminState.dashboardDrill?.scope==='plans'){
+    const n=adminState.reservationPagination?.total??reservations.length;
+    $('[data-reservation-count]').textContent='Uložené plány · '+(adminState.planTotal??'—')+' · Koncepty registrací · '+n;
+    if(!reservations.length){list.replaceChildren();return}
+  }
   if(!reservations.length){list.innerHTML='<div class="admin-empty">Aktuálním filtrům a hledání neodpovídá žádná registrace.</div>';return}
   const quick=adminState.reservationViewMode==='quick';
   const headers=quick?'<th>Člen</th><th>Registrace</th><th>Celkem</th><th>Uhrazeno</th><th>Platba</th><th>Bilance</th><th>Aktualizace</th><th></th>':'<th>Člen</th><th>E-mail</th><th>Přezdívka</th><th>Posádka</th><th>Účast</th><th>Ubytování</th><th>Celkem</th><th>Uhrazeno</th><th>VS</th><th>Stavy</th><th>Aktualizace</th><th></th>';
@@ -255,7 +260,23 @@ function renderPaymentList(){
   list.innerHTML=`<div class="admin-table-scroll"><table class="admin-data-table admin-payment-table"><thead><tr><th>Člen</th><th>VS</th><th>Předepsáno</th><th>Uhrazeno</th><th>Rozdíl</th><th>Stav</th><th>Splatnost</th><th></th></tr></thead><tbody>${payments.map(paymentRow).join('')}</tbody></table></div>`;
 }
 
-export function renderReservations(payload){adminState.reservationPagination=payload.pagination||null;adminState.reservationCounts=payload.counts||null;renderListPagination(adminState.activeAdminView==='payments'?'payments':'reservations',payload.pagination);adminState.reservationItems=Array.isArray(payload.reservations)?payload.reservations.map(item=>acceptReservation(item)).filter(Boolean):[];renderReservationTabs();renderReservationViewMode();renderReservationList();renderPaymentTabs();renderPaymentList();renderAttentionCounts();if(adminState.selectedReservationId)renderReservationDrawer()}
+function renderAgenda(payload){
+  const counts=payload.counts||{},scope=adminState.dashboardDrill?.scope,root=$('[data-server-plans]');
+  const total={pending:counts.pending,approved:counts.approved,plans:counts.draft==null?null:counts.draft+counts.savedPlans,changes:counts.changes,reservations:counts.all};
+  for(const button of $$('[data-agenda] button')){
+    button.setAttribute('aria-pressed',String((scope||'reservations')===button.dataset.uGo));
+    button.querySelector('b').textContent=total[button.dataset.uGo]??'';
+  }
+  const p=payload.plans;
+  adminState.planTotal=p?.total;
+  $('[data-reservation-search]').closest('label').querySelector('span').textContent=scope==='plans'?'HLEDAT V PLÁNECH A KONCEPTECH':'HLEDAT REGISTRACI';
+  root.hidden=scope!=='plans'||!p;
+  if(root.hidden){root.replaceChildren();return}
+  root.innerHTML=`<h3>Uložené plány · ${p.total}</h3><p>Členové zatím neodeslali registraci. Plán nedrží místo ani nevytváří závazek.</p>
+    ${p.items.map(m=>`<div class="u-row">${canonicalMemberLink(m.id,m.display||'Člen United')}<small>${escapeHtml(formatDate(m.updated))}</small></div>`).join('')}
+    <div class="u-actions">${p.page>1?`<button data-plan-page="${p.page-1}" type="button">Předchozí</button>`:''}${p.page*50<p.total?`<button data-plan-page="${p.page+1}" type="button">Další</button>`:''}</div>`;
+}
+export function renderReservations(payload){if(adminState.activeAdminView==='reservations')renderAgenda(payload);adminState.reservationPagination=payload.pagination||null;adminState.reservationCounts=payload.counts||null;renderListPagination(adminState.activeAdminView==='payments'?'payments':'reservations',payload.pagination);adminState.reservationItems=Array.isArray(payload.reservations)?payload.reservations.map(item=>acceptReservation(item)).filter(Boolean):[];renderReservationTabs();renderReservationViewMode();renderReservationList();renderPaymentTabs();renderPaymentList();renderAttentionCounts();if(adminState.selectedReservationId)renderReservationDrawer()}
 
 export function setReservationFilter(filter){
   if(RESERVATION_DETAIL_FILTERS.includes(filter)){adminState.reservationFilter='all';adminState.reservationDetailFilters=new Set([filter]);adminState.reservationFiltersOpen=true}

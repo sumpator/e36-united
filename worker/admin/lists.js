@@ -15,18 +15,24 @@ export function reservationFilterSql(filter,payments=false){
  if(['pending','approved','rejected','cancelled'].includes(filter))return `r.status='${filter}'`;
  return '1';
 }
+export function reservationSearch(url,plansOnly=false){
+ const query=(url.searchParams.get('q')||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().slice(0,200);
+ if(query){
+   let expression="lower(COALESCE(m.name,'')||' '||COALESCE(m.nickname,'')||' '||COALESCE(m.email,'')||' '||COALESCE(m.member_code,'')" + (plansOnly?"":"||' '||COALESCE(r.payment_vs,'')||' '||COALESCE(r.car_nickname,'')||' '||COALESCE(r.car_model,'')||' '||COALESCE(r.car_body,'')") + ")";
+   for(const letter of 'áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ')expression=`replace(${expression},'${letter}','${letter.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}')`;
+   return {where:`instr(${expression},?)>0`,bindings:[query]};
+ }
+ return {where:"",bindings:[]};
+}
 export function reservationListQuery(url){
  const p=url.searchParams,payments=p.get('view')==='payments',bindings=[],parts=[reservationFilterSql(p.get('filter')||'all',payments)];
  const details=(p.get('filters')||'').split(',').filter(Boolean);
  if(!payments&&details.length)parts.push('('+details.map(f=>reservationFilterSql(f)).join(' OR ')+')');
- const query=(p.get('q')||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().slice(0,200);
- if(query){
-   let expression="lower(COALESCE(m.name,'')||' '||COALESCE(m.nickname,'')||' '||COALESCE(m.email,'')||' '||COALESCE(m.member_code,'')||' '||COALESCE(r.payment_vs,'')||' '||COALESCE(r.car_nickname,'')||' '||COALESCE(r.car_model,'')||' '||COALESCE(r.car_body,''))";
-   for(const letter of 'áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ')expression=`replace(${expression},'${letter}','${letter.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}')`;
-   parts.push(`instr(${expression},?)>0`);bindings.push(query);
- }
+ const search=reservationSearch(url);
+ if(search.where){parts.push(search.where);bindings.push(...search.bindings)}
  const drill=cleanDrill(Object.fromEntries(p)),active="r.status IN ('pending','approved')";
- const scopes={active,pending:"r.status='pending'",approvals:`(r.status='pending' OR EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending'))`,approved:"r.status='approved'",rejected:"r.status='rejected'",cancelled:"r.status='cancelled'",draft:"r.status='draft'",
+ const scopes={active,tents:`(${active} AND r.accommodation='Stan')`,noLodging:`(${active} AND r.accommodation='Bez ubytování')`,
+   plans:"r.status='draft'",changes:"EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending')",pending:"r.status='pending'",approvals:`(r.status='pending' OR EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending'))`,approved:"r.status='approved'",rejected:"r.status='rejected'",cancelled:"r.status='cancelled'",draft:"r.status='draft'",
    outstanding:`(${active} AND r.amount_due_czk>r.amount_paid_czk)`,overdue:OVERDUE_SQL,
    awaiting:`(${active} AND r.amount_due_czk>r.amount_paid_czk AND NOT COALESCE(${OVERDUE_SQL},0))`,
    overpaid:'r.amount_paid_czk>r.amount_due_czk',recorded:'r.amount_paid_czk>0',

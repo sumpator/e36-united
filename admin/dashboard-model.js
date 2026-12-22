@@ -1,4 +1,4 @@
-import {QUICK_LINK_IDS} from './destinations.js?v=20261103-adminfix1';
+import {QUICK_LINK_IDS} from './destinations.js?v=20261222-admin1';
 export const MOBILE_ADMIN_TARGETS=Object.freeze({dashboard:'Přehled',reservations:'Registrace',payments:'Platby',arrivals:'Příjezdy',preliminary:'Předběžné',members:'Členové',photos:'Fotky',club:'Historie',mailing:'Mailing',merch:'Merch',settings:'Nastavení',live:'LIVE'});
 export const DEFAULT_MOBILE_SHORTCUTS=Object.freeze(['dashboard','reservations','payments','arrivals']);
 // Accept the old accommodation ID on reads; normalize presentation without a DB rewrite.

@@ -1,7 +1,7 @@
 import { allowAdminNavigation } from './editors.js?v=20260930-arrivals2';
-import { initializeAdminMobileShell } from './mobile-shell.js?v=20261103-adminfix1';
+import { initializeAdminMobileShell } from './mobile-shell.js?v=20261222-admin1';
 import { ADMIN_VIEW_IDS } from '../admin-view-model.js?v=20260930-arrivals2';
-import {ADMIN_AREAS,VIEW_LABELS,areaFor} from './destinations.js?v=20261103-adminfix1';
+import {ADMIN_AREAS,VIEW_LABELS,areaFor} from './destinations.js?v=20261222-admin1';
 import { adminState } from './state.js?v=20260930-arrivals2';
 import { $, $$, rememberSessionChoice } from './ui.js?v=20260924-merch2';
 
@@ -86,6 +86,12 @@ export function setAdminView(view,{focus=true,liveConfirmed=false}={}){
   if(secondary&&secondary.dataset.area!==area){secondary.dataset.area=area;secondary.innerHTML=area==='reservations'?ADMIN_AREAS[area].views.map(v=>`<button type="button" data-admin-jump="${v}">${VIEW_LABELS[v]}</button>`).join(''):'';}
   secondary?.querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',String(button.dataset.adminJump===(nextView==='gallery'?(adminState.galleryMode==='history'?'club':'photos'):nextView))==='true'?'page':'false'));
   adminPortalNavigation?.sync(area);
+  const rail=document.querySelector('.admin-section-nav');
+  if(nextView==='accommodation'){
+    const parent=rail?.querySelector('[data-portal-target="reservations"]');
+    parent?.classList.remove('is-active');parent?.removeAttribute('aria-current');
+  }
+  document.body.classList.toggle('u-stay-open',nextView==='accommodation');
   if(area==='community')setCommunityExpanded(true);
   $$('[data-community-links] [data-admin-jump]').forEach(button=>{const active=button.dataset.adminJump===(nextView==='gallery'?(nextMode==='history'?'club':'photos'):nextView);button.classList.toggle('is-active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
   if(changed){const wasRestoring=adminState.restoringRoute;adminState.restoringRoute=true;closeOverlays();adminState.restoringRoute=wasRestoring;window.dispatchEvent(new CustomEvent('admin:viewchange',{detail:{view:nextView}}));window.scrollTo({top:0,behavior:'auto'})}

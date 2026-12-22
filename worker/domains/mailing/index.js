@@ -1,3 +1,4 @@
+import {mailingAssistant} from './assistant.js';
 import { readJsonObject } from "../../http/request.js";
 import {uploadMailingImage} from './media.js';
 import { routeMailingDelivery } from './delivery-routes.js';
@@ -142,6 +143,7 @@ async function renderPreview(request, origin) {
 }
 
 export async function routeAdminMailing({ request, env, url, auth, origin }) {
+  if(url.pathname==='/api/admin/mailing/assistant'&&request.method==='POST')return mailingAssistant(request,env,origin);
   if (!url.pathname.startsWith("/api/admin/mailing")) return null;
   if(url.pathname==='/api/admin/mailing/media'&&request.method==='POST'){
     try{return json({ok:true,...await uploadMailingImage(request,env)},201,origin)}catch(error){

@@ -1,7 +1,7 @@
 import {escapeHtml as esc} from './ui.js?v=20260924-merch2';
 import {apiRequest} from './api.js?v=20260930-arrivals2';
 import {adminState} from './state.js?v=20260930-arrivals2';
-import {commandIcon} from './command-icons.js?v=20261014-admin1';
+import {commandIcon} from './command-icons.js?v=20261222-admin1';
 
 export function memberInitials(member){
  const words=String(member.name?.trim()||member.nickname?.trim()||'').normalize('NFC').split(/\s+/u).filter(Boolean);

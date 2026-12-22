@@ -1,3 +1,4 @@
+import {routeFio} from './domains/fio.js';
 import { publicMerch,routeMerch } from './domains/merch/index.js';
 import {routePrivatePoll,routePrivatePollAdmin} from './domains/private-polls.js';
 import { routeArrivals } from './domains/arrivals.js';
@@ -163,6 +164,7 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
         return json({ ok: false, error: "admin_forbidden", message: "Nemáš oprávnění pro United Admin" }, 403, origin);
       }
 
+      if(url.pathname==='/api/admin/fio')return routeFio({env,request,url,auth,origin});
       const mealRoute=url.pathname.match(/^\/api\/admin\/reservations\/([^/]+)\/meals$/);
       if(mealRoute && ['GET','PUT'].includes(request.method))return reservationMeals(request,env,auth.uid,mealRoute[1],true,origin);
       const menu=url.pathname.match(/^\/api\/admin\/events\/([^/]+)\/menu$/);
