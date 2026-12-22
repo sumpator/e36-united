@@ -115,10 +115,23 @@ test('Admin results UI reads actual protected handler and clears personal data a
   await r.call({method:'POST',body:{answer:'yes',score:7,expectedVersion:0,operationId:'admin-ui-fixture'}});
   const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
   const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);Object.assign(jwk,{kid:'poll-browser-key',alg:'RS256',use:'sig'});
-  const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url'),unsigned=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'admin',aud:'e36-united',iss:'https://securetoken.google.com/e36-united',iat:now,auth_time:now,exp:now+3600});
-  const token=unsigned+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(unsigned))).toString('base64url');
+  const now=Math.floor(Date.now()/1000),encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+  async function adminToken(verified){
+   const unsigned=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'admin',aud:'e36-united',iss:'https://securetoken.google.com/e36-united',
+    email:'admin@example.invalid',email_verified:verified,iat:now,auth_time:now,exp:now+3600});
+   return unsigned+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(unsigned))).toString('base64url');
+  }
   globalThis.fetch=async url=>{expect(String(url)).toBe('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');return new Response(JSON.stringify({keys:[jwk]}),{headers:{'Content-Type':'application/json','Cache-Control':'max-age=3600'}})};
   // Only Firebase's external SDK/session is synthetic; API, JWT verification, role and D1 are real.
+  for(const flag of [undefined,false]){
+   const blocked=await r.call({path:'/api/admin/private-polls/'+POLL+'/results',token:await adminToken(flag)});
+   expect(blocked.status).toBe(403);
+   const payload=await blocked.json();
+   expect(payload.error).toBe('admin_forbidden');
+   expect(payload).not.toHaveProperty('results');
+   expect(JSON.stringify(payload)).not.toContain('guest-0@example.invalid');
+  }
+  const token=await adminToken(true);
   await page.route('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js',route=>route.fulfill({contentType:'text/javascript',body:'export const getApps=()=>[];export const initializeApp=()=>({});'}));
   await page.route('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js',route=>route.fulfill({contentType:'text/javascript',body:'export const browserLocalPersistence={};export const getAuth=()=>({authStateReady:async()=>{},_getPersistence:()=>"LOCAL"});export const setPersistence=async()=>{};export function onAuthStateChanged(auth,next){next({getIdToken:async()=>'+JSON.stringify(token)+'});return ()=>{};}'}));
   let denied=false;
