@@ -70,6 +70,10 @@ for(const [width,theme] of [[1440,'light'],[390,'dark']]){
       await go(page,'mailing');
       await expect(page.locator('[data-ai-audience]')).toBeVisible();
       await page.evaluate(t=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:t})),theme);
+      await page.getByRole('button',{name:'Hosté v chatkách',exact:true}).click();
+      await expect(page.locator('[data-ai-audience]')).toHaveValue('Schválené registrace s chatkou na vybraný ročník');
+      await expect(page.locator('[data-ai-brief]')).toHaveValue(/kontrolu počtu osob/);
+      expect(c.serviceCalls.some(call=>call.startsWith('POST'))).toBe(false);
       await page.locator('[data-ai-audience]').fill('Schválené registrace na sraz');
       await page.locator('[data-ai-brief]').fill('Připomeň kontrolu registrace před cestou.');
       await snapshot(page,info,'mail');
