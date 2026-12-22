@@ -122,6 +122,7 @@ test('returning from email verification syncs a fresh token without saving or ov
  await expect(check).toBeEnabled();
  await nickname.fill('Rozepsaná přezdívka');
  await page.locator('[name=subscribed]').check();
+ await expect(page.locator('[data-account-newsletter-status]')).toContainText('po ověření e-mailu');
  await page.evaluate(()=>{window.__emailVerified=true;window.dispatchEvent(new Event('focus'))});
  await expect(page.locator('[data-verification-status]')).toContainText('zatím ověření nepotvrdil');
  await expect(page.locator('[data-account-verification]')).toHaveText('NEOVĚŘENÝ');
@@ -294,11 +295,23 @@ for(const width of [390,1440])for(const theme of ['light','dark']){
 }
 for(const section of ['club','live'])test('unverified deep link goes to verification without fetching '+section,async({page})=>{
  const member={id:'driver',email:'verification@example.invalid',emailVerified:false};
- const obs=await prepareE2ePage(page,{authenticated:true,member,verificationHarness:true});
+ const obs=await prepareE2ePage(page,{authenticated:true,member,verificationHarness:true,showProgramLive:false});
  await page.goto('/member.html?section='+section);
  await expect(page.locator('[data-member-panel=account]')).toBeVisible();
  await expect(page.locator('[data-verification-refresh]')).toBeInViewport();
  expect(obs.requests.some(s=>/united-club|live\/state|mailing-preference/.test(s))).toBe(false);
+ if(section==='live'){
+  const nav=page.locator('.member-sidebar [data-member-section=live]');
+  await expect(page.locator('[data-account-live-visibility]')).not.toBeChecked();
+  await page.locator('[data-account-live-visibility]').check();
+  await expect(page.locator('[data-account-live-status]')).toContainText('po ověření e-mailu');
+  await expect(nav).toBeHidden();
+  expect(obs.requests.some(s=>s.includes('/api/live'))).toBe(false);
+  await obs.switchMember({emailVerified:true});
+  await page.evaluate(()=>{window.__emailVerified=true;window.dispatchEvent(new Event('focus'))});
+  await expect(page.locator('[data-account-live-status]')).toHaveText('Program LIVE je dostupný v menu.');
+  await expect(nav).toBeVisible();
+ }
  expectNoUnexpectedClientErrors(obs);
 });
 for(const [width,theme] of [[390,'dark'],[1440,'light']])test('registration checks the human challenge before Firebase and passes only the admission ticket to bootstrap '+width,async({page},info)=>{

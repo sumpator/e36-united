@@ -142,6 +142,7 @@ export function createMemberAccount({
       setProfile({...getData().profile,emailVerified:true,email:member.email});
       $('[data-account-email]').value=member.email;
       renderVerification();
+      if(getLiveVisibility())$('[data-account-live-status]').textContent='Program LIVE je dostupný v menu.';
       void loadNewsletter();
       if(action!=='auto')status.textContent='E-mail je ověřený.';
     }catch(error){
@@ -241,6 +242,7 @@ export function createMemberAccount({
     }
     const profile=getData().profile||{},form=$('[data-account-form]');
     const live=$('[data-account-live-visibility]');if(live)live.checked=getLiveVisibility();
+    if(live?.checked&&!profile.emailVerified)$('[data-account-live-status]').textContent='Program LIVE se v menu zobrazí po ověření e-mailu.';
     const qr=$('[data-account-qr]'),markup=memberQrMarkup(profile.qrPayload);if(qr)qr.innerHTML=markup||'<p>Členský QR zatím není dostupný.</p>';
     const zoom=$('[data-account-qr-open]');if(zoom)zoom.hidden=!markup;
     if(form){if(form.elements.name)form.elements.name.value=profile.name||'';if(form.elements.nickname)form.elements.nickname.value=profile.nickname||'';if(form.elements.phone)form.elements.phone.value=profile.phone||'';if(form.elements.hideOnClub)form.elements.hideOnClub.checked=profile.hideOnClub===true;const email=$('[data-account-email]',form);if(email)email.value=profile.email||''}
@@ -248,9 +250,6 @@ export function createMemberAccount({
   }
   function bind(){
     if(bound)return;bound=true;
-    $('[data-account-form] [name=subscribed]')?.addEventListener('change',event=>{
-      if(!getData().profile.emailVerified)event.target.setAttribute('data-pending-choice','');
-    });
     $('[data-verification-send]')?.addEventListener('click',()=>verificationAction('send'));
     $('[data-verification-refresh]')?.addEventListener('click',()=>verificationAction('check'));
     window.addEventListener('member:sectionchange',event=>{
@@ -266,10 +265,15 @@ export function createMemberAccount({
     $('[data-account-form]')?.addEventListener('submit',saveAccount);
     $('[data-account-form] [name=subscribed]')?.addEventListener('change',event=>{
       $('[data-account-save-status]').textContent='';
+      if(!getData().profile.emailVerified){
+        event.target.setAttribute('data-pending-choice','');
+        $('[data-account-newsletter-status]').textContent='Volbu odběru můžeš uložit po ověření e-mailu.';
+        return;
+      }
       $('[data-account-newsletter-status]').textContent=event.target.checked===newsletterChoice
         ?newsletterText:'Změnu odběru potvrď tlačítkem Uložit profil.';
     });
-    $('[data-account-live-visibility]')?.addEventListener('change',async event=>{const input=event.currentTarget,status=$('[data-account-live-status]'),user=getCurrentUser();input.disabled=true;status.textContent='Ukládám nastavení…';try{if(await onLiveVisibilityChange?.(input.checked)===false){if(getCurrentUser()!==user)return;input.checked=getLiveVisibility();status.textContent='Nastavení se nezměnilo. Nejdřív dokonči nebo opusť rozpracovaný LIVE.';return}if(getCurrentUser()===user)status.textContent=input.checked?'Program LIVE je dostupný v menu.':'Program LIVE je skrytý.'}catch{if(getCurrentUser()===user){input.checked=getLiveVisibility();status.textContent='Nastavení se nepodařilo uložit. Zkus to znovu.'}}finally{input.disabled=false}});
+    $('[data-account-live-visibility]')?.addEventListener('change',async event=>{const input=event.currentTarget,status=$('[data-account-live-status]'),user=getCurrentUser();input.disabled=true;status.textContent='Ukládám nastavení…';try{if(await onLiveVisibilityChange?.(input.checked)===false){if(getCurrentUser()!==user)return;input.checked=getLiveVisibility();status.textContent='Nastavení se nezměnilo. Nejdřív dokonči nebo opusť rozpracovaný LIVE.';return}if(getCurrentUser()===user)status.textContent=!input.checked?'Program LIVE je skrytý.':getData().profile.emailVerified?'Program LIVE je dostupný v menu.':'Program LIVE se v menu zobrazí po ověření e-mailu.'}catch{if(getCurrentUser()===user){input.checked=getLiveVisibility();status.textContent='Nastavení se nepodařilo uložit. Zkus to znovu.'}}finally{input.disabled=false}});
     const dialog=$('[data-account-qr-dialog]');let qrOpener=null;
     function finishQr(){dialog?.close();document.body.classList.remove('account-qr-open');const target=qrOpener;qrOpener=null;requestAnimationFrame(()=>target?.focus({preventScroll:true}))}
     function closeQr(){if(!dialog?.open)return;if(history.state?.accountQr)history.back();else finishQr()}
@@ -284,6 +288,7 @@ export function createMemberAccount({
     stopVerificationWatch();
     verificationQueued=false;
     newsletterUser=initialCheckUser=newsletterChoice=null;
+    $('[data-account-live-status]').textContent='';
     verificationPending(false);
     clearTimeout(countdown);
     $('[data-verification-address]').textContent='';

@@ -106,7 +106,17 @@ export function createMemberShell({
       target?.scrollIntoView({block:'center',behavior:'instant'});
       target?.focus({preventScroll:true});
     });
-    else if(changed)requestAnimationFrame(()=>{const panel=$(`[data-member-panel="${id}"]`);if(!panel)return;const title=$('[data-member-page-title]');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}if(wasInitialized)$('[data-member-page-title]').scrollIntoView({block:'start',behavior:'instant'})});
+    else if(changed)requestAnimationFrame(()=>{
+      if(currentSection!==id)return;
+      const title=$('[data-member-page-title]');
+      if(title){title.tabIndex=-1;title.focus({preventScroll:true})}
+      if(!wasInitialized)return;
+      // The title can move down when the adjacent Club button wraps on a phone.
+      const content=$('.member-content'),header=$('.site-header');
+      if(content&&header&&matchMedia('(max-width: 600px)').matches){
+        window.scrollBy({top:content.getBoundingClientRect().top-header.getBoundingClientRect().bottom-10,behavior:'instant'});
+      }else title?.scrollIntoView({block:'start',behavior:'instant'});
+    });
     return true;
   }
   window.addEventListener('popstate',()=>{if(!history.state?.unitedMobileMenu&&!document.querySelector('.united-mobile-menu[open]'))openSection(requestedMemberSection(location.search),{fromHistory:true})});
