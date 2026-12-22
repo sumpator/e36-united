@@ -89,3 +89,45 @@
   .admin-page .admin-accommodation-card .admin-accommodation-gallery-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
   .admin-page .reservation-meal-dialog form>*{width:100%}
 }
+
+/* Only the photo stage stays dark. The review panel follows the selected theme. */
+.admin-page .admin-gallery-lightbox{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.admin-page .admin-gallery-lightbox-dialog{
+  background:var(--admin-card);color:var(--u-solid);border-color:var(--admin-line);
+  border-radius:14px;max-height:100%;overscroll-behavior:contain
+}
+.admin-page .admin-gallery-lightbox-close{
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
+  background:#101c2b;color:#fff;border:1px solid #93a9c1;border-radius:50%
+}
+.admin-page .admin-gallery-lightbox-close:is(:hover,:focus-visible){background:#0869c4;outline:2px solid #65baff;outline-offset:2px}
+.admin-page .admin-gallery-lightbox-card{grid-template-columns:minmax(0,1.9fr) minmax(325px,1fr);min-height:min(640px,80dvh)}
+.admin-page .admin-gallery-lightbox-media{min-width:0;min-height:0}
+.admin-page .admin-gallery-lightbox-media img{position:absolute;inset:0;object-fit:contain}
+.admin-page .admin-gallery-lightbox-media.is-error::after{color:#eaf0f5;background:#07090c}
+.admin-page .admin-gallery-lightbox-info{min-width:0;gap:14px;padding:32px 26px;overflow-wrap:anywhere}
+.admin-page .admin-gallery-lightbox-info .admin-kicker{padding-right:44px}
+.admin-page .admin-gallery-lightbox-info h2{max-width:100%;font-size:clamp(1.65rem,2.4vw,2.25rem);line-height:1.15}
+.admin-page .admin-gallery-member-meta{border-radius:9px;overflow:hidden;grid-template-columns:minmax(0,1fr)}
+.admin-page .admin-gallery-member-meta p{grid-template-columns:minmax(0,1fr)}
+.admin-page .admin-gallery-member-meta b,.admin-page .admin-gallery-lightbox-info .admin-gallery-date{font-size:.875rem}
+.admin-page .admin-gallery-lightbox-info :is(.admin-gallery-member-meta small,.admin-gallery-review label>span){color:var(--admin-muted);font-size:.69rem;line-height:1.35}
+.admin-page .admin-gallery-lightbox-info textarea{font-size:1rem}
+.admin-page .admin-gallery-lightbox-info textarea::placeholder{color:var(--admin-muted);opacity:1}
+@media(max-width:720px){
+  .admin-page .admin-gallery-lightbox{height:100dvh}
+  .admin-page .admin-gallery-lightbox-dialog{border-radius:0}
+  .admin-page .admin-gallery-lightbox-card{grid-template-columns:minmax(0,1fr);min-height:100dvh}
+  .admin-page .admin-gallery-lightbox-media{height:clamp(190px,42dvh,480px);max-height:none}
+  .admin-page .admin-gallery-lightbox-info{padding:22px 18px calc(28px + env(safe-area-inset-bottom))}
+  .admin-page .admin-gallery-lightbox-close{top:calc(10px + env(safe-area-inset-top))}
+}
+/* Editor notices are inserted before the media. Keep both columns in place. */
+.admin-page .admin-gallery-lightbox-card>:is([data-operation-status],[data-render-status]){
+  grid-column:-2/-1;order:1;position:static;z-index:auto;align-self:start;
+  margin:0 18px 18px;padding:12px;border-radius:8px;overflow-wrap:anywhere;font-size:.875rem
+}
+@media(min-width:721px){
+  .admin-page .admin-gallery-lightbox-card{grid-template-rows:1fr auto auto}
+  .admin-page .admin-gallery-lightbox-media{grid-row:1/4}
+}
