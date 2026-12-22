@@ -1,0 +1,7 @@
+# Revalidate the admin entry and campaign workspace on the custom domain.
+/admin
+  Cache-Control: no-cache, must-revalidate
+/admin.js
+  Cache-Control: no-cache, must-revalidate
+/admin/modules/mailing/*
+  Cache-Control: no-cache, must-revalidate

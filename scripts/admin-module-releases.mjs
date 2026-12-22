@@ -7,7 +7,7 @@ export const ADMIN_MODULE_RELEASES = Object.freeze({
   'event-stay.js': '20261125-stay1',
   "admin/mobile-agendas.js": "20261103-mobile1",
   'admin/mobile-shell.js': '20261222-admin1',
-  'admin.js': '20261222-mail3',
+  'admin.js': '20261222-e0dc8b96',
   'admin/modules/live.js': '20261222-admin1',
   'live-history.js': '20260930-flow2',
   'admin-view-model.js': '20260930-arrivals2',
