@@ -46,7 +46,10 @@ test('audit keyboard pauses program rotation',async({page})=>{
 
 test('audit member resends verification with cooldown and refreshes verified profile',async({page})=>{
  const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
- await page.clock.install();
+ // Only the persisted resend deadline needs a simulated date. Keep the
+ // browser's timers, background checks and rendering on their normal clock.
+ const start=Date.now();
+ await page.clock.setFixedTime(start);
  let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
  const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified,issuedAt:verified?200:100});
  for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
@@ -61,8 +64,10 @@ test('audit member resends verification with cooldown and refreshes verified pro
  await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
  await page.reload();await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
  await page.locator('[data-verification-refresh]').click();await expect(status).toContainText('zatím není ověřená');
- await page.clock.fastForward(61000);await expect(send).toBeEnabled();
- await send.click();await expect(send).toBeDisabled();expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ await page.clock.setFixedTime(start+61000);await expect(send).toBeEnabled();
+ await send.click();await expect(status).toContainText('Žádost o odeslání byla přijata');
+ await expect(send).toBeDisabled();expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(0);
  verified=true;await page.evaluate(()=>window.__emailVerified=true);
  await page.locator('[data-verification-refresh]').click();await expect(status).toHaveText('E-mail je ověřený.');
  await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');await expect(send).toBeHidden();
