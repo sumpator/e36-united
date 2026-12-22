@@ -12,6 +12,11 @@
     "MAILING_SENDER_EMAIL": "info@e36united.cz",
     "MAILING_REPLY_TO": "info@e36united.cz"
   },
+  "federated_credentials": [{
+    "binding": "FIREBASE_LINKS",
+    "provider": "gcp",
+    "workload_identity_provider": "projects/89800245472/locations/global/workloadIdentityPools/united-mail/providers/cloudflare"
+  }],
   "d1_databases": [
     {
       "binding": "DB",

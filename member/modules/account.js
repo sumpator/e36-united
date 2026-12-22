@@ -1,4 +1,4 @@
-import {resendVerification,verificationWait} from '../registration-verification.js?v=20261221-united1';
+import {resendVerification,verificationWait} from '../registration-verification.js?v=20261222-action1';
 import { $, setButtonBusy, toast } from '../ui.js?v=20260924-merch2';
 import {memberQrMarkup} from '../../member-qr-renderer.js?v=20260923-live6';
 

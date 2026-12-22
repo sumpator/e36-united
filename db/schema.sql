@@ -2288,3 +2288,10 @@ CREATE TABLE private_attendance_notes (
 CREATE TRIGGER replace_private_attendance_note AFTER INSERT ON united_history_claims BEGIN
   DELETE FROM private_attendance_notes WHERE member_id=NEW.member_id AND event_id=NEW.event_id;
 END;
+
+CREATE TABLE IF NOT EXISTS verification_mail_attempts (
+  member TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);

@@ -1,4 +1,23 @@
-// Firebase remains the authority and the sender until privileged action-link generation is configured.
+import {portalConfig} from '../firebase-config.js?v=20260924-merch2';
+
+// The Worker takes only the signed identity. Do not retry a transport timeout
+// with a different provider: the first message might already be on its way.
+async function requestUnitedEmail(user) {
+ const token=await user.getIdToken();
+ const response=await fetch(portalConfig.apiBaseUrl+'/api/me/verification-email',{
+  method:'POST',headers:{Authorization:'Bearer '+token},redirect:'error',cache:'no-store',
+  signal:AbortSignal.timeout(30000)
+ });
+ if(response.status===429)throw Object.assign(new Error(),{code:'auth/too-many-requests'});
+ if(!response.ok)throw new Error('verification_unavailable');
+ const status=await response.json();
+ if(status.ok!==true)throw new Error('verification_unavailable');
+ // Older Workers use this exact response for unknown routes during rollout.
+ if(status.service==='E36 United API'&&!status.delivery)return 'firebase';
+ if(!['verified','firebase','united'].includes(status.delivery))throw new Error('verification_unavailable');
+ return status.delivery;
+}
+
 // Called only after successful password account creation, never on login/profile edits.
 const attempts=new WeakMap();
 export function verifyNewPasswordAccount(firebase,user){
@@ -34,7 +53,12 @@ export async function resendVerification(firebase,user,{storage,now=Date.now()}=
  };
  const promise=(async()=>{
   if(firebase.auth)firebase.auth.languageCode='cs';
-  // Firebase consumes the verification code, the return URL only opens the account.
+  if(firebase.auth?.currentUser===user && typeof window!=='undefined'){
+   const delivery=await requestUnitedEmail(user);
+   if(delivery==='verified')return {needed:false};
+   if(delivery==='united'){remember();return {needed:true,requested:true}}
+  }
+  // Firebase's built-in delivery remains available before the custom service is ready.
   try{
    await firebase.sendEmailVerification(user,{url:'https://e36united.cz/member?section=account&mode=login',handleCodeInApp:false});
   }catch(error){

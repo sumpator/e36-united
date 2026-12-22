@@ -13,6 +13,7 @@ import { verifyFirebaseRequest } from "./auth/firebase.js";
 import { ACTIVE_MEMBER_STATUS, activeMemberForbidden, findMemberAuthorizationRecord, requireActiveMember } from "./auth/member.js";
 import * as domain from "./domains.js";
 import {saveMemberLivePreference} from './domains/members.js';
+import {sendVerification} from './domains/mailing/verification.js';
 import {memberMailingPreference} from './domains/mailing/preference.js';
 import { isAllowedOrigin } from "./http/cors.js";
 import { json } from "./http/responses.js";
@@ -325,6 +326,12 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
       return json({ ok: false, error: "not_found", message: "Admin endpoint neexistuje." }, 404, origin);
     }
 
+    // On sign-up Firebase may have completed before the D1 bootstrap.
+    if (url.pathname === '/api/me/verification-email' && request.method === 'POST') {
+      const member = await findMemberAuthorizationRecord(env, auth);
+      if (member && member.status !== ACTIVE_MEMBER_STATUS) return activeMemberForbidden(origin);
+      return sendVerification(request,env,auth,origin);
+    }
     if (url.pathname === "/api/bootstrap" && request.method === "POST") {
       const member = await findMemberAuthorizationRecord(env, auth);
       if (member && member.status !== ACTIVE_MEMBER_STATUS) return activeMemberForbidden(origin);

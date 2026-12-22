@@ -9,7 +9,10 @@ const origin='https://e36united.cz';
 const post=body=>new Request(origin,{method:'POST',body:JSON.stringify(body)});
 test('upgrade preserves previous members and outbox without replaying mail',t=>{
  const sql=readFileSync('db/migrations/2026-12-21-member-verification-history.sql','utf8');
- const schema=readFileSync('db/schema.sql','utf8');assert.ok(schema.endsWith(sql));
+ const all=readFileSync('db/schema.sql','utf8');
+ const next=readFileSync('db/migrations/2026-12-22-verification-email.sql','utf8');
+ assert.ok(all.endsWith(sql+'\n'+next));
+ const schema=all.slice(0,-next.length-1);assert.ok(schema.endsWith(sql));
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  db.exec(schema.slice(0,-sql.length));
  db.exec("INSERT INTO members(id,member_code,email,name,last_login_at) VALUES('u','code','a@example.invalid','Fixture',CURRENT_TIMESTAMP)");

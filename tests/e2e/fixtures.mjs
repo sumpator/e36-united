@@ -274,6 +274,9 @@ export async function reload(user){
     if (['/api/onboarding','/api/planner-handoffs','/api/planner-handoffs/claim'].includes(url.pathname)) {
       await jsonResponse(route,{ok:true});return;
     }
+    if (url.pathname === '/api/me/verification-email' && request.method()==='POST' && verificationHarness) {
+      return jsonResponse(route,{ok:true,delivery:'firebase'});
+    }
     if (url.pathname === '/api/me') {
       await jsonResponse(route, {
         profileExists: true,

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="cs" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f5f8">
+<title>Ověření e-mailu | E36 United</title>
+<script>
+(() => {
+  // Remove the one-time link before any SDK, subresource or navigation.
+  const link = new URL(location.href);
+  history.replaceState(null, '', location.pathname);
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      if (self !== top) throw new Error();
+      const { startEmailAction } = await import('./member/email-action.js?v=20261222-action1');
+      await startEmailAction(link);
+    } catch {
+      document.querySelector('h1').textContent = 'Ověření se nepodařilo načíst';
+      document.querySelector('#message').textContent = 'Zkontroluj připojení a znovu otevři odkaz z e-mailu.';
+      document.querySelector('main').dataset.state = 'error';
+      document.querySelector('#account').hidden = false;
+    }
+  }, {once:true});
+})();
+</script>
+<script src="appearance.js?v=20261022-light1"></script>
+<link rel="icon" href="/favicon.ico?v=20261218" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261218" sizes="180x180">
+<link rel="stylesheet" href="member/email-action.css?v=20261222-action1">
+</head>
+<body>
+<main data-state="loading">
+  <header><img src="/apple-touch-icon.png?v=20261218" width="46" height="46" alt=""> E36 UNITED</header>
+  <div class="content">
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <div class="label">Můj United</div>
+      <h1>Kontrolujeme odkaz…</h1>
+      <p id="message">Chvilku strpení.</p>
+    </div>
+    <button id="confirm" type="button" hidden>Ověřit e-mail</button>
+    <a id="account" hidden href="/member?section=account&amp;mode=login">Otevřít Můj United</a>
+    <noscript>Pro ověření povol JavaScript a znovu otevři odkaz v e-mailu.</noscript>
+  </div>
+</main>
+</body>
+</html>
