@@ -250,3 +250,88 @@ test('verification survives an older profile save completing after confirmation'
   expectNoUnexpectedClientErrors(obs);
  }finally{release.resolve()}
 });
+
+for(const width of [390,1440])for(const theme of ['light','dark']){
+ test('restricted member retains draft and unlocks after confirmation '+width+' '+theme,async({page},info)=>{
+  const member={id:'driver',email:'verification@example.invalid',emailVerified:false};
+  const obs=await prepareE2ePage(page,{authenticated:true,member,registrationOpen:true,verificationHarness:true});
+  await page.addInitScript(value=>localStorage.setItem('e36UnitedAppearance',value),theme);
+  await page.setViewportSize({width,height:880});
+  await page.goto('/member.html?section=reservation');
+  await expect(page.locator('[data-member-panel=reservation]')).toBeVisible();
+  const intro=page.locator('[data-onboarding-intro-modal]');
+  if(await intro.isVisible())await intro.getByRole('button',{name:'Zavřít úvod'}).click();
+  const notice=page.locator('[data-email-access]');
+  await expect(notice).toBeVisible();
+  await notice.screenshot({path:info.outputPath('notice.png')});
+  await page.locator('[data-member-plan-open]').click();
+  const modal=page.locator('[data-member-planner-modal]'),send=modal.locator('[data-reservation-submit]');
+  await expect(modal).toBeVisible();
+  await modal.locator('[name=carId]').selectOption('car-001');
+  await modal.locator('[name=note]').fill('Přijedu po obědě');
+  await expect(send).toBeDisabled();
+  const check=modal.locator('[data-planner-email]');
+  await expect(check).toBeVisible();
+  await expect(modal.locator('[data-planner-draft-status]')).toHaveText('Rozpracovaný plán uložen');
+  await check.screenshot({path:info.outputPath('planner.png')});
+  expect(await check.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(obs.requests.some(s=>/united-club|live\/state|mailing-preference/.test(s))).toBe(false);
+  await check.getByRole('button',{name:'Ověřit e-mail'}).click();
+  await expect(page.locator('[data-verification-refresh]')).toBeVisible();
+  await obs.switchMember({emailVerified:true});
+  await page.evaluate(()=>{window.__emailVerified=true;window.dispatchEvent(new Event('focus'))});
+  await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
+  await expect(notice).toBeHidden();
+  await expect.poll(()=>obs.requests.includes('GET /api/united-club')).toBe(true);
+  await page.goBack();
+  await page.locator('[data-member-plan-open]').click();
+  await expect(modal.locator('[name=note]')).toHaveValue('Přijedu po obědě');
+  await expect(send).toBeEnabled();
+  await expect(check).toBeHidden();
+  expect(obs.reservationWrites).toEqual([]);
+  expectNoUnexpectedClientErrors(obs);
+ });
+}
+for(const section of ['club','live'])test('unverified deep link goes to verification without fetching '+section,async({page})=>{
+ const member={id:'driver',email:'verification@example.invalid',emailVerified:false};
+ const obs=await prepareE2ePage(page,{authenticated:true,member,verificationHarness:true});
+ await page.goto('/member.html?section='+section);
+ await expect(page.locator('[data-member-panel=account]')).toBeVisible();
+ await expect(page.locator('[data-verification-refresh]')).toBeInViewport();
+ expect(obs.requests.some(s=>/united-club|live\/state|mailing-preference/.test(s))).toBe(false);
+ expectNoUnexpectedClientErrors(obs);
+});
+for(const [width,theme] of [[390,'dark'],[1440,'light']])test('registration checks the human challenge before Firebase and passes only the admission ticket to bootstrap '+width,async({page},info)=>{
+ const obs=await prepareE2ePage(page);
+ await page.addInitScript(value=>localStorage.setItem('e36UnitedAppearance',value),theme);
+ await page.setViewportSize({width,height:844});
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
+ let checks=0;
+ await page.route('https://api.e36united.cz/api/registration-check',async route=>{
+   const req=route.request();
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   if(req.method()==='GET')return route.fulfill({headers,json:{ok:true,siteKey:'fixture'}});
+   expect(req.postDataJSON()).toEqual({email:'driver@example.invalid',token:'solved'});
+   checks++;return route.fulfill({headers,json:{ok:true,ticket:'fixture-pass'}});
+ });
+ await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js**',r=>r.fulfill({contentType:'text/javascript',
+  body:"window.turnstile={render(host,opts){const b=document.createElement('button');b.innerText='Potvrdit test';b.onclick=()=>opts.callback('solved');host.append(b);return 'one'},remove(){}}"}));
+ await page.goto('/member.html?mode=register');
+ const form=page.locator('[data-auth-form=register]');
+ await form.locator('[name=name]').fill('Driver');
+ await form.locator('[name=email]').fill('driver@example.invalid');
+ for(const name of ['password','passwordConfirm'])await form.locator('[name='+name+']').fill('fixture-password');
+ await form.getByRole('checkbox').check();
+ const submit=form.locator('[type=submit]');
+ await submit.click();
+ await page.locator('.signup-check').screenshot({path:info.outputPath('signup.png')});
+ await page.locator('.signup-check').getByRole('button',{name:'Zrušit'}).click();
+ await expect(submit).toBeEnabled();await expect(form.locator('[name=name]')).toHaveValue('Driver');
+ expect(obs.profileWrites).toEqual([]);
+ await submit.click();
+ await page.getByRole('button',{name:'Potvrdit test'}).click();
+ await expect(page.locator('[data-app-view]')).toBeVisible();
+ expect(checks).toBe(1);
+ expect(obs.profileWrites).toEqual([{name:'Driver',nickname:'Driver',ticket:'fixture-pass'}]);
+ expectNoUnexpectedClientErrors(obs);
+});

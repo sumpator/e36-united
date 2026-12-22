@@ -100,7 +100,8 @@ test('Account renders real profile data, safe existing profile update and reloca
   assert.doesNotMatch(account, /name="address|name="street|name="city/);
   assert.match(js, /apiRequest\('\/api\/bootstrap'/);
   assert.match(js, /setProfile\(normalizeMember\(payload,getCurrentUser\(\)\)\)/);
-  assert.match(js, /setProfile:profile=>\{data\.profile=profile\}/);
+  assert.match(js, /setProfile:updateProfile,/);
+  assert.match(js, /function updateProfile\(profile\)\{[^}]*data\.profile=profile;\s*refreshAccess\(\);/);
 });
 
 test('Points Journey reads server totals and no longer exposes writable scoring configuration', () => {

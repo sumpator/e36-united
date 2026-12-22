@@ -32,7 +32,7 @@ function bank(t){
     });
   }
   const state=()=>({...r.db.prepare("SELECT amount_paid_czk paid,payment_status status,(SELECT COUNT(*) FROM email_outbox WHERE template_key='reservation_payment') mail FROM reservations WHERE id='r'").get()});
-  return {...r,statement,api,sync,state};
+  return {...r,statement,api,sync,state,advance:days=>{time+=days*86400000},now:()=>new Date(time)};
 }
 test('Fio requires suggestions first, does not retroactively apply, matches full balance once',async t=>{
   const r=bank(t),m=movement(11,3432);
@@ -145,4 +145,62 @@ test('assistant keeps precise preset criteria even when the model omits a condit
   assert.equal(previous.status,200);
   assert.equal(previous.segment.rules.length,2);
   assert.equal(r.writes,0);
+});
+
+for (const transition of [['auto','off','suggest'],['auto','suggest'],['suggest','off','suggest']]) {
+  test('Fio resumes after four days: '+transition.join(' → '),async t=>{
+    const r=bank(t);
+    const mode=async value=>{await r.api();assert.equal((await r.api({action:'mode',mode:value})).status,200)};
+    await mode('suggest');
+    await r.sync();
+    if(transition[0]==='auto')await mode('auto');
+    const before=(await r.api()).lastOk;
+    if(transition.includes('off')){await mode('off');assert.equal(await r.sync(),undefined)}
+    r.advance(4);
+    await mode('suggest');
+    const resumed=await r.api();
+    assert.equal(resumed.lastOk,before);
+    assert.equal(resumed.autoReady,false);
+    assert.equal((await r.api({action:'mode',mode:'auto'})).status,409);
+    const missed=movement(91,3432);missed.column0.value='2026-12-23+0100';
+    const result=await syncFio(r.env,r.now(),async url=>{
+      assert.ok(url.endsWith('/2026-12-20/2026-12-26/transactions.json'));
+      return Response.json({accountStatement:{...r.statement,transactionList:{transaction:[missed]}}});
+    });
+    assert.equal(result,'ok');
+    const caughtUp=await r.api();
+    assert.equal(caughtUp.autoReady,true);
+    assert.equal(caughtUp.counts.suggestions,1);
+    assert.equal(caughtUp.lastOk,r.now().toISOString());
+    await mode('auto');await r.sync(missed);
+    assert.equal(r.state().paid,0);
+    await r.api();
+    assert.equal((await r.api({action:'confirm',movement:'91'})).status,200);
+    await r.sync(missed);
+    assert.deepEqual(r.state(),{paid:3432,status:'paid',mail:1});
+  });
+}
+test('Fio starts a new IBAN without carrying over the old window or consent',async t=>{
+  const r=bank(t);
+  await r.api({action:'mode',mode:'suggest'});await r.sync();await r.api();
+  await r.api({action:'mode',mode:'off'});await r.api();
+  r.db.exec("UPDATE events SET payment_iban='CZ7920100000002400111111' WHERE id='e'");
+  await r.api({action:'mode',mode:'suggest'});
+  const next=await r.api();
+  assert.equal(next.lastOk,null);assert.equal(next.autoReady,false);
+  assert.equal((await r.api({action:'mode',mode:'auto'})).status,409);
+  assert.equal(await r.sync(),'error');
+  assert.equal((await r.api()).lastOk,null);
+});
+test('Fio preserves the last successful check after an incomplete fetch and blocks auto on stale history',async t=>{
+  const r=bank(t);
+  await r.api({action:'mode',mode:'suggest'});await r.sync();
+  const last=(await r.api()).lastOk;
+  await r.api({action:'mode',mode:'off'});await r.api();
+  r.advance(90);
+  await r.api({action:'mode',mode:'suggest'});
+  assert.equal(await r.sync(),'error');
+  const stale=await r.api();
+  assert.match(stale.error,/88/);assert.equal(stale.lastOk,last);
+  assert.equal((await r.api({action:'mode',mode:'auto'})).status,409);
 });

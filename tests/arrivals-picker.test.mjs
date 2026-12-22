@@ -87,7 +87,7 @@ test('router grants event judges only scoped preparation, never finance or globa
  const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='isolated-picker-jwk';jwk.alg='RS256';
  globalThis.fetch=async url=>{assert.match(String(url),/googleapis.com.*jwk/);return new Response(JSON.stringify({keys:[jwk]}),{headers:{'Cache-Control':'max-age=3600'}})};
  const now=Math.floor(Date.now()/1000),encode=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
- const unsigned=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'n',aud:'e36-united',iss:'https://securetoken.google.com/e36-united',iat:now,auth_time:now,exp:now+3600});
+ const unsigned=encode({alg:'RS256',kid:jwk.kid})+'.'+encode({sub:'n',aud:'e36-united',iss:'https://securetoken.google.com/e36-united',email:'verified@example.invalid',email_verified:true,iat:now,auth_time:now,exp:now+3600});
  const token=unsigned+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(unsigned))).toString('base64url');
  r.db.prepare("INSERT INTO event_live_judges(event_id,member_id,created_by) VALUES(?,'n','a')").run(EVENT);
  const call=async(path,body)=>{const url=new URL(origin+path),request=new Request(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token},...(body?{body:JSON.stringify(body)}:{})});return routeRequest({request,env:r.env,url,origin:'',ctx:{waitUntil(){throw Error('Unexpected background work')}}})};

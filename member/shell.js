@@ -79,6 +79,8 @@ export function createMemberShell({
   function openSection(id,{liveConfirmed=false,fromHistory=false}={}){
     if(beforePortalAction?.()===false)return false;
     id=memberSection(id);
+    const needsEmail=getData().profile?.id&&!getData().profile.emailVerified&&['club','live'].includes(id);
+    if(needsEmail)id='account';
     if(id==='live'&&!liveConfirmed){void onLiveEntry?.();return false}
     onSectionChange?.(id);
     const url=new URL(window.location.href);url.searchParams.set('section',id);url.searchParams.delete('panel');
@@ -99,7 +101,13 @@ export function createMemberShell({
     $$('[data-member-panel]').forEach(panel=>panel.classList.toggle('is-active',panel.dataset.memberPanel===id));
     window.dispatchEvent(new CustomEvent('member:sectionchange',{detail:{section:id,previousSection,fromHistory}}));
     memberPortalNavigation?.sync(id,{scroll:false});
-    if(changed)requestAnimationFrame(()=>{const panel=$(`[data-member-panel="${id}"]`);if(!panel)return;const title=$('[data-member-page-title]');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}if(wasInitialized)$('[data-member-page-title]').scrollIntoView({block:'start',behavior:'instant'})});return true;
+    if(needsEmail)requestAnimationFrame(()=>{
+      const target=$('[data-verification-refresh]');
+      target?.scrollIntoView({block:'center',behavior:'instant'});
+      target?.focus({preventScroll:true});
+    });
+    else if(changed)requestAnimationFrame(()=>{const panel=$(`[data-member-panel="${id}"]`);if(!panel)return;const title=$('[data-member-page-title]');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}if(wasInitialized)$('[data-member-page-title]').scrollIntoView({block:'start',behavior:'instant'})});
+    return true;
   }
   window.addEventListener('popstate',()=>{if(!history.state?.unitedMobileMenu&&!document.querySelector('.united-mobile-menu[open]'))openSection(requestedMemberSection(location.search),{fromHistory:true})});
   function focusReservationEntry(){

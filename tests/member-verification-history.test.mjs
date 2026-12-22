@@ -11,8 +11,9 @@ test('upgrade preserves previous members and outbox without replaying mail',t=>{
  const sql=readFileSync('db/migrations/2026-12-21-member-verification-history.sql','utf8');
  const snapshot=readFileSync('db/schema.sql','utf8');
  const fio=readFileSync('db/migrations/2026-12-22-fio.sql','utf8');
- assert.ok(snapshot.endsWith('\n'+fio));
- const all=snapshot.slice(0,-fio.length-1);
+ const guard=readFileSync('db/migrations/2026-12-22-registration-guard.sql','utf8');
+ assert.ok(snapshot.endsWith('\n'+fio+'\n'+guard));
+ const all=snapshot.slice(0,-fio.length-guard.length-2);
  const next=readFileSync('db/migrations/2026-12-22-verification-email.sql','utf8');
  assert.ok(all.endsWith(sql+'\n'+next));
  const schema=all.slice(0,-next.length-1);assert.ok(schema.endsWith(sql));
@@ -22,6 +23,9 @@ test('upgrade preserves previous members and outbox without replaying mail',t=>{
  const read=()=>db.prepare('SELECT * FROM email_outbox').all(),before=read();
  assert.equal(before.length,1);db.exec(sql);assert.deepEqual(read(),before);
  db.exec(next);db.exec(fio);assert.deepEqual(read(),before);
+ db.exec(guard);db.exec(guard);assert.deepEqual(read(),before);
+ assert.equal(db.prepare('SELECT count(*) n FROM registration_passes').get().n,0);
+ assert.equal(db.prepare("SELECT name FROM members WHERE id='u'").get().name,'Fixture');
  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);
  assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 });

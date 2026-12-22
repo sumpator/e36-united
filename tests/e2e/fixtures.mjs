@@ -267,6 +267,7 @@ export async function reload(user){
       await jsonResponse(route, { event: {...currentEvent,registrationOpen:publicRegistrationOpen,preliminaryEnabled}, accommodationOptions:accommodations });
       return;
     }
+    if(url.pathname==='/api/registration-check'&&request.method()==='GET')return jsonResponse(route,{ok:true,siteKey:null});
     if (url.pathname === '/api/navigation-state') {
       await jsonResponse(route, { hasWaitingPlan: false, hasReservation: Boolean(currentReservation) });
       return;

@@ -11,7 +11,8 @@ import { isEventJudge } from './auth/judge.js';
 import {reservationMeals,kitchenMeals,mealSettings} from './domains/reservations/meals.js';
 import { requireAdmin } from "./auth/admin.js";
 import { verifyFirebaseRequest } from "./auth/firebase.js";
-import { ACTIVE_MEMBER_STATUS, activeMemberForbidden, findMemberAuthorizationRecord, requireActiveMember } from "./auth/member.js";
+import {registrationCheck,checkNewProfile} from './auth/registration.js';
+import { requiresVerifiedEmail, ACTIVE_MEMBER_STATUS, activeMemberForbidden, findMemberAuthorizationRecord, requireActiveMember } from "./auth/member.js";
 import * as domain from "./domains.js";
 import {saveMemberLivePreference} from './domains/members.js';
 import {sendVerification} from './domains/mailing/verification.js';
@@ -125,8 +126,14 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
     if (!isAllowedOrigin(origin)) return json({ ok: false, error: "Origin not allowed" }, 403, origin);
     if (url.pathname === '/api/planner-handoffs' && request.method === 'POST') return trackPlannerHandoff(request,env,null,origin);
 
+    if(url.pathname==='/api/registration-check')return registrationCheck(request,env,origin);
+
     const auth = await verifyFirebaseRequest(request);
     if (!auth) return json({ ok: false, authenticated: false, error: "Unauthorized" }, 401, origin);
+    // Check the signed Firebase claim even for Admin, scoped judges and private poll management.
+    if((!auth.email || !auth.emailVerified) && requiresVerifiedEmail(request.method,url.pathname)){
+      return json({ok:false,error:url.pathname.startsWith('/api/admin/')?'admin_forbidden':'email_verification_required',message:'Nejdřív ověř e-mail v nastavení účtu.'},403,origin);
+    }
     if(url.pathname==='/api/admin/private-polls'||url.pathname.startsWith('/api/admin/private-polls/'))return routePrivatePollAdmin({request,env,url,origin,auth});
 
     // This release is installed before the controlled LIVE table rebuild.
@@ -328,20 +335,27 @@ export async function routeRequest({ request, env, url, origin, ctx }) {
       return json({ ok: false, error: "not_found", message: "Admin endpoint neexistuje." }, 404, origin);
     }
 
-    // On sign-up Firebase may have completed before the D1 bootstrap.
+    // Only admitted profiles can initiate delivery or persist onboarding activity.
     if (url.pathname === '/api/me/verification-email' && request.method === 'POST') {
       const member = await findMemberAuthorizationRecord(env, auth);
-      if (member && member.status !== ACTIVE_MEMBER_STATUS) return activeMemberForbidden(origin);
+      if (member?.status !== ACTIVE_MEMBER_STATUS) return activeMemberForbidden(origin);
       return sendVerification(request,env,auth,origin);
     }
     if (url.pathname === "/api/bootstrap" && request.method === "POST") {
       const member = await findMemberAuthorizationRecord(env, auth);
       if (member && member.status !== ACTIVE_MEMBER_STATUS) return activeMemberForbidden(origin);
+      if(!member){
+        const rejected=await checkNewProfile(request,env,auth,origin);
+        if(rejected)return rejected;
+      }
       auth.member = member;
       return await domain.bootstrapMember(request, env, auth, origin);
     }
     if (url.pathname === "/api/me" && request.method === "GET") return await domain.getMember(env, auth, origin);
-    if (url.pathname === '/api/onboarding' && request.method === 'POST') return trackOnboarding(request,env,auth,origin);
+    if (url.pathname === '/api/onboarding' && request.method === 'POST') {
+      if(!await requireActiveMember(env,auth))return activeMemberForbidden(origin);
+      return trackOnboarding(request,env,auth,origin);
+    }
 
     if (isProtectedMemberRoute(request.method, url.pathname)) {
       const member = await requireActiveMember(env, auth);

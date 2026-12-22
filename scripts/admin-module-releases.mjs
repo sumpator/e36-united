@@ -1,13 +1,13 @@
 // Release URLs approved by the September deliveries. Unchanged modules retain
 // their own tokens; every source still has exactly one runtime URL.
 export const ADMIN_MODULE_RELEASES = Object.freeze({
-  'admin/modules/fio.js':'20261222-admin1',
+  'admin/modules/fio.js':'20261222-resume1',
   'accommodation-allocation.js':'20261211-allocation1',
   'reservation-services.js': '20261203-services1',
   'event-stay.js': '20261125-stay1',
   "admin/mobile-agendas.js": "20261103-mobile1",
   'admin/mobile-shell.js': '20261222-admin1',
-  'admin.js': '20261222-e0dc8b96',
+  'admin.js': '20261222-resume1',
   'admin/modules/live.js': '20261222-admin1',
   'live-history.js': '20260930-flow2',
   'admin-view-model.js': '20260930-arrivals2',

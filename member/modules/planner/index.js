@@ -8,7 +8,7 @@ import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
 import { createReservationPayments, formatCzk } from './payments.js?v=20261101-detail1';
 import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261125-stay1';
 import { isAuthorizationFailure } from '../../refresh.js?v=20260907-feedback';
-import { createMemberPlannerExperience } from './weekend-layout.js?v=20261218-car1';
+import { createMemberPlannerExperience } from './weekend-layout.js?v=20261222-access1';
 import { reservationPaymentAction, reservationStatusPresentation } from '../../reservation-status.js?v=20261031-pixel1';
 
 const plannerHandoffPrefix='e36UnitedPlannerHandoff:v1:';
@@ -98,7 +98,7 @@ export function createMemberPlanner({
   if(reservationForm)reservationForm.before(reservationFormHome);
   const plannerExperience=createMemberPlannerExperience(reservationForm,()=>(
     plannerModalMode==='plan'&&!getData().reservation&&reservationState.registrationOpen
-  ));
+  ),()=>Boolean(getData().profile?.id&&!getData().profile.emailVerified));
   const photoSlot=reservationForm?.querySelector('[data-member-accommodation-preview-slot]');
   const campNotice=reservationForm?.querySelector('[data-camp-notice]');
   const ownTent=(sleep=sleepSelect?.value)=>reservationState.event?.id==='united-2027'&&sleep==='Stan';
@@ -709,6 +709,7 @@ export function createMemberPlanner({
     if(!getCurrentUser())return toast('Nejdřív se přihlas.');
     const data=getData();
     setReservationFormStatus();
+    if(!data.profile.emailVerified){plannerExperience.sync();return toast('Nejdřív ověř e-mail v nastavení účtu.')}
     if(!reservationState.registrationOpen&&data.reservation?.status!=='approved'&&!preliminaryMode()){const message='Registraci si můžeš připravit. Odeslat ji půjde po otevření registrací.';setReservationFormStatus('error',message);return toast(message)}
     syncMemberSleep();const savingPlan=preliminaryMode(),car=savingPlan?data.cars.find(item=>String(item.id)===String(reservationForm.elements.carId?.value))||null:ensureSelectedReservationCar();
     if(!savingPlan&&!car){
@@ -887,5 +888,5 @@ export function createMemberPlanner({
     reservationForm?.addEventListener('submit',submitReservation);
   }
 
-  return {hasActiveHandoff:()=>Boolean(activePlannerHandoff),applyPlannerDraft,bind,handleGarageCarSaved,hydratePlannerHandoffFromUrl,loadCurrentReservation,loadServerPlannerDraft,renderCarSelect,renderReservation,renderReservationCarPhoto,requestClose:options=>closeChangePlanner(options),reset};
+  return {syncAccess:()=>plannerExperience.sync(),hasActiveHandoff:()=>Boolean(activePlannerHandoff),applyPlannerDraft,bind,handleGarageCarSaved,hydratePlannerHandoffFromUrl,loadCurrentReservation,loadServerPlannerDraft,renderCarSelect,renderReservation,renderReservationCarPhoto,requestClose:options=>closeChangePlanner(options),reset};
 }

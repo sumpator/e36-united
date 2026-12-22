@@ -37,8 +37,8 @@ async function load(body){
     if(!current())return;
     if(!p.rows.length&&page>1){page--;return load()}
     version=p.version;
-    status.textContent=[p.status,p.error,p.lastOk?'Poslední úspěšná kontrola '+formatDate(p.lastOk):'Zatím bez výpisu.'].filter(Boolean).join(' · ');
-    host.innerHTML=`<div class="u-actions">${Object.entries(modes).map(([k,label])=>`<button class="admin-button" type="button" data-fio-mode="${k}" aria-pressed="${p.mode===k}" ${k===p.mode||k!=='off'&&(!p.ready||k==='auto'&&(!p.lastOk||p.error||p.mode!=='suggest'))?'disabled':''}>${label}</button>`).join('')}
+    status.textContent=[p.status,p.error,p.mode==='suggest'&&p.lastOk&&!p.error&&p.autoReady===false?'Před zapnutím automatiky načti nový výpis.':'',p.lastOk?'Poslední úspěšná kontrola '+formatDate(p.lastOk):'Zatím bez výpisu.'].filter(Boolean).join(' · ');
+    host.innerHTML=`<div class="u-actions">${Object.entries(modes).map(([k,label])=>`<button class="admin-button" type="button" data-fio-mode="${k}" aria-pressed="${p.mode===k}" ${k===p.mode||k!=='off'&&(!p.ready||k==='auto'&&(!p.lastOk||p.error||p.mode!=='suggest'||p.autoReady===false))?'disabled':''}>${label}</button>`).join('')}
       <button class="admin-button" type="button" data-fio-sync ${p.mode==='off'||!p.ready?'disabled':''}>Načíst z Fio</button></div>
       <p>Kontrola každých 10 minut. Automatika platí pro nově načtené přesné shody. Ostatní platby prověř ručně v registraci. Vyřazení pohybu nemění úhradu.</p>
       <div class="u-actions"><button class="admin-button" type="button" data-fio-filter="open" aria-pressed="${onlyOpen}">K vyřízení · ${p.counts.review+p.counts.suggestions}</button>
@@ -60,7 +60,7 @@ export function initializeFio(){
     if('fioRefresh' in d)return load();
     if('fioSync' in d)return load({action:'sync'});
     if(d.fioMode){
-      if(!confirm(d.fioMode==='auto'?'Automaticky připisovat nové přesné shody? Potvrzením povoluješ zápis úhrad pod svým oprávněním. Zapnuté zprávy o úhradě se zařadí do fronty.':d.fioMode==='suggest'?'Načítat příchozí platby z účtu tohoto srazu? První kontrola zahrne i dva předchozí dny.':'Vypnout kontroly Fio?'))return;
+      if(!confirm(d.fioMode==='auto'?'Automaticky připisovat nové přesné shody? Potvrzením povoluješ zápis úhrad pod svým oprávněním. Zapnuté zprávy o úhradě se zařadí do fronty.':d.fioMode==='suggest'?'Načítat příchozí platby z účtu tohoto srazu? Navážeme na poslední úspěšnou kontrolu stejného účtu. Při prvním načtení zahrneme i dva předchozí dny.':'Vypnout kontroly Fio?'))return;
       return load({action:'mode',mode:d.fioMode});
     }
     if(d.fioConfirm&&confirm('Připsat tuto úhradu k registraci a spustit běžné potvrzení platby?'))return load({action:'confirm',movement:d.fioConfirm});

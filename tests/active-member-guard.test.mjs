@@ -245,6 +245,7 @@ test('missing member can still use bootstrap to create the current active profil
     method: 'POST',
     headers: {
       Authorization: `Bearer ${firebaseToken}`,
+      'CF-Connecting-IP':'192.0.2.1',
       'Content-Type': 'application/json',
       Origin: allowedOrigin,
     },
@@ -358,4 +359,114 @@ test('guest, member and admin authorization for 2027 meals, reservations and per
  assert.equal((await send('/api/reservations/own/meals')).status,403);
  assert.equal(db.prepare('SELECT count(*) n FROM event_payments').get().n,0);
  }finally{db.close()}
+});
+
+async function restrictedRequest(path,method='GET',body,claims={email_verified:false},ip='192.0.2.1'){
+  const payload=encodeJson({...JSON.parse(Buffer.from(tokenPayload,'base64url')),...claims});
+  const message=tokenHeader+'.'+payload;
+  const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(message));
+  return new Request('https://api.e36united.cz'+path,{method,headers:{
+    Origin:allowedOrigin,Authorization:'Bearer '+message+'.'+Buffer.from(signature).toString('base64url'),
+    'Content-Type':'application/json','CF-Connecting-IP':ip
+  },body:body?JSON.stringify(body):undefined});
+}
+test('unverified Firebase claim cannot access club, community, uploads, registration, judges or Admin even with a verified DB record',async t=>{
+  const r=createRuntime({status:'active',role:'admin'});t.after(()=>r.database.close());
+  for(const [method,path] of [
+    ['GET','/api/united-club'],['GET','/api/united-club/members/EU-MEMBER'],['GET','/api/united-club/gallery-links'],
+    ['GET','/api/united-club/members/EU-MEMBER/media/cars/1'],['POST','/api/gallery/submissions'],
+    ['POST','/api/history/claims'],['POST','/api/history/note'],['POST','/api/cars/1/photos'],['PUT','/api/cars/1/photos'],
+    ['PUT','/api/reservations/current'],['POST','/api/reservations/current/requests'],['PUT','/api/reservations/r/meals'],
+    ['PUT','/api/preliminary-reservations/current'],['POST','/api/live/photos'],['PUT','/api/live/votes/1'],
+    ['POST','/api/live/judge/entries/1/close'],['GET','/api/live/state'],['POST','/api/merch/orders'],
+    ['GET','/api/me/mailing-preference'],['PUT','/api/me/mailing-preference'],
+    ['GET','/api/admin/members'],['GET','/api/admin/private-polls/id/results'],
+    ['GET','/api/admin/events/e/live/members'],['POST','/api/admin/fio']
+  ]){
+    const res=await worker.fetch(await restrictedRequest(path,method),r.env);
+    assert.equal(res.status,403,path);
+    assert.equal((await res.json()).error,path.startsWith('/api/admin/')?'admin_forbidden':'email_verification_required');
+    assert.equal(r.queries.length,0);
+  }
+  for(const claims of [{email_verified:undefined},{email_verified:'true'},{email_verified:true,email:''}]){
+    assert.equal((await worker.fetch(await restrictedRequest('/api/admin/members','GET',null,claims),r.env)).status,403);
+  }
+  assert.equal((await worker.fetch(authenticatedRequest('/api/admin/unknown'),r.env)).status,404);
+});
+test('unverified account can edit its own profile, garage and draft, then unlock the club with a refreshed token',async t=>{
+  const r=createRuntime({status:'active'});t.after(()=>r.database.close());
+  const call=async(...args)=>worker.fetch(await restrictedRequest(...args),r.env);
+  for(const path of ['/api/me','/api/planner-draft','/api/navigation-state','/api/cars','/api/gallery/mine','/api/reservations/current'])
+    assert.equal((await call(path)).status,200,path);
+  const updated=await call('/api/bootstrap','POST',{name:'My profile',email_verified:true,role:'admin'});
+  assert.equal(updated.status,200);assert.equal((await updated.json()).member.emailVerified,false);
+  const car=await call('/api/cars','POST',{model:'325i',body:'Sedan'});assert.equal(car.status,201);
+  assert.equal((await (await call('/api/cars')).json()).cars.length,1);
+  r.database.exec("INSERT INTO events(id,year,title) VALUES('united-2027',2027,'United 2027')");
+  const draft={version:1,draftId:crypto.randomUUID(),source:'weekend-planner',eventYear:2027,eventId:'united-2027',
+    createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+86400000).toISOString(),
+    arrival:'Pátek',departure:'Neděle',nights:2,attendanceType:'full_weekend',accommodation:'Chatka',
+    accommodationOptionId:'cabin',accommodationUnits:1,crew:2,showShine:'Možná'};
+  const saved=await call('/api/planner-draft','PUT',{draft,memberId:'other'});
+  assert.equal(saved.status,200);assert.equal((await saved.json()).accepted,true);
+  assert.equal((await (await call('/api/planner-draft')).json()).draft.draftId,draft.draftId);
+  assert.equal(r.database.prepare('SELECT member_id FROM member_planner_drafts').get().member_id,memberId);
+  assert.equal(r.database.prepare('SELECT count(*) n FROM reservations').get().n,0);
+  assert.equal((await call('/api/me/verification-email','POST')).status,200);
+  assert.equal((await call('/api/united-club')).status,403);
+  assert.equal((await worker.fetch(authenticatedRequest('/api/me'),r.env)).status,200);
+  assert.equal((await worker.fetch(authenticatedRequest('/api/united-club'),r.env)).status,200);
+  assert.equal((await call('/api/united-club')).status,403);
+});
+test('new profile requires a single-use Turnstile pass tied to verified response, network and Firebase address',async t=>{
+  const r=createRuntime();t.after(()=>r.database.close());
+  const env={...r.env,TURNSTILE_SITE_KEY:'fixture',TURNSTILE_SECRET:'private-test'};
+  const ip='192.0.2.17',email='phase1b@example.test';
+  const check=async(token,recipient=email)=>worker.fetch(new Request('https://api.e36united.cz/api/registration-check',{
+    method:'POST',headers:{Origin:allowedOrigin,'Content-Type':'application/json','CF-Connecting-IP':ip},
+    body:JSON.stringify({token,email:recipient})
+  }),env);
+  const create=async(ticket,claims={},source=ip)=>worker.fetch(await restrictedRequest('/api/bootstrap','POST',{name:'Driver',ticket},claims,source),env);
+  const orig=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(url===firebaseJwksUrl)return orig(url,init);
+    assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+    assert.equal(init.body.get('secret'),env.TURNSTILE_SECRET);
+    const token=init.body.get('response');
+    return Response.json({success:token!=='invalid',action:token==='other'?'login':'united_signup',hostname:token==='wrong'?'other.invalid':'e36united.cz'});
+  });
+  const publicConfig=await worker.fetch(new Request('https://api.e36united.cz/api/registration-check'),env);
+  assert.deepEqual(await publicConfig.json(),{ok:true,siteKey:'fixture'});
+  for(const token of ['wrong','other','invalid'])assert.equal((await check(token)).status,403);
+  assert.equal((await create()).status,403);
+  assert.equal((await worker.fetch(await restrictedRequest('/api/onboarding','POST',{stage:'seen'}),env)).status,403);
+  assert.equal((await worker.fetch(await restrictedRequest('/api/me/verification-email','POST'),env)).status,403);
+  const {ticket}=await (await check('unique-token')).json();assert.ok(ticket);
+  assert.equal((await check('unique-token')).status,429);
+  assert.equal((await create(ticket,{email:'other@example.invalid'})).status,403);
+  assert.equal((await create(ticket,{},'192.0.2.18')).status,403);
+  assert.equal(r.database.prepare('SELECT COUNT(*) n FROM members').get().n,0);
+  assert.equal((await create(ticket)).status,200);
+  assert.equal((await create(ticket,{sub:'another'})).status,403);
+  assert.equal((await create()).status,200);
+  const stale=await (await check('expiring')).json();
+  r.database.exec('UPDATE registration_passes SET issued=unixepoch()-301');
+  assert.equal((await create(stale.ticket,{sub:'another'})).status,403);
+  assert.equal((await check('third')).status,200);
+  assert.equal((await check('fourth')).status,429);
+  const records=JSON.stringify(r.database.prepare('SELECT * FROM registration_passes').all());
+  for(const value of [email,ip,ticket,'private-test','unique-token'])assert.ok(!records.includes(value));
+  delete env.TURNSTILE_SECRET;
+  assert.equal((await create(undefined,{sub:'other'})).status,503);
+  assert.equal((await create()).status,200);
+});
+test('IP quota also applies to direct new profiles before Turnstile configuration, never to profile edits',async t=>{
+  const r=createRuntime();t.after(()=>r.database.close());
+  const create=async i=>worker.fetch(await restrictedRequest('/api/bootstrap','POST',{name:'Driver '+i},{sub:'m'+i,email:i+'@example.invalid',email_verified:false},'2001:db8:0:1::'+i),r.env);
+  for(let i=1;i<=3;i++)assert.equal((await create(i)).status,200);
+  assert.equal((await create(4)).status,429);
+  assert.equal((await create(1)).status,200);
+  r.database.exec('UPDATE registration_passes SET issued=unixepoch()-601');
+  assert.equal((await create(4)).status,200);
+  assert.equal(r.database.prepare('SELECT COUNT(*) n FROM members').get().n,4);
 });

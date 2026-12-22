@@ -1,5 +1,5 @@
 import {openMenuSettings} from './reservation-services.js?v=20261203-services1';
-import {initializeFio,clearFio} from './admin/modules/fio.js?v=20261222-admin1';
+import {initializeFio,clearFio} from './admin/modules/fio.js?v=20261222-resume1';
 import {initializeDashboard,renderDashboard,receiveDashboardPreferences,dashboardWantsPlanner,dashboardWantsMailing,clearDashboard} from './admin/dashboard.js?v=20261222-admin1';
 import {initializeCommandShell} from './admin/command-shell.js?v=20261222-admin1';
 import {initializeMobileAgendas} from './admin/mobile-agendas.js?v=20261103-mobile1';

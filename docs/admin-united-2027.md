@@ -16,9 +16,17 @@ Příprava otevře upravitelný koncept. Uložení, test a odeslání jsou samos
 
 ## Nasazení
 
-1. Zkontroluj cílové prostředí, zálohu a vazbu DB. Použij pouze přírůstkovou migraci `db/migrations/2026-12-22-fio.sql`. Po aplikaci zkontroluj cizí klíče a stávající účetní záznamy. Soubor `db/schema.sql` je pro prázdnou databázi.
+1. Zkontroluj cílové prostředí, zálohu a vazbu DB. Po migraci `db/migrations/2026-12-22-fio.sql` aplikuj `db/migrations/2026-12-22-registration-guard.sql`. Pokud už Fio tabulky existují, stačí druhá migrace. Poté zkontroluj cizí klíče a stávající účetní záznamy. Soubor `db/schema.sql` je pro prázdnou databázi.
 2. Vydej Worker ze stejné revize včetně vazby `AI` v konfiguraci. Zachovej stávající tajné hodnoty a minutový plánovač. Potom vydej frontend včetně `admin/workspace.css` a nových modulů. Neměň nastavení odesílání ani Merche.
 3. Po nasazení zkontroluj čtení přehledu a administrace. Fio je ve výchozím stavu vypnuté. Bez připojení banky lze nadále účtovat ručně.
+
+## Ověření účtu
+
+Před vydáním ověř, že se správci mohou dostat ke svému ověřovacímu e-mailu. Server rozhoduje podle podepsaného potvrzení z Firebase. Před ověřením může člen upravit vlastní profil, doplnit údaje o autě a uložit rozpracovaný plán. K odeslání registrace, fotkám, klubu, hlasování a správě potřebuje ověřenou adresu. Ověření lze dokončit z nastavení účtu.
+
+Nejdřív vydej Worker. Ověř odpověď `GET /api/registration-check` a vydej portál. Potom v Cloudflare vytvoř Turnstile pro `e36united.cz` a `www.e36united.cz`. Ve stejné verzi Workeru nastav veřejný text `TURNSTILE_SITE_KEY` a tajnou hodnotu `TURNSTILE_SECRET`. Pouze jeden klíč zablokuje nové profily. Bez obou platí jen omezení počtu nových profilů ze sítě, nejvýše tři za deset minut a deset za hodinu. Při zapnutém Turnstile se limit počítá už při vydání jednorázového potvrzení. U IPv6 se limit vztahuje na síť /64. Kontrola chrání založení profilu United. Samostatnou registraci identity přímo u Firebase neřídí.
+
+Při návratu ke staré verzi nejdřív odeber oba klíče společně, poté vrať portál a až nakonec Worker.
 
 ## Platby a Fio
 
@@ -28,4 +36,6 @@ Příprava otevře upravitelný koncept. Uložení, test a odeslání jsou samos
 4. Automatika vyžaduje souhlasící IBAN, CZK, jedinečný VS správného ročníku, schválenou registraci bez otevřené změny a přesnou zbývající částku. Používá standardní evidenci úhrad a navazující frontu zpráv. Přeplatky, neúplné a nejednoznačné platby prověř ručně. Zkontroluj registraci, případně zaeviduj ruční úhradu a vyřaď už vyřešený pohyb. Vyřazení nikdy neprovádí vratku.
 5. Ukládají se údaje potřebné ke spárování včetně vlastního IBAN, ID pohybu, data, částky, měny, VS a výsledku. Jména a účty protistran se do této evidence neukládají. Stejný pohyb se podle účtu a ID importuje jednou. Při větším výpisu pokračuje další běh po dávkách po 20 nových pohybech.
 
-Pro zastavení zvol Vypnuto. Při návratu ke starší verzi nejdřív vypni synchronizaci, potom vrať web a Worker. Nové tabulky i potvrzené úhrady ponech pro kontrolu. Chybnou úhradu oprav evidovaným protizápisem.
+Pro zastavení zvol Vypnuto. U stejného účtu a ročníku zůstane uložen čas poslední úspěšné kontroly. Po pauze zvol Jen návrhy, načti výpis a projdi platby z pauzy. Až po úspěšném načtení můžeš automatiku znovu povolit. Změnou IBANu začneš s novým výpisem. Pokud je poslední kontrola starší než 88 dní, import se zastaví a je nutná ruční kontrola historie.
+
+Při návratu ke starší verzi nejdřív vypni synchronizaci, potom vrať web a Worker. Nové tabulky i potvrzené úhrady ponech pro kontrolu. Chybnou úhradu oprav evidovaným protizápisem.

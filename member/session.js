@@ -47,6 +47,9 @@ export function authError(error) {
 }
 
 export function apiError(error) {
+  if(error?.payload?.error==='email_verification_required')return 'Nejdřív ověř e-mail v nastavení účtu.';
+  if(error?.payload?.error==='registration_check_required')return 'Zkus to znovu a dokonči bezpečnostní kontrolu.';
+  if(error?.payload?.error==='registration_limited')return 'Z této sítě vzniklo více účtů. Zkus to později.';
   if (['active_member_required','member_inactive'].includes(error?.payload?.error)) return 'Aktivní členství je vyžadováno. Tento členský účet není aktivní.';
   if (error?.message === 'api_network_error') return 'Můj United teď není dostupný. Zkus stránku obnovit.';
   if (error?.message === 'member_identity_mismatch') return 'Bezpečnostní kontrola profilu selhala.';

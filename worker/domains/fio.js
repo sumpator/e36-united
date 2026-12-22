@@ -119,6 +119,10 @@ export async function routeFio({env,request,url,auth,origin}){
   const account=await env.DB.prepare(accountQuery+' WHERE e.id=?').bind(eventId).first();
   if(!account)return fail('Ročník nebyl nalezen.',404);
   const ready=configured(env)&&validAccount(account);
+  // last_ok is the import cursor. checked_at belongs to the current mandate:
+  // a resumed preview must succeed before automatic posting can be enabled.
+  const autoReady=Boolean(ready&&account.mode==='suggest'&&account.iban===ibanOf(account.payment_iban)&&
+    account.last_ok&&account.checked_at===account.last_ok&&!account.last_error);
   if(request.method==='GET'){
     const page=Math.max(1,Math.min(10000,parseInt(url.searchParams.get('page'),10)||1));
     const only=url.searchParams.get('open')==='1'?" AND disposition IN ('review','suggest')":'';
@@ -127,7 +131,7 @@ export async function routeFio({env,request,url,auth,origin}){
       .bind(eventId,account.iban||'',(page-1)*25).all();
     const counts=await env.DB.prepare(`SELECT COUNT(*) total, COALESCE(SUM(disposition='review'),0) review,COALESCE(SUM(disposition='suggest'),0) suggestions,
       COALESCE(SUM(disposition IN ('confirmed','auto')),0) posted FROM fio_movements WHERE event_id=? AND iban=?`).bind(eventId,account.iban||'').first();
-    return reply({ready,mode:account.mode||'off',version:account.version||'',lastOk:account.last_ok,error:account.last_error,
+    return reply({ready,autoReady,mode:account.mode||'off',version:account.version||'',lastOk:account.last_ok,error:account.last_error,
       status:!configured(env)?'Chybí přístup ke čtení účtu Fio.':!validAccount(account)?'Vyber aktuální ročník s ostrým účtem Fio v CZK.':
       account.iban&&account.iban!==ibanOf(account.payment_iban)?'Účet se změnil. Vypni párování a nastav je znovu.':'',
       rows:results.slice(0,25),more:results.length>25,counts});
@@ -138,13 +142,16 @@ export async function routeFio({env,request,url,auth,origin}){
   if(body.action==='mode'&&['off','suggest','auto'].includes(body.mode)){
     if(body.mode===account.mode)return fail('Režim se nezměnil.');
     if(body.mode!=='off'&&!ready)return fail('Nejprve připoj účet Fio.');
-    if(body.mode==='auto'&&(!account.last_ok||account.last_error||account.mode!=='suggest'||account.iban!==ibanOf(account.payment_iban)))return fail('Nejdřív ověř návrhy v úspěšně načteném výpisu.');
+    if(body.mode==='auto'&&!autoReady)return fail('Nejdřív ověř návrhy v úspěšně načteném výpisu.');
     const version=crypto.randomUUID(),iban=body.mode==='off'?account.iban||'':ibanOf(account.payment_iban);
     const result=await env.DB.batch([
       env.DB.prepare(`INSERT INTO fio_control(event_id,iban,mode,authorized_by,version) VALUES(?,?,?,?,?)
         ON CONFLICT(event_id) DO UPDATE SET iban=excluded.iban,mode=excluded.mode,authorized_by=excluded.authorized_by,
-        version=excluded.version,last_ok=CASE WHEN fio_control.iban=excluded.iban AND excluded.mode<>'off' AND fio_control.mode<>'auto' THEN last_ok END,last_error=NULL
-        WHERE fio_control.version=?`).bind(eventId,iban,body.mode,auth.uid,version,body.version),
+        version=excluded.version,checked_at=NULL,last_error=NULL,
+        last_ok=CASE WHEN fio_control.iban=excluded.iban THEN fio_control.last_ok END
+        WHERE fio_control.version=? AND (excluded.mode<>'auto' OR
+          (fio_control.mode='suggest' AND fio_control.iban=excluded.iban AND fio_control.last_error IS NULL
+           AND fio_control.checked_at=fio_control.last_ok AND fio_control.last_ok=?))`).bind(eventId,iban,body.mode,auth.uid,version,body.version,account.last_ok),
       env.DB.prepare('INSERT INTO fio_audit(version,event_id,actor,mode) SELECT version,event_id,authorized_by,mode FROM fio_control WHERE version=?').bind(version)
     ]);
     if(!result[0].meta.changes)return fail('Nastavení se mezitím změnilo.');

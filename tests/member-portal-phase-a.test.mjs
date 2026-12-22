@@ -112,7 +112,7 @@ test('authenticated entry keeps Overview fallback but applies a handoff before c
   assert.match(memberJs, /showApp\(\);\s*memberSession.authFlowActive=false;[\s\S]*?attempt.finish\(\);/);
   assert.match(memberJs, /memberMerch.startup\(\);\s*if\(!errors.reservation\)await memberPlanner\.applyPlannerDraft/);
   // One consumed intent replaces the former URL-provenance redirect. Optional reads cannot choose another destination.
-  assert.match(memberJs, /const intent=consumeEntryNavigation\(navigationRevision\);[\s\S]*?const initialSection=intent\?\.section;[\s\S]*?if\(initialSection==='live'\)[\s\S]*?memberLive\.startup\(\{requested:true\}\)/);
+  assert.match(memberJs, /const intent=consumeEntryNavigation\(navigationRevision\);[\s\S]*?const initialSection=intent\?\.section;[\s\S]*?if\(initialSection==='live'&&member\.emailVerified\)\{\s*openSection\('overview'\);\s*await memberLive\.startup\(\{requested:true\}\)/);
   assert.match(memberJs, /onSectionChange:invalidateEntryNavigation/);
   assert.doesNotMatch(memberJs, /await showArrivalInvitation|memberUrlParams\.get\('returnTo'\)/);
   assert.doesNotMatch(memberJs, /requestedMemberPanel/);

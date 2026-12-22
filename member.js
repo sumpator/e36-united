@@ -1,3 +1,4 @@
+import {registrationPass,checkMessage} from './member/registration-check.js?v=20261222-access1';
 import {authRecoveryCopy,authPersistenceNotice,authDiagnostic} from './united-auth.js?v=20261101-auth1';
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260924-merch2';
 import { renderAccountLinks } from './public-member-state.js?v=20261221-united1';
@@ -5,19 +6,19 @@ import { showArrivalInvitation } from './member/arrival-invite.js?v=20261028-ent
 import { performMemberLogout } from './member-logout.js?v=20260826-predeploy-fix';
 import { createMemberApiClient } from './member/api.js?v=20261028-flow2';
 import { loadMemberSessionSnapshot } from './member/refresh.js?v=20260907-feedback';
-import { apiError, authError, authOrApiError, createAccountAttempt, createMemberSession } from './member/session.js?v=20261218-signup1';
+import { apiError, authError, authOrApiError, createAccountAttempt, createMemberSession } from './member/session.js?v=20261222-access1';
 import { createMemberData as defaultData, normalizeMember as normalizeMemberState } from './member/state.js?v=20261031-pixel1';
 import { $, $$, setButtonBusy, toast } from './member/ui.js?v=20260924-merch2';
-import { createMemberShell } from './member/shell.js?v=20261221-united1';
+import { createMemberShell } from './member/shell.js?v=20261222-access1';
 import { createMemberOverview } from './member/modules/overview.js?v=20261221-united1';
 import { createMemberGarage } from './member/modules/garage.js?v=20261221-united1';
 import { createMemberPhotos } from './member/modules/photos.js?v=20261221-united1';
-import { createMemberPlanner } from './member/modules/planner/index.js?v=20261221-united1';
+import { createMemberPlanner } from './member/modules/planner/index.js?v=20261222-access1';
 import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261222-action1';
 import { formatCzk } from './member/modules/planner/payments.js?v=20261101-detail1';
 import { createMemberClub } from './member/modules/club/index.js?v=20261221-united1';
 import { achievementIcon, pictogram } from './member/modules/club/points.js?v=20261221-united1';
-import { createMemberAccount } from './member/modules/account.js?v=20261222-action1';
+import { createMemberAccount } from './member/modules/account.js?v=20261222-access1';
 import { createMemberLive } from './member/modules/live.js?v=20261221-united1';
 import { createMemberMerch } from './member/modules/merch.js?v=20261101-detail1';
 import './member/club-tabs.js?v=20261030-refine1';
@@ -81,7 +82,7 @@ function renderOptionalReadState(){
   if(!clubReady){
     $$('[data-overview-points],[data-attendance-count]').forEach(node=>node.textContent='—');
     const fill=$('[data-overview-points-fill]');if(fill)fill.style.width='0%';
-    const featured=$('[data-featured-achievements]');if(featured)featured.textContent=clubPending?'Načítám klubové údaje…':'Klubové údaje nejsou dostupné.';
+    const featured=$('[data-featured-achievements]');if(featured)featured.textContent=clubPending?'Načítám klubové údaje…':optionalReadState.club==='locked'?'Klub se otevře po ověření e-mailu.':'Klubové údaje nejsou dostupné.';
   }
   const photos=$('[data-member-gallery-list]'),photosPending=optionalReadState.photos==='pending';
   if(photos){
@@ -103,14 +104,46 @@ function renderMemorySessionNotice(){
 function renderMemberDomains(){renderMemberAvailability(startupErrors,retryMemberDomain,{hasHandoff:memberPlanner.hasActiveHandoff()});renderOptionalReadState()}
 
 
-async function ensureMemberProfile(user,attempt){
+let pendingCheck=null;
+function refreshAccess(){
+  const pending=Boolean(data.profile.id&&!data.profile.emailVerified);
+  document.body.toggleAttribute('data-email-pending',pending);
+  $('[data-email-access]').hidden=!pending;
+  $('[data-member-photo-toggle]').disabled=pending;
+  $('[data-car-photo-input]').disabled=pending;
+  memberPlanner?.syncAccess();
+}
+function updateProfile(profile){
+  const unlock=profile.id===data.profile.id&&!data.profile.emailVerified&&profile.emailVerified;
+  data.profile=profile;
+  refreshAccess();
+  if(unlock){
+    const user=memberSession.currentUser,revision=sessionAttempt;
+    optionalReadState.club='pending';
+    loadClubAfterVerification(()=>user===memberSession.currentUser&&revision===sessionAttempt&&data.profile.emailVerified);
+    void memberLive.probe();
+  }
+}
+function loadClubAfterVerification(isCurrent){
+  void memberClub.load().then(club=>{if(isCurrent()){
+    optionalReadState.club='ready';data.club=club;
+    memberOverview.renderMemberCard();memberClub.renderPoints();memberClub.renderAchievements();
+    memberClub.renderMembers();memberClub.renderHistory();memberClub.renderRewards();renderMemberHero();renderMemberDomains();
+  }}).catch(error=>{if(isCurrent()){optionalReadState.club='error';startupErrors.club=error;renderMemberDomains()}});
+}
+
+async function ensureMemberProfile(user,attempt,permit){
   memberSession.currentUser=user;
   let payload=await apiRequest('/api/me',{deadlineAt:attempt.deadlineAt});
   if(payload?.profileExists===false){
+    if(payload.registrationCheck&&!permit?.ticket){
+      pendingCheck=user;
+      throw Object.assign(new Error('registration_check_required'),{payload:{error:'registration_check_required'}});
+    }
     const fallbackName=(user.displayName||user.email?.split('@')[0]||'United Member').trim();
     payload=await apiRequest('/api/bootstrap',{
       method:'POST',
-      deadlineAt:attempt.deadlineAt,body:{name:fallbackName,nickname:fallbackName.split(/\s+/)[0]||'Driver'}
+      deadlineAt:attempt.deadlineAt,body:{...permit,name:fallbackName,nickname:fallbackName.split(/\s+/)[0]||'Driver'}
     });
   }
   const member=normalizeMember(payload,user);
@@ -120,13 +153,13 @@ async function ensureMemberProfile(user,attempt){
   return member;
 }
 
-async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSession.currentUser===user,attempt=accountAttempt}={}){
+async function openAuthenticatedSession(user,{quiet=false,permit,isCurrent=()=>memberSession.currentUser===user,attempt=accountAttempt}={}){
   const navigationRevision=entryRevision;
   if(data.profile?.id&&data.profile.id!==user.uid)resetMemberState();
   memberSession.currentUser=user;
-  void trackOnboarding('seen');
-  const member=await attempt.wait(ensureMemberProfile(user,attempt));
+  const member=await attempt.wait(ensureMemberProfile(user,attempt,permit));
   if(!isCurrent())return;
+  void trackOnboarding('seen');
   void trackOnboarding('profile');
   const {cars,reservation,plannerDraftResult,club,errors}=await attempt.wait(loadMemberSessionSnapshot({
     loadCars:loadCarsFromApi,
@@ -139,7 +172,7 @@ async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSe
   }));
   if(!isCurrent())return;
   startupErrors=errors;lastPlannerDraftResult=plannerDraftResult;
-  optionalReadState={club:'pending',photos:'pending'};
+  optionalReadState={club:member.emailVerified?'pending':'locked',photos:'pending'};
   data={...defaultData(),profile:member,cars,reservation,club:club||defaultData().club};
   rememberAccountUse();renderMemberAccountLinks({status:'authenticated'});
   setMode('AUTH + PROFIL LIVE');
@@ -148,7 +181,7 @@ async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSe
   $$('[data-auth-form] button[type=submit]').forEach(button=>setButtonBusy(button,false));
   attempt.finish();
   renderMemorySessionNotice();
-  void memberClub.load().then(club=>{if(isCurrent()){optionalReadState.club='ready';data.club=club;memberOverview.renderMemberCard();memberClub.renderPoints();memberClub.renderAchievements();memberClub.renderMembers();memberClub.renderHistory();memberClub.renderRewards();renderMemberHero();renderMemberDomains()}}).catch(error=>{if(isCurrent()){optionalReadState.club='error';startupErrors.club=error;renderMemberDomains()}});
+  if(member.emailVerified)loadClubAfterVerification(isCurrent);
   void loadMemberGallery().then(()=>{if(isCurrent()){optionalReadState.photos='ready';renderMemberGallery();renderMemberDomains()}}).catch(error=>{if(isCurrent()){optionalReadState.photos='error';startupErrors.photos=error;handleMemberGalleryLoadError();renderMemberDomains()}});
   memberMerch.startup();
   if(!errors.reservation)await memberPlanner.applyPlannerDraft(plannerDraftResult,{isCurrent});
@@ -156,7 +189,7 @@ async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSe
   const intent=consumeEntryNavigation(navigationRevision);
   if(intent?.kind==='public'){location.replace(intent.destination);return}
   const initialSection=intent?.section;
-  if(initialSection==='live'){
+  if(initialSection==='live'&&member.emailVerified){
     openSection('overview');
     await memberLive.startup({requested:true});
     if(!isCurrent())return;
@@ -194,17 +227,23 @@ async function retryMemberDomain(key){
   renderMemberDomains();
 }
 
-async function restoreAuthenticatedSession(user,{quiet=true,attempt=beginAccountAttempt()}={}){
+async function restoreAuthenticatedSession(user,{quiet=true,permit,attempt=beginAccountAttempt()}={}){
   arrivalInvitationController?.abort();arrivalInvitationController=null;
+  pendingCheck=null;
   const attemptNumber=++sessionAttempt;
   memberSession.currentUser=user;
   renderMemberAccountLinks({status:'authenticated'});
   const isCurrent=()=>attemptNumber===sessionAttempt&&memberSession.currentUser===user;
   showAuthStatus({title:'Načítám tvůj United.',copy:'Session je potvrzená. Připravuji profil, garáž a aktuální stav srazu.'});
-  try{await openAuthenticatedSession(user,{quiet,isCurrent,attempt});return isCurrent()}
+  try{await openAuthenticatedSession(user,{quiet,permit,isCurrent,attempt});return isCurrent()}
   catch(error){
     if(!isCurrent())return false;
     attempt.finish();
+    if(error.payload?.error==='registration_check_required'||error.payload?.error==='registration_limited'){
+      if(error.payload.error==='registration_check_required')pendingCheck=user;
+      showAuthStatus({title:'Dokonči založení profilu.',copy:apiError(error),retry:true});
+      return false;
+    }
     console.error('Unable to restore member session',error);
     resetMemberState();
     setMode('AUTH OK · PROFIL NEDOSTUPNÝ');
@@ -277,20 +316,39 @@ $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);
   const email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||''),passwordConfirm=String(fd.get('passwordConfirm')||''),name=String(fd.get('name')||'').trim(),nickname=String(fd.get('nickname')||'').trim()||name.split(/\s+/)[0];
   if(password!==passwordConfirm)return toast('Hesla se neshodují.');
-  memberSession.authFlowActive=true;setButtonBusy(button,true,'Zakládám United ID…');
+  if(button.disabled||memberSession.authFlowActive)return;
+  setButtonBusy(button,true,'Kontroluji registraci…');
+  const revision=sessionAttempt;
+  let permit;
+  try{permit=await registrationPass(apiBaseUrl,email)}
+  catch(error){setButtonBusy(button,false);toast(checkMessage(error));return}
+  if(revision!==sessionAttempt||memberSession.currentUser||memberSession.authFlowActive||!form.classList.contains('is-active')
+    ||['name','nickname','email','password','passwordConfirm'].some(key=>form.elements[key]?.value!==(fd.get(key)??undefined))||!form.checkValidity()){
+    setButtonBusy(button,false);return;
+  }
+  memberSession.authFlowActive=true;button.textContent='Zakládám United ID…';
   const attempt=beginAccountAttempt();accountWritePending=true;showAuthStatus({title:'Zakládám tvůj účet.',copy:'Po vytvoření tě automaticky přihlásím.'});
   let createdUser=null;
   try{
     const cred=await attempt.wait(firebase.createUserWithEmailAndPassword(firebase.auth,email,password));
     createdUser=cred.user;memberSession.currentUser=createdUser;
-    void trackOnboarding('seen');
     try{await attempt.wait(firebase.updateProfile(createdUser,{displayName:name}))}catch(error){console.warn('Firebase display name update unavailable; D1 profile keeps the submitted name.',error)}
-    // A slow profile bootstrap must not prevent verification of a created Firebase account.
+    if(!attempt.active)return;
+    try{
+      await attempt.wait(apiRequest('/api/bootstrap',{method:'POST',body:{name,nickname,...permit},deadlineAt:attempt.deadlineAt}));
+    }catch(error){
+      if(!attempt.active)return;
+      if(['registration_limited','registration_check_required'].includes(error.payload?.error)){
+        attempt.finish();
+        if(error.payload.error==='registration_check_required')pendingCheck=createdUser;
+        showAuthStatus({title:'Účet je založený.',copy:apiError(error),retry:true});
+        return;
+      }
+      console.warn('Member bootstrap will be checked during restore');
+    }
+    if(!attempt.active)return;
     const verification=verifyNewPasswordAccount(firebase,createdUser);
-    if(!attempt.active)return;
-    try{await attempt.wait(apiRequest('/api/bootstrap',{method:'POST',body:{name,nickname},deadlineAt:attempt.deadlineAt}))}catch(error){console.warn('Member bootstrap will be retried during restore',error)}
-    if(!attempt.active)return;
-    await restoreAuthenticatedSession(createdUser,{quiet:false,attempt});
+    await restoreAuthenticatedSession(createdUser,{quiet:false,attempt,permit});
     void verification.then(result=>{
       if(!result.needed||memberSession.currentUser!==createdUser||data.profile.emailVerified)return;
       if(result.requested)memberAccount.watchVerification();
@@ -315,7 +373,16 @@ $('[data-password-reset]')?.addEventListener('click',async()=>{
 
 $('[data-auth-retry]')?.addEventListener('click',async()=>{
   const user=memberSession.firebase?.auth?.currentUser||memberSession.currentUser;
-  if(user)await restoreAuthenticatedSession(user);
+  if(user&&user===pendingCheck){
+    const button=$('[data-auth-retry]');
+    if(button.disabled)return;
+    button.disabled=true;
+    try{
+      const permit=await registrationPass(apiBaseUrl,user.email);
+      if(memberSession.currentUser===user&&pendingCheck===user)await restoreAuthenticatedSession(user,{permit});
+    }catch(error){if(pendingCheck===user)toast(checkMessage(error))}
+    finally{button.disabled=false}
+  }else if(user)await restoreAuthenticatedSession(user);
   else if(accountNeedsRetry&&memberSession.firebase){accountNeedsRetry=false;accountAttempt?.finish();showAuth();activateAuthTab('login');toast('Výsledek předchozího požadavku ověř přihlášením. Účet znovu nezakládej.')}
   else await memberSession.retry();
 });
@@ -343,7 +410,7 @@ const memberGarage=createMemberGarage({
   getCurrentUser:()=>memberSession.currentUser,
   getCars:()=>data.cars,
   setCars:cars=>{data.cars=cars},
-  refreshClub:()=>memberClub.refresh(),
+  refreshClub:()=>data.profile.emailVerified?memberClub.refresh():Promise.resolve(),
   renderReservationCarSelect:()=>memberPlanner?.renderCarSelect(),
   renderReservationCarPhoto:()=>memberPlanner?.renderReservationCarPhoto(data.reservation),
   onCarDisplayChanged:()=>renderProfile(),
@@ -403,7 +470,7 @@ const {activateAuthTab,bindMainNavigation,closeMainMenu,memberPortalNavigation,o
 memberLive=createMemberLive({
   apiBaseUrl,apiRequest,apiRequestForm,apiRequestBlob,openSection,setLiveMode,getPrivateCarPhotoUrl,
   getAccountId:()=>memberSession.currentUser?.uid||'',
-  getLiveVisibility:()=>data.profile?.showProgramLive===true,
+  getLiveVisibility:()=>data.profile?.emailVerified===true&&data.profile?.showProgramLive===true,
   getRegistrationCar:()=>{const id=data.reservation?.carId;return data.cars.find(car=>String(car.id)===String(id))||null},
 });
 
@@ -428,9 +495,9 @@ const memberAccount=createMemberAccount({
   apiRequest,
   getCurrentUser:()=>memberSession.currentUser,
   getData:()=>data,
-  setProfile:profile=>{data.profile=profile},
+  setProfile:updateProfile,
   normalizeMember,
-  refreshClub:()=>memberClub.refresh(),
+  refreshClub:()=>data.profile.emailVerified?memberClub.refresh():Promise.resolve(),
   getMemberSince:()=>memberClub.getMemberSince(),
   renderProfile:()=>renderProfile(),
   renderPoints:()=>memberClub.renderPoints(),
@@ -440,9 +507,17 @@ const memberAccount=createMemberAccount({
   onLiveVisibilityChange:async enabled=>{const uid=memberSession.currentUser?.uid;if(!uid)return false;if(!enabled&&!memberLive.disableVisibility())return false;const result=await apiRequest('/api/me/live-preference',{method:'PUT',body:{showProgramLive:enabled}});if(memberSession.currentUser?.uid!==uid)return false;if(result?.showProgramLive!==enabled)throw new Error('Nastavení nebylo potvrzeno.');data.profile.showProgramLive=result.showProgramLive;memberLive.render();if(enabled)void memberLive.probe();return true},
 });
 
-function renderAll(){renderProfile();memberClub.renderPoints();memberClub.renderAchievements();memberClub.renderMembers();renderGarage();memberClub.renderHistory();memberPlanner.renderReservation();memberClub.renderRewards();renderMemberGallery();memberAccount.render();memberLive?.render();renderMemberDomains();renderMemorySessionNotice()}
+function renderAll(){refreshAccess();renderProfile();memberClub.renderPoints();memberClub.renderAchievements();memberClub.renderMembers();renderGarage();memberClub.renderHistory();memberPlanner.renderReservation();memberClub.renderRewards();renderMemberGallery();memberAccount.render();memberLive?.render();renderMemberDomains();renderMemorySessionNotice()}
 function renderProfile(){memberOverview.renderMemberCard();renderMemberHero();memberOverview.refreshOnboarding()}
 
+$$('[data-open-verification]').forEach(button=>button.addEventListener('click',()=>{
+  if(!openSection('account'))return;
+  requestAnimationFrame(()=>{
+    const target=$('[data-verification-refresh]');
+    target?.scrollIntoView({block:'center'});
+    target?.focus({preventScroll:true});
+  });
+}));
 memberAccount.bind();
 memberClub.bind();
 bindGarage();

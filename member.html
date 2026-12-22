@@ -19,7 +19,7 @@
 <link href="mobile-feedback.css?v=20261030-mobile1" rel="stylesheet"/>
 <link href="member/live.css?v=20260930-flow2" rel="stylesheet"/><link rel="stylesheet" href="member/registration-continuity.css?v=20261025-flow1"/>
 <link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261101-detail1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
-<link rel="stylesheet" href="member/account-settings.css?v=20261221-united1"/>
+<link rel="stylesheet" href="member/account-settings.css?v=20261222-access1"/>
 </head>
 <body class="member-page">
 <header class="site-header scrolled member-header">
@@ -95,6 +95,10 @@
 <button aria-controls="member-card-help" aria-expanded="false" class="member-card-stat" data-member-help="verified" type="button"><small>OVĚŘENÉ UNITED <i aria-hidden="true">i</i></small><b><span data-attendance-count="">0</span>× UNITED</b></button>
 <button aria-controls="member-card-help" aria-expanded="false" class="member-card-stat member-card-stat--points" data-member-help="points" type="button"><small>UNITED BODY <i aria-hidden="true">i</i></small><span class="member-card-points"><b data-overview-points="">0</b><em>bodů</em></span><span aria-hidden="true" class="member-card-points-track" title="Hranice konkrétní odměny: 12 bodů"><i data-overview-points-fill=""></i></span></button>
 </article><button data-agenda-action="garage" hidden class="member-primary member-primary--compact" data-open-car=""><span aria-hidden="true">＋</span> Přidat auto</button><button data-agenda-action="photos" hidden class="member-primary member-primary--compact" type="button" data-member-photo-toggle aria-expanded="false" aria-controls="member-photo-editor">Nahrát fotky <span aria-hidden="true">＋</span></button><a data-agenda-action="merch" hidden class="member-primary member-primary--compact" href="merch.html">Prohlédnout nabídku →</a></header>
+<aside data-email-access class="email-access" hidden>
+  <div><strong>Pro dokončení registrace ověř e-mail.</strong><p>Auto i plán si můžeš připravit hned. Po ověření můžeš registraci odeslat, přidávat fotky a vstoupit do klubu.</p></div>
+  <button type="button" data-open-verification class="member-secondary">Ověřit e-mail</button>
+</aside>
 <section class="member-section is-active" data-member-panel="overview">
 <div data-merch-overview hidden></div>
 
@@ -153,6 +157,10 @@
 <label data-reservation-edit-field><span>Poznámka pro tým</span><textarea name="note" placeholder="Příjezd později, speciální požadavek…" rows="3"></textarea></label>
 <label data-preliminary-crew hidden><span>Údaje posádky (volitelné, jeden člověk na řádek)</span><textarea name="preliminaryCrewDetails" rows="2" maxlength="504"></textarea></label>
 <div aria-live="polite" class="reservation-form-status" data-reservation-form-status hidden role="status" tabindex="-1"></div>
+<aside class="email-access" data-planner-email data-reservation-edit-field hidden>
+  <div><strong>Než registraci odešleš, ověř e-mail.</strong><p>Rozpracovaný plán tím neztratíš.</p></div>
+  <button type="button" class="member-secondary" data-open-verification>Ověřit e-mail</button>
+</aside>
 <div class="reservation-edit-actions" data-reservation-edit-field><button class="member-primary" data-reservation-submit="" type="submit">Odeslat ke schválení <span>→</span></button><button class="member-secondary" data-member-planner-close hidden type="button">Zavřít</button></div>
 <div class="reservation-member-actions" data-reservation-member-actions hidden><button class="member-primary member-primary--compact" data-request-change type="button">Požádat o změnu</button><button class="member-secondary" data-request-cancel-open type="button">Požádat o zrušení</button></div>
 <div class="reservation-cancel-request" data-cancel-request hidden><label><span>Důvod nebo zpráva pro United tým</span><textarea data-cancel-request-note maxlength="1000" rows="3" placeholder="Volitelná zpráva…"></textarea></label><div><button class="member-danger" data-request-cancel-submit type="button">Odeslat žádost o zrušení</button><button class="member-secondary" data-request-cancel-close type="button">Zpět</button></div></div>
@@ -300,5 +308,5 @@
   </div>
 </dialog>
 <script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261222-action1" type="module"></script>
+<script src="member.js?v=20261222-access1" type="module"></script>
 </body></html>

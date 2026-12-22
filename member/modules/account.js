@@ -44,6 +44,11 @@ export function createMemberAccount({
   async function loadNewsletter(){
     const input=$('[data-account-form] [name=subscribed]'),user=getCurrentUser(),session=generation;
     if(!input||!user||getData().profile?.id!==user.uid||newsletterUser===user)return;
+    if(!getData().profile.emailVerified){
+      input.disabled=false;
+      $('[data-account-newsletter-status]').textContent='Volbu odběru můžeš uložit po ověření e-mailu.';
+      return;
+    }
     newsletterUser=user;
     newsletterChoice=null;
     input.disabled=true;
@@ -53,9 +58,10 @@ export function createMemberAccount({
       if(session!==generation||user!==getCurrentUser())return;
       if(typeof p?.subscribed!=='boolean')throw new Error('Invalid preference');
       newsletterChoice=p.subscribed;
-      input.checked=newsletterChoice;
+      if(!input.hasAttribute('data-pending-choice'))input.checked=newsletterChoice;
+      input.removeAttribute('data-pending-choice');
       input.disabled=false;
-      newsletterText=preferenceStatus(p);
+      newsletterText=input.checked===newsletterChoice?preferenceStatus(p):'Změnu odběru potvrď uložením profilu.';
       status.textContent=newsletterText;
     }catch{
       if(session===generation&&user===getCurrentUser()){
@@ -136,6 +142,7 @@ export function createMemberAccount({
       setProfile({...getData().profile,emailVerified:true,email:member.email});
       $('[data-account-email]').value=member.email;
       renderVerification();
+      void loadNewsletter();
       if(action!=='auto')status.textContent='E-mail je ověřený.';
     }catch(error){
       if(!current())return;
@@ -220,7 +227,7 @@ export function createMemberAccount({
     }finally{
       if(current()){
         setButtonBusy(button,false);
-        input.disabled=newsletterChoice===null;
+        input.disabled=getData().profile.emailVerified&&newsletterChoice===null;
       }
     }
   }
@@ -241,6 +248,9 @@ export function createMemberAccount({
   }
   function bind(){
     if(bound)return;bound=true;
+    $('[data-account-form] [name=subscribed]')?.addEventListener('change',event=>{
+      if(!getData().profile.emailVerified)event.target.setAttribute('data-pending-choice','');
+    });
     $('[data-verification-send]')?.addEventListener('click',()=>verificationAction('send'));
     $('[data-verification-refresh]')?.addEventListener('click',()=>verificationAction('check'));
     window.addEventListener('member:sectionchange',event=>{
@@ -281,7 +291,7 @@ export function createMemberAccount({
     $('[data-account-save-status]').textContent='';
     $('[data-account-newsletter-status]').textContent='Načítám odběr…';
     const input=$('[data-account-form] [name=subscribed]');
-    input.checked=false;
+    input.checked=false;input.removeAttribute('data-pending-choice');
     input.disabled=true;
     setButtonBusy($('[data-account-form] [type=submit]'),false);
     const dialog=$('[data-account-qr-dialog]');dialog?.close();if(history.state?.accountQr){const state={...history.state};delete state.accountQr;history.replaceState(state,'')}document.body.classList.remove('account-qr-open');$('[data-account-qr-full]')?.replaceChildren();$('[data-account-qr]')?.replaceChildren()}

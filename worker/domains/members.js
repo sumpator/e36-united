@@ -51,7 +51,7 @@ async function getMember(env, auth, origin) {
 
   let member = await read();
   if (!member) {
-    return json({ ok: true, authenticated: true, profileExists: false, firebase: { uid: auth.uid, email: auth.email, emailVerified: auth.emailVerified, name: auth.name || "" } }, 200, origin);
+    return json({ ok: true, authenticated: true, profileExists: false, registrationCheck: Boolean(env.TURNSTILE_SITE_KEY||env.TURNSTILE_SECRET), firebase: { uid: auth.uid, email: auth.email, emailVerified: auth.emailVerified, name: auth.name || "" } }, 200, origin);
   }
 
   // Only a newer signed claim can replace a verified address. Two tokens may

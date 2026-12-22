@@ -127,3 +127,40 @@
 .member-page .history-personal-note small {flex:1 1 175px;line-height:1.45;font-size:13px}
 .member-page .history-personal-note button {min-height:44px;white-space:normal}
 :root[data-theme=dark] .member-page .united-onboarding-steps > [data-onboarding-profile].is-complete em {color:#77e3b2}
+
+.member-page .email-access:not([hidden]) {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:12px 0;
+  padding:15px 18px;
+  border:1px solid var(--portal-line);
+  border-left:4px solid var(--appearance-accent,#0967bf);
+  border-radius:12px;
+  background:var(--portal-wash);
+  font-size:15px;
+  line-height:1.45;
+}
+.email-access > div {flex:1 1 270px;min-width:0}
+.email-access p {margin:3px 0 0;font-size:14px;color:inherit}
+.email-access .member-secondary {min-height:44px}
+.member-page[data-member-section=account] [data-email-access],
+.member-page [data-email-access][hidden],
+.member-page [data-planner-email][hidden],
+.member-page[data-email-pending] .image-upload-field:has([data-car-photo-input]) {display:none!important}
+.member-page .signup-check {
+  color:var(--appearance-ink,#f1f5fa);
+  background:var(--appearance-surface,#101c2b);
+  border:1px solid var(--appearance-border,#2c4054);
+  border-radius:16px;
+  padding:16px;
+  width:min(390px,94vw);
+}
+.signup-check h2 {font-size:20px;margin:0 0 12px}
+.signup-check::backdrop {background:rgb(8 19 36 / .6)}
+.signup-check button {margin-top:12px}
+@media (max-width:560px) {
+  .member-page .email-access .member-secondary {width:100%}
+}

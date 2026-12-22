@@ -22,7 +22,7 @@ function setValue(input,value){
 
 function move(node,slot){if(node&&slot)slot.append(node)}
 
-export function createMemberPlannerExperience(form,requiresCar=()=>false){
+export function createMemberPlannerExperience(form,requiresCar=()=>false,needsEmail=()=>false){
   if(!form)return {sync:()=>{},setMode:()=>{}};
   const source={
     arrival:form.elements.arrival,
@@ -178,8 +178,14 @@ export function createMemberPlannerExperience(form,requiresCar=()=>false){
       if(missing&&(node===action||node===submit))node?.setAttribute('aria-describedby',hint);
       else node?.removeAttribute('aria-describedby');
     }
+    const blocked=needsEmail();
+    const notice=form.querySelector('[data-planner-email]');
+    if(notice)notice.hidden=!blocked||form.classList.contains('is-view-mode');
     if(submit){
-      if(required||submit.hasAttribute('data-car-missing'))submit.disabled=missing||!!submit.dataset.originalHtml||form.classList.contains('is-view-mode');
+      if(blocked||required||submit.hasAttribute('data-car-missing')||submit.hasAttribute('data-email-required')){
+        submit.disabled=blocked||missing||!!submit.dataset.originalHtml||form.classList.contains('is-view-mode');
+      }
+      submit.toggleAttribute('data-email-required',blocked);
       submit.toggleAttribute('data-car-missing',missing);
     }
     shell.querySelector('[data-member-summary-recap]').textContent=`${stay.title} · ${stay.arrival==='Jen na otočku'?'Bez ubytování':source.sleep?.value||'—'} · ${crew} ${personLabel(crew)} · Show & Shine: ${show.label}`;
