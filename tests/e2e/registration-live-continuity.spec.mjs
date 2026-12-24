@@ -271,13 +271,20 @@ test('open registration requires one car, supports saving for later and enables 
   const add=modal.getByRole('button',{name:/přidat auto/i}),select=modal.locator('[data-car-select]');
   await modal.locator('[data-member-stay="1"]').click();
   await modal.locator('[data-member-sleep="Bez ubytování"]').click();
-  await modal.locator('[name=note]').fill('Poznámka k příjezdu');
+  // WebKit can finish scrolling to an offscreen field while the next click is in progress.
+  const note=modal.locator('[name=note]');
+  await note.scrollIntoViewIfNeeded();
+  await expect(note).toBeInViewport();
+  await note.fill('Poznámka k příjezdu');
   await expect(add).toHaveCount(1);
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveAccessibleDescription(/Bez auta nejde registraci dokončit.*Garáž/);
   await expect(select).toBeHidden();
+  await add.scrollIntoViewIfNeeded();
+  await expect(add).toBeInViewport({ratio:1});
   await add.click();
   const car=page.locator('[data-car-modal]');
+  await expect(car).toBeVisible();
   await car.getByRole('button',{name:'Zavřít formulář auta'}).click();
   await expect(submit).toBeDisabled();
   await modal.getByRole('button',{name:'Uložit plán na později'}).click();

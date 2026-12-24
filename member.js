@@ -9,7 +9,7 @@ import { apiError, authError, authOrApiError, createAccountAttempt, createMember
 import { createMemberData as defaultData, normalizeMember as normalizeMemberState } from './member/state.js?v=20261031-pixel1';
 import { $, $$, setButtonBusy, toast } from './member/ui.js?v=20260924-merch2';
 import { createMemberShell } from './member/shell.js?v=20261221-united1';
-import { createMemberOverview } from './member/modules/overview.js?v=20261224-entry2';
+import { createMemberOverview } from './member/modules/overview.js?v=20261224-entry3';
 import { createMemberGarage } from './member/modules/garage.js?v=20261221-united1';
 import { createMemberPhotos } from './member/modules/photos.js?v=20261221-united1';
 import { createMemberPlanner } from './member/modules/planner/index.js?v=20261224-entry2';

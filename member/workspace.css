@@ -578,9 +578,17 @@ html:has(body.member-page){scrollbar-gutter:stable}
 /* Connected reservation information and compact, clearly separate account controls. */
 .member-page[data-member-section] .portal-overview-rows>div>small{padding-left:7px}
 .member-page[data-member-section] .portal-overview-rows>div>strong{padding-left:7px}
-.portal-overview-rows [data-overview-admission]{display:block;margin-top:3px;color:var(--appearance-muted,#aab8c5);font-size:13px;font-weight:400;line-height:1.45}
-[data-reservation-admission] .planner-admission{margin:0}
-[data-reservation-admission] .planner-admission>div{padding-bottom:0}
+.portal-overview-rows [data-overview-admission]{display:block;margin-top:4px;color:var(--appearance-muted,#aab8c5);font-size:14px;font-weight:500;line-height:1.4}
+.portal-overview-rows [data-overview-admission] b{color:var(--appearance-action,#82c7ff);font-weight:700;white-space:nowrap}
+[data-reservation-admission] .planner-admission{margin:0;border:1px solid var(--portal-line);border-radius:10px;background:var(--appearance-selected,rgba(77,163,255,.1))}
+[data-reservation-admission] .planner-admission>summary{box-sizing:border-box;width:100%;min-height:48px;justify-content:space-between;padding:8px 14px;color:var(--appearance-ink,#eff6ff);font-size:15px;font-weight:600;border-radius:inherit}
+[data-reservation-admission] .planner-admission strong{color:var(--appearance-action,#82c7ff);font-size:17px}
+[data-reservation-admission] .planner-admission-period{color:var(--appearance-muted,#b8cadb);font-size:14px;font-weight:400}
+[data-reservation-admission] .planner-admission>summary::after{color:var(--appearance-action,#82c7ff);border-width:0 2px 2px 0}
+[data-reservation-admission] .planner-admission>summary:is(:hover,:focus-visible) strong{color:var(--appearance-action-hover,#acdaff)}
+[data-reservation-admission] .planner-admission>div{padding:0 14px 12px}
+[data-reservation-admission] div.planner-admission{padding:10px 14px}
+[data-reservation-admission]:not([hidden])+.member-plan-actions:not(:has(.member-secondary:not([hidden]))){grid-template-columns:minmax(0,1fr)}
 .member-page[data-member-section] [data-reservation-overview-copy]{font-size:clamp(17px,1.5vw,21px);font-weight:800;line-height:1.35;color:var(--appearance-ink,#f4f7fa)}
 .member-page[data-member-section] .member-nav-reservation{min-width:0;border-radius:9px}
 .member-page[data-member-section] .member-nav-reservation:has(>.is-active){background:var(--appearance-selected,rgba(77,163,255,.1))}
