@@ -32,6 +32,21 @@ const cases=[
   {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-13T12:00:00Z',admission:500,people:5,hotel:true,amount:4905},
 ];
 
+async function checkAdmission(root,amount){
+  const line=root.locator('[data-planner-admission]'),toggle=line.locator('summary');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveText('Vjezd za auto '+amount+' Kč '+(amount===500?'do 31. 1. 2027':'od 1. 2. 2027'));
+  const detail=line.locator('details > div');
+  await expect(detail).toBeHidden();
+  await toggle.click();
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText('Na místě bez registrace zaplatíš 800 Kč');
+  if(amount===500)await expect(detail).toContainText('Od 1. 2. 2027 stojí vjezd 600 Kč');
+  else await expect(line).not.toContainText('500 Kč');
+  await toggle.click();
+  await expect(detail).toBeHidden();
+}
+
 for(const entry of cases)test('public planner to approval and mail: '+entry.type+(entry.at?' United 2027 '+entry.at:'')+(entry.without?' without lodging':''),async({page,browser},info)=>{
   const {db,env}=memberRuntime();
   const eventId=entry.at?'united-2027':'e';
@@ -80,6 +95,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     expect(expected).toBe(entry.amount);
     await page.goto('/index.html#planer');
     await page.locator('[data-stay-index="'+entry.index+'"]').click();
+    if(entry.at)await checkAdmission(page.locator('[data-planner]'),entry.admission);
     if(entry.tent){
       await page.locator('[data-choice-group=sleep] [data-value="Stan"]').click();
       await expect(page.locator('[data-camp-notice]')).toContainText('negarantuje');
@@ -110,6 +126,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     async function checkForm(){await open.click();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     await checkForm();
+    if(entry.at)await checkAdmission(modal,entry.admission);
     if(entry.tent){
       await expect(modal.locator('[data-member-sleep="Stan"]')).toHaveAttribute('aria-pressed','true');
       await expect(modal.locator('[data-camp-notice]')).toContainText('zaplatíš přímo v kempu');

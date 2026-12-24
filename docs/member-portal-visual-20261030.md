@@ -20,11 +20,11 @@ Jeden levý rámec (236 px, mezera 24 px), společná hlavička a pravý obsahov
 
 Menu má obrysové lokální SVG a viditelné názvy, skupiny Moje účast / Moje United / Nastavení. Mobil nadále používá existující spodní navigaci a nativní menu, včetně historie, focusu a odhlášení. Nevznikl nový přepínač vzhledu ani závislost. Změny veřejných HTML a `main.js` jsou pouze nezbytné cache návaznosti sdíleného mobilního modulu.
 
-## Ceník je informace, nikoli nové účtování
+## Vjezd v obou Plannerech (aktualizace 24. 12. 2026)
 
-Jediný společný zdroj `member/admission-info.js`: 500 Kč do 31. 12. 2026, 600 Kč od 1. 1. 2027, 800 Kč na místě bez registrace; cena za celé auto bez ohledu na počet lidí, ubytování je samostatné a volitelné. Zobrazení je vázané **současně na ID `united-2027` a rok 2027**. Aktuální uzavřený United 2026 tento budoucí ceník nedostává. Test ověřuje obě větve.
+Přehled, Rezervace a United Club už neopakují celý ceník. Oba Plannery používají `member/admission-info.js`. Aktuální sazbu za auto přebírají z API, u existující registrace z jejího uloženého rozpisu. Další sazby se rozbalí jen u nové registrace na `united-2027` pro ročník 2027. Do 31. 1. 2027 včetně stojí vjezd 500 Kč, od 1. 2. 2027 stojí 600 Kč a na místě bez registrace 800 Kč.
 
-Zdroj není importovaný do cenového výpočtu ani Workeru. Ceny, snapshoty, QR a pravidla fixace se nemění. Dokud provozovatel samostatně nezmění připravovaný/aktuální event, produkční účet 2026 záměrně ukazuje jeho skutečné údaje, nikoli ceny z ukázkového obrázku. Ceník 2027 je označený jako informační a odkazuje na skutečný rozpis konkrétní rezervace.
+Cenu určuje server podle data v Praze. Zobrazení nemění výpočet, dříve uložené částky ani platební QR.
 
 ## Doložená příčina posunu
 

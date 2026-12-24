@@ -166,3 +166,16 @@ body.united-menu-open,body.account-qr-open{overflow:hidden;overscroll-behavior:n
  .merch-page .merch-hero-copy>p{font-size:16px;line-height:1.4}
 }
 @media(max-width:340px){.merch-page .shop-benefit{grid-template-columns:minmax(0,1fr)}.merch-page .shop-benefit-account{border-left:0;border-top:1px solid var(--appearance-border,#344351);padding:10px 0 0}}
+
+/* One compact price line in the public and member Planners. */
+.planner-admission{margin:8px 0 0;color:var(--appearance-muted,#aab8c5);font-size:14px;line-height:1.5}
+.planner-admission strong{color:var(--appearance-ink,#eff6ff);font-size:inherit;font-weight:700;white-space:nowrap}
+.planner-admission-period{white-space:nowrap}
+details.planner-admission{margin-block:0 -8px}
+.planner-admission>summary{display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;min-height:44px;list-style:none;cursor:pointer}
+.planner-admission>summary::-webkit-details-marker{display:none}
+.planner-admission>summary::after{content:"";flex:none;width:7px;height:7px;margin:0 3px 4px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.planner-admission[open]>summary::after{transform:rotate(225deg);margin-bottom:-2px}
+.planner-admission>summary:hover{color:var(--appearance-ink,#eff6ff)}
+.planner-admission>summary:focus-visible{outline:2px solid var(--appearance-action,#73c5ff);outline-offset:2px;border-radius:4px}
+.planner-admission>div{max-width:64ch;padding-bottom:10px}

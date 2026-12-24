@@ -734,6 +734,7 @@ const plannerStayLabel = () => plannerState.arrival === 'Jen na otočku' ? 'Jen 
 const plannerAccommodationVisual = option => accommodationVisualTools?.accommodationVisualModel(option,{apiBaseUrl:plannerApiBaseUrl,nights:plannerNights(),mode:'image-only'}) || null;
 
 if (planner) {
+const admissionPresentation=import('./member/admission-info.js?v=20261224-entry1').catch(()=>null);
 const groups = qsa('[data-choice-group]', planner);
 const peopleEl = qs('[data-people]', planner);
 const summaryArrival = qs('[data-summary-arrival]', planner);
@@ -1001,7 +1002,7 @@ if (ownTent && plannerPricePreview) {
   plannerPricePreview.innerHTML='<p data-unit-allocation data-camp-notice>Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>';
 }
 const total=qs('[data-public-total]',planner), admission=plannerEventData?.admissionRegisteredCzk;
-if(total)total.textContent=admission!=null&&(!needsAccommodation||selectedOption)?'Celkem za posádku: '+plannerMoney.format(Number(admission)+(needsAccommodation?plannerAccommodationPrice(selectedOption).total:0)):'';
+if(total)total.textContent=admission!=null&&(!needsAccommodation||selectedOption)?'Celkem za posádku: '+plannerMoney.format(Number(admission)+(needsAccommodation?plannerAccommodationPrice(selectedOption).total:0))+(needsAccommodation&&Number(admission)>0?' včetně vjezdu':''):'';
 if (total && ownTent && admission!=null) total.textContent='K úhradě klubu: '+plannerMoney.format(Number(admission))+' · Stan platíš v kempu.';
 document.dispatchEvent(new CustomEvent('e36:planner',{detail:{...plannerState}}));
 };
@@ -1051,7 +1052,10 @@ const loadPlannerCurrentEvent=async()=>{
     const cfg=await import('./firebase-config.js?v=20260823-auth2'),base=String(cfg.portalConfig?.apiBaseUrl||'https://api.e36united.cz').replace(/\/$/,'');plannerApiBaseUrl=base;
     const response=await fetch(`${base}/api/events/current`,{cache:'no-store'});if(!response.ok)throw new Error(`Event API ${response.status}`);
     const payload=await response.json(),helper=await eventPresentation;
+    const admissionHelper=await admissionPresentation;
     plannerEventData=showEventOffer(payload?.event,helper)?payload.event:null;
+    const admissionSlot=qs('[data-planner-admission]',planner);
+    if(admissionSlot)admissionSlot.innerHTML=admissionHelper?.admissionInfoMarkup(plannerEventData)||'';
     plannerAccommodationOptions=(Array.isArray(payload?.accommodationOptions)?payload.accommodationOptions:[]).map((option,index)=>({
       id:String(option.id||''),name:String(option.name||''),kind:option.kind==='apartment'?'apartment':option.kind==='tent'?'tent':'cabin',inventoryMode:option.inventoryMode==='unlimited'?'unlimited':'limited',
       unitsTotal:Number(option.unitsTotal||0),freeUnits:option.freeUnits==null?null:Number(option.freeUnits),capacityPerUnit:Math.max(1,Number(option.capacityPerUnit||1)),

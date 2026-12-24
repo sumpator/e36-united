@@ -1,3 +1,4 @@
+import {admissionInfoMarkup} from '../../admission-info.js?v=20261224-entry1';
 import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,contactMarkup,campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
 import { resolveStay } from '../../../event-stay.js';
@@ -445,7 +446,7 @@ export function createMemberPlanner({
     if(!changeRecap||!plannerModalMode)return;
     const option=selectedAccommodationOption(),crew=Number(crewInput?.value||0),arrival=arrivalSelect?.value||'—',show=reservationForm?.elements?.showshine?.value||'—';
     changeRecap.textContent=`${formStay()?.arrival||arrival} → ${formStay()?.departure||'vyber odjezd'} · ${option?.name||sleepSelect?.value||'Bez ubytování'} · ${crew} ${crew===1?'osoba':crew>=2&&crew<=4?'osoby':'osob'} · Show & Shine: ${show}`;
-    if(changePrice){const people=Number(accommodationUnitsInput?.value||0),price=option&&people>0?option.configurationMissing?option.approvedSnapshot:priceAccommodation(option,people):null;changePrice.textContent=price?`${option.configurationMissing?'Původní schválená cena':'Orientačně'} ${formatCzk(price.totalCzk)}`:'Bez ceny ubytování'}
+    if(changePrice){const people=Number(accommodationUnitsInput?.value||0),price=option&&people>0?option.configurationMissing?option.approvedSnapshot:priceAccommodation(option,people):null;changePrice.textContent=price?`${option.configurationMissing?'Původní schválená cena':'Ubytování cca'} ${formatCzk(price.totalCzk)}`:'Bez ceny ubytování'}
   }
   function changePlannerDirty(){return !!plannerModalMode&&changePlannerFingerprint()!==changeModalBaseline}
   function restoreReservationFormHome(){if(reservationForm&&reservationFormHome.parentNode)reservationFormHome.parentNode.insertBefore(reservationForm,reservationFormHome.nextSibling)}
@@ -466,6 +467,8 @@ export function createMemberPlanner({
   function configurePlannerModal(mode){
     plannerModalMode=mode;approvedChangeMode=mode==='change';changeModal.dataset.plannerMode=mode;
     const kicker=$('[data-member-planner-kicker]'),title=$('[data-member-planner-title]'),copy=$('[data-member-planner-copy]'),label=$('[data-member-planner-recap-label]'),close=changeModal.querySelector('.member-modal-close'),bottomClose=$('[data-member-planner-close]');if(close)close.setAttribute('aria-label','Zavřít Planner');if(bottomClose)bottomClose.hidden=false;
+    const admissionSlot=changeModal.querySelector('[data-planner-admission]');
+    if(admissionSlot)admissionSlot.innerHTML=admissionInfoMarkup(reservationState.event,getData().reservation);
     plannerExperience.setMode(mode);
     if(mode==='change'){kicker.textContent='NÁVRH ZMĚNY';title.textContent='Upravit registraci';copy.textContent='Připrav změnu své registrace. Platné údaje zůstanou beze změny až do rozhodnutí United týmu.';label.textContent='NAVRHOVANÁ ZMĚNA';return}
     kicker.textContent=reservationState.registrationOpen?'REGISTRACE':'PŘEDBĚŽNÁ REGISTRACE';label.textContent='SOUHRN REGISTRACE';

@@ -45,10 +45,24 @@ for(const width of [1440,390])for(const theme of ['light','dark'])test(`unified 
  expectNoUnexpectedClientErrors(o);
 });
 
-test('informational admission is scoped to 2027 and cannot replace a historical payment',async({page})=>{
- const o=await setup(page);await page.goto('/member.html?section=reservation');await expect(page.locator('[data-member-panel=reservation]')).toBeVisible();await expect(page.locator('[data-portal-admission-info=reservation]')).toBeHidden();
- await page.route('**/api/reservations/current',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{registrationOpen:false,event:{id:'united-2027',year:2027,title:'E36 United 2027'},reservation:null,accommodationOptions:[]}}));
- await page.reload();const info=page.locator('[data-portal-admission-info=reservation]');await expect(info).toContainText('500 Kč');await expect(info).toContainText('600 Kč');await expect(info).toContainText('800 Kč');await expect(info).toContainText('Informační ceník vjezdu.');await expect(page.locator('[data-reservation-submit]')).toBeHidden();await capture(page,'reservation-2027-info');expectNoUnexpectedClientErrors(o);
+test('closed 2027 and historical events keep tariff advertising out of the member panels',async({page})=>{
+ const o=await setup(page);
+ await page.goto('/member.html?section=reservation');
+ await expect(page.locator('[data-member-panel=reservation]')).toBeVisible();
+ await expect(page.locator('[data-portal-admission-info]')).toHaveCount(0);
+ await page.route('**/api/reservations/current',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{registrationOpen:false,event:{id:'united-2027',year:2027,title:'E36 United 2027',admissionRegisteredCzk:500},reservation:null,accommodationOptions:[]}}));
+ await page.reload();
+ await expect(page.locator('[data-member-panel=reservation]')).toBeVisible();
+ await expect(page.locator('[data-reservation-submit]')).toBeHidden();
+ await expect(page.locator('[data-portal-admission-info],.portal-admission-info')).toHaveCount(0);
+ for(const section of ['reservation','overview','club']){
+   if(section!=='reservation')await select(page,section);
+   await expect(page.locator('[data-member-panel='+section+']')).not.toContainText(/Vjezd na E36 United|Informační ceník vjezdu|800\s*Kč/);
+ }
+ await page.locator('[data-club-tab=achievements]').click();
+ await expect(page.locator('[data-club-anchor=achievements]')).toBeVisible();
+ await expect(page.locator('[data-member-panel=club]')).not.toContainText('Vjezd na E36 United');
+ expectNoUnexpectedClientErrors(o);
 });
 
 test('tablet Club keeps its panel aligned through a held read and an explicit retry',async({page})=>{

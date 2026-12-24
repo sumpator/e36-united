@@ -3,7 +3,6 @@ import {navigationIcon} from '../../navigation-icons.js?v=20261030-history1';
 import { reservationStatusPresentation } from '../reservation-status.js?v=20261031-pixel1';
 import { deriveOverviewState } from '../../member-portal-state.js?v=20261221-united1';
 import { $, esc } from '../ui.js?v=20260924-merch2';
-import {admissionInfoMarkup} from '../admission-info.js?v=20261030-portal1';
 
 export function createMemberOverview({
   getData,
@@ -60,7 +59,6 @@ export function createMemberOverview({
       summary.innerHTML=`<div class="portal-overview-rows"><div><i aria-hidden="true">${navigationIcon('garage')}</i><small>Jakým autem přijedeš?</small><strong>${esc(carLabel)}</strong><button type="button" data-overview-open="garage"${data.cars.length?'':' data-overview-add-car'}>${data.cars.length?'Otevřít Garáž':'Přidat auto'} →</button></div><div><i aria-hidden="true">${navigationIcon('reservation')}</i><small>Účast na srazu a ubytování</small><strong>${esc(stay)}</strong><button type="button" data-overview-open="reservation">Otevřít rezervaci →</button></div><div><i aria-hidden="true">${navigationIcon('account')}</i><small>Profil</small><strong>${esc(data.profile?.name||'Doplň osobní údaje')}</strong><button type="button" data-overview-open="account">Upravit profil →</button></div><div><i aria-hidden="true">${navigationIcon('club')}</i><small>United Club</small><strong>Ověřené účasti, body a ocenění</strong><button type="button" data-overview-open="club">Můj Club →</button></div></div>`;
       summary.querySelectorAll('[data-overview-open]').forEach(button=>button.addEventListener('click',()=>{if(button.hasAttribute('data-overview-add-car'))onAddCar?.();else openSection(button.dataset.overviewOpen)}));
     }
-    document.querySelectorAll('[data-portal-admission-info]').forEach(root=>{root.innerHTML=admissionInfoMarkup(event);root.hidden=!root.innerHTML});
     onboardingContext={reservation,registrationOpen,plan,planEnabled,event,draft:plannerDraft||plannerWaiting||plan?.status==='active'};renderOnboarding();
   }
 

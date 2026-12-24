@@ -110,14 +110,6 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .portal-overview-rows small{display:block;font-size:12px;color:var(--appearance-muted,#a2b4c8)}
 .portal-overview-rows strong{display:block;margin:6px 0 10px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
 .portal-overview-rows button{border:0;background:none;color:var(--appearance-action,#70bdff);padding:5px 0;min-height:34px;font-size:14px;cursor:pointer;text-align:left}
-.portal-admission-info{padding:20px 0;margin:16px 0;border-block:1px solid var(--portal-line)}
-.portal-admission-info h2{margin:0;font-size:23px;line-height:1.3}
-.portal-admission-info p{margin:8px 0;font-size:14px;color:var(--appearance-muted,#a2b4c8)}
-.portal-admission-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:20px 0}
-.portal-admission-rates>div{padding:6px 16px;text-align:center;border-inline-end:1px solid var(--portal-line)}
-.portal-admission-rates>div:last-child{border:0}
-.portal-admission-rates strong{display:block;color:var(--appearance-action,#70bdff);font-size:30px;line-height:1.3}
-.portal-admission-rates span{display:block;font-size:13px;margin-top:6px;line-height:1.5;color:var(--appearance-muted,#a2b4c8)}
 .member-page[data-member-section] input,.member-page[data-member-section] select,.member-page[data-member-section] textarea{border-radius:7px}
 @media(max-width:1050px){
  .member-page .site-header .nav{width:calc(100% - 40px)}
@@ -158,9 +150,6 @@ html:has(body.member-page){scrollbar-gutter:stable}
  .member-page[data-member-section] .overview-reservation-main strong{font-size:22px}
  .portal-overview-rows{grid-template-columns:minmax(0,1fr)}
  .portal-overview-rows>div{padding:16px 0}
- .portal-admission-rates>div{padding:4px 8px}
- .portal-admission-rates strong{font-size:23px}
- .portal-admission-rates span{font-size:12px}
  .member-page[data-member-section] .reservation-form-row{grid-template-columns:minmax(0,1fr)}
 }
 
