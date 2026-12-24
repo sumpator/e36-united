@@ -45,24 +45,36 @@ for(const width of [1440,390])for(const theme of ['light','dark'])test(`unified 
  expectNoUnexpectedClientErrors(o);
 });
 
-test('open 2027 shows just the current car rate on the participation card and details in reservations',async({page})=>{
+for(const width of [1440,390])test('open 2027 shows compact car rates below registration and in reservations at '+width,async({page})=>{
  const o=await setup(page,{registrationOpen:true});
+ await page.setViewportSize({width,height:900});
  await page.route('**/api/reservations/current',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{registrationOpen:true,event:{id:'united-2027',year:2027,title:'E36 United 2027',admissionRegisteredCzk:500},reservation:null,accommodationOptions:[]}}));
  await page.goto('/member.html');
  const intro=page.locator('[data-onboarding-intro-modal]');
  await page.addLocatorHandler(intro,()=>intro.getByRole('button',{name:'Zavřít úvod',exact:true}).click());
  const overview=page.locator('[data-member-panel=overview]');
  const card=overview.locator('.portal-overview-rows>div').filter({has:page.locator('[data-overview-open=reservation]')});
- await expect(card.locator('[data-overview-admission]')).toBeVisible();
- await expect(card.locator('[data-overview-admission]')).toHaveText('Vjezd za auto 500 Kč');
- await expect(overview).not.toContainText(/(600|800)\s*Kč/);
+ async function checkStrip(panel){
+  const strip=panel.getByRole('group',{name:'Vjezd za auto',exact:true});
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('details,summary,button')).toHaveCount(0);
+  await expect(strip.locator('[aria-current=true] strong')).toHaveText('500 Kč');
+  await expect(strip.locator('.admission-now')).toBeVisible();
+  await expect(strip.locator('.admission-rate strong')).toHaveText(['500 Kč','600 Kč','800 Kč']);
+  await expect(strip.locator('.admission-rate>span')).toHaveText(['do 31. 1. 2027','od 1. 2. 2027','Na místě bez registrace']);
+  for(const caption of await strip.locator('.admission-rate>span').all())await expect(caption).toBeVisible();
+  expect(await strip.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(width===1440)expect((await strip.boundingBox()).height).toBeLessThanOrEqual(108);
+ }
+ await checkStrip(overview.locator('[data-overview-admission]'));
+ await expect(overview.locator('.portal-overview-rows')).not.toContainText(/(500|600|800)\s*Kč/);
+ const [action,fee,rows]=await overview.evaluate(root=>['[data-reservation-overview-card]','[data-overview-admission]','.portal-overview-rows'].map(selector=>{
+  const {top,bottom}=root.querySelector(selector).getBoundingClientRect();return {top,bottom};
+ }));
+ expect(fee.top).toBeGreaterThanOrEqual(action.bottom-1);
+ expect(fee.bottom).toBeLessThanOrEqual(rows.top+1);
  await card.locator('[data-overview-open=reservation]').click();
- const fee=page.locator('[data-reservation-admission]');
- await expect(fee.locator('summary')).toBeVisible();
- await expect(fee.locator('details > div')).toBeHidden();
- await fee.locator('summary').click();
- await expect(fee.locator('details > div')).toBeVisible();
- await expect(fee.locator('details > div')).toContainText('Na místě bez registrace zaplatíš 800 Kč');
+ await checkStrip(page.locator('[data-reservation-admission]'));
  await select(page,'club');
  await expect(page.locator('[data-member-panel=club]')).not.toContainText(/Vjezd za auto|Vjezd na E36 United/);
  expectNoUnexpectedClientErrors(o);

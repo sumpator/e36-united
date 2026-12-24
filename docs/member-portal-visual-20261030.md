@@ -22,7 +22,7 @@ Menu má obrysové lokální SVG a viditelné názvy, skupiny Moje účast / Moj
 
 ## Vjezd v portálu a obou Plannerech (aktualizace 24. 12. 2026)
 
-Před odesláním registrace ukazuje Přehled v kartě účasti jen aktuální cenu za auto. V Rezervacích je za ubytováním rozbalovací řádek se sazbami. Po odeslání zůstává u rezervace uložená částka. United Club ceník nezobrazuje. Rezervace a oba Plannery používají `member/admission-info.js`. Aktuální sazbu za auto přebírají z API, u existující registrace z jejího uloženého rozpisu. Další sazby se rozbalí jen u nové registrace na `united-2027` pro ročník 2027. Do 31. 1. 2027 včetně stojí vjezd 500 Kč, od 1. 2. 2027 stojí 600 Kč a na místě bez registrace 800 Kč.
+Před odesláním registrace je ceník v Přehledu pod výzvou k registraci a v Rezervacích pod ubytováním. Obě místa zobrazují všechny tři sazby za auto současně. Aktuální sazbu určuje API, po skončení zvýhodněné nabídky je první částka přeškrtnutá. Po odeslání se zobrazuje jen uložená částka rezervace. United Club ceník nezobrazuje. Oba Plannery zachovávají rozbalovací detail. Společný zdroj textů a sazeb je `member/admission-info.js`. Do 31. 1. 2027 včetně stojí vjezd 500 Kč, od 1. 2. 2027 stojí 600 Kč a na místě bez registrace 800 Kč.
 
 Cenu určuje server podle data v Praze. Zobrazení nemění výpočet, dříve uložené částky ani platební QR.
 

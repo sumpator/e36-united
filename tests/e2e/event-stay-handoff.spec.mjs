@@ -32,8 +32,8 @@ const cases=[
   {index:1,type:'friday_only',departure:'Sobota',nights:1,at:'2027-01-13T12:00:00Z',admission:500,people:5,hotel:true,amount:4905},
 ];
 
-async function checkAdmission(root,amount,selector='[data-planner-admission]'){
-  const line=root.locator(selector),toggle=line.locator('summary');
+async function checkAdmission(root,amount){
+  const line=root.locator('[data-planner-admission]'),toggle=line.locator('summary');
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveText('Vjezd za auto '+amount+' Kč '+(amount===500?'do 31. 1. 2027':'od 1. 2. 2027'));
   const detail=line.locator('details > div');
@@ -126,8 +126,14 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     async function checkForm(){await open.click();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     if(entry.at){
-      await expect(page.locator('[data-overview-admission]')).toHaveText('Vjezd za auto '+entry.admission+' Kč');
-      await checkAdmission(page,entry.admission,'[data-reservation-admission]');
+      const strip=page.locator('[data-reservation-admission]');
+      await expect(strip).toBeVisible();
+      for(const panel of [strip,page.locator('[data-overview-admission]')]){
+        await expect(panel.locator('.admission-rate[aria-current=true] strong')).toHaveText(entry.admission+' Kč');
+        await expect(panel.locator('.admission-rate strong,.admission-rate s')).toHaveText(['500 Kč','600 Kč','800 Kč']);
+        await expect(panel.locator('.admission-rate>span')).toHaveText(['do 31. 1. 2027','od 1. 2. 2027','Na místě bez registrace']);
+        await expect(panel.locator('s')).toHaveCount(entry.admission===600?1:0);
+      }
       const positions=await page.evaluate(()=>['[data-reservation-summary]','[data-reservation-admission]','[data-member-plan-open]'].map(selector=>{
         const {top,bottom}=document.querySelector(selector).getBoundingClientRect();return {top,bottom};
       }));

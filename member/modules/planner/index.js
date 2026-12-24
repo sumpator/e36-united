@@ -1,4 +1,4 @@
-import {admissionInfoMarkup} from '../../admission-info.js?v=20261224-entry1';
+import {admissionInfoMarkup,memberAdmissionMarkup} from '../../admission-info.js?v=20261224-entry4';
 import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,contactMarkup,campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
 import { resolveStay } from '../../../event-stay.js';
@@ -677,14 +677,13 @@ export function createMemberPlanner({
     const buttonLabel=plannerModalMode==='plan'?planLabel:rejectedClosed?'Registrace nebyla schválena':!editable?(r?.status==='approved'?'REGISTRACE JE SCHVÁLENÁ':'PŘÍJEM REGISTRACÍ JE UZAVŘENÝ'):!r&&!reservationState.registrationOpen?'Uložit předběžnou registraci':r?(buttonLabels[r.status]||'Uložit změny'):'Odeslat ke schválení';
     if(submit){submit.disabled=!editable;submit.classList.toggle('is-rejected-closed',rejectedClosed);submit.innerHTML=rejectedClosed?buttonLabel:`${buttonLabel} <span>→</span>`}
     const {event,registrationOpen}=reservationState;
-    const rate=event?.admissionRegisteredCzk;
-    const offeredAdmissionCzk=!r&&(registrationOpen||preliminaryEnabled)&&Number.isSafeInteger(rate)&&rate>0?rate:null;
+    const admissionStrip=!r&&(registrationOpen||preliminaryEnabled)?memberAdmissionMarkup(event):'';
     const admissionSlot=$('[data-reservation-admission]');
     if(admissionSlot){
-      admissionSlot.hidden=offeredAdmissionCzk==null;
-      admissionSlot.innerHTML=admissionSlot.hidden?'':admissionInfoMarkup(event);
+      admissionSlot.hidden=!admissionStrip;
+      admissionSlot.innerHTML=admissionStrip;
     }
-    renderActionCenter({reservation:r,registrationOpen,offeredAdmissionCzk,plan:preliminary?.status==='active'?preliminary:null,planEnabled:preliminaryEnabled,plannerWaiting:isPlannerWaitingState(),plannerDraft:Boolean(draftApplicable(editorDraft)||activePlannerHandoff||legacyPlannerDraftApplied),plannerUnavailable:plannerDraftSyncState==='error',event,plannerEventYear:activePlannerHandoff?.eventYear});renderReservationCarPhoto(r);renderSavedReservationPrice(r);reservationPayments.renderReservationPayment(r);const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r;paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
+    renderActionCenter({reservation:r,registrationOpen,admissionStrip,plan:preliminary?.status==='active'?preliminary:null,planEnabled:preliminaryEnabled,plannerWaiting:isPlannerWaitingState(),plannerDraft:Boolean(draftApplicable(editorDraft)||activePlannerHandoff||legacyPlannerDraftApplied),plannerUnavailable:plannerDraftSyncState==='error',event,plannerEventYear:activePlannerHandoff?.eventYear});renderReservationCarPhoto(r);renderSavedReservationPrice(r);reservationPayments.renderReservationPayment(r);const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r;paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
     if(!r){
       const open=reservationState.registrationOpen,waiting=isPlannerWaitingState(),eventYear=reservationState.event?.year||waiting&&activePlannerHandoff.eventYear||'NEXT';
       const activePlan=preliminary?.status==='active',eventName=eventDisplayName();setReservationCardStatus(activePlan?'preliminary':null);

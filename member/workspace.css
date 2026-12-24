@@ -578,16 +578,51 @@ html:has(body.member-page){scrollbar-gutter:stable}
 /* Connected reservation information and compact, clearly separate account controls. */
 .member-page[data-member-section] .portal-overview-rows>div>small{padding-left:7px}
 .member-page[data-member-section] .portal-overview-rows>div>strong{padding-left:7px}
-.portal-overview-rows [data-overview-admission]{display:block;margin-top:4px;color:var(--appearance-muted,#aab8c5);font-size:14px;font-weight:500;line-height:1.4}
-.portal-overview-rows [data-overview-admission] b{color:var(--appearance-action,#82c7ff);font-weight:700;white-space:nowrap}
-[data-reservation-admission] .planner-admission{margin:0;border:1px solid var(--portal-line);border-radius:10px;background:var(--appearance-selected,rgba(77,163,255,.1))}
-[data-reservation-admission] .planner-admission>summary{box-sizing:border-box;width:100%;min-height:48px;justify-content:space-between;padding:8px 14px;color:var(--appearance-ink,#eff6ff);font-size:15px;font-weight:600;border-radius:inherit}
-[data-reservation-admission] .planner-admission strong{color:var(--appearance-action,#82c7ff);font-size:17px}
-[data-reservation-admission] .planner-admission-period{color:var(--appearance-muted,#b8cadb);font-size:14px;font-weight:400}
-[data-reservation-admission] .planner-admission>summary::after{color:var(--appearance-action,#82c7ff);border-width:0 2px 2px 0}
-[data-reservation-admission] .planner-admission>summary:is(:hover,:focus-visible) strong{color:var(--appearance-action-hover,#acdaff)}
-[data-reservation-admission] .planner-admission>div{padding:0 14px 12px}
-[data-reservation-admission] div.planner-admission{padding:10px 14px}
+/* Compact, non-interactive entry prices for the two pre-registration panels. */
+[data-overview-admission],[data-reservation-admission]{container:admission / inline-size;min-width:0}
+.member-page[data-member-section] .overview-reservation-status:has(~ [data-portal-overview-summary] [data-overview-admission]){margin-bottom:14px}
+.admission-strip,.admission-single{--entry-blue:var(--appearance-action,#82c7ff);border:1px solid var(--portal-line);border-radius:11px;background:var(--appearance-raised,#141f2d);color:var(--appearance-ink,#eff6ff);line-height:1.35}
+.admission-single{padding:10px 14px;font-size:14px}
+.admission-strip{display:grid;grid-template-columns:1.15fr repeat(3,1fr);align-items:stretch;padding:7px;gap:4px;font-size:14px}
+.admission-label,.admission-rate{display:flex;align-items:center;justify-content:center;min-width:0}
+.admission-label{gap:12px;padding:4px 8px}
+.admission-label svg{width:44px;flex:none;color:var(--entry-blue)}
+.admission-label strong{display:block;font-size:16px;font-weight:750}
+.admission-label span,.admission-rate>span{display:block;margin-top:3px;color:var(--appearance-muted,#b7c8dc);font-size:13px;font-weight:400;text-wrap:balance}
+.admission-rate{flex-direction:column;text-align:center;padding:9px 5px;position:relative}
+.admission-rate+.admission-rate::before{content:"";position:absolute;inset:15% auto 15% -2px;border-left:1px solid var(--portal-line)}
+.admission-rate[aria-current]::before,.admission-rate[aria-current]+.admission-rate::before{display:none}
+.admission-rate>div{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.admission-rate strong,.admission-rate s{font-size:20px;line-height:1.2;font-weight:750;white-space:nowrap}
+.admission-rate s{color:var(--appearance-muted,#b7c8dc);font-weight:550}
+.admission-rate[aria-current]{background:var(--appearance-selected,rgba(77,163,255,.15));border-radius:7px}
+.admission-rate[aria-current] strong,.admission-single strong{color:var(--entry-blue)}
+.admission-now{color:var(--appearance-action-hover,#9ed4ff);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+@container admission (max-width:760px){
+  .admission-strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px}
+  .admission-label{grid-column:1/-1;gap:8px;padding:3px 4px 5px}
+  .admission-label svg{width:32px}
+  .admission-label>div{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;align-items:baseline}
+  .admission-label strong{font-size:14px}
+  .admission-label span,.admission-rate>span{font-size:12px}
+  .admission-label span{margin-top:0}
+  .admission-rate{padding:7px 2px;justify-content:flex-start}
+  .admission-rate strong,.admission-rate s{font-size:17px}
+}
+@container admission (max-width:420px){
+  .admission-strip{gap:2px}
+  .admission-rate>div{gap:3px}
+  .admission-rate strong,.admission-rate s{font-size:16px}
+  .admission-now{font-size:11px;text-transform:none;letter-spacing:normal}
+  .admission-rate>span{overflow-wrap:anywhere}
+}
+@container admission (max-width:281px){
+  .admission-strip{grid-template-columns:minmax(0,1fr)}
+  .admission-label>div{display:block}
+  .admission-rate{flex-direction:row;align-items:center;justify-content:space-between;text-align:right;gap:6px;padding:6px 8px}
+  .admission-rate>span{margin:0}
+  .admission-rate+.admission-rate::before{display:none}
+}
 [data-reservation-admission]:not([hidden])+.member-plan-actions:not(:has(.member-secondary:not([hidden]))){grid-template-columns:minmax(0,1fr)}
 .member-page[data-member-section] [data-reservation-overview-copy]{font-size:clamp(17px,1.5vw,21px);font-weight:800;line-height:1.35;color:var(--appearance-ink,#f4f7fa)}
 .member-page[data-member-section] .member-nav-reservation{min-width:0;border-radius:9px}
