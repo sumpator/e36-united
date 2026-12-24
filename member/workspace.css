@@ -578,6 +578,9 @@ html:has(body.member-page){scrollbar-gutter:stable}
 /* Connected reservation information and compact, clearly separate account controls. */
 .member-page[data-member-section] .portal-overview-rows>div>small{padding-left:7px}
 .member-page[data-member-section] .portal-overview-rows>div>strong{padding-left:7px}
+.portal-overview-rows [data-overview-admission]{display:block;margin-top:3px;color:var(--appearance-muted,#aab8c5);font-size:13px;font-weight:400;line-height:1.45}
+[data-reservation-admission] .planner-admission{margin:0}
+[data-reservation-admission] .planner-admission>div{padding-bottom:0}
 .member-page[data-member-section] [data-reservation-overview-copy]{font-size:clamp(17px,1.5vw,21px);font-weight:800;line-height:1.35;color:var(--appearance-ink,#f4f7fa)}
 .member-page[data-member-section] .member-nav-reservation{min-width:0;border-radius:9px}
 .member-page[data-member-section] .member-nav-reservation:has(>.is-active){background:var(--appearance-selected,rgba(77,163,255,.1))}

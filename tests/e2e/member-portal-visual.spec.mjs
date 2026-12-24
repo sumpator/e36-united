@@ -45,6 +45,29 @@ for(const width of [1440,390])for(const theme of ['light','dark'])test(`unified 
  expectNoUnexpectedClientErrors(o);
 });
 
+test('open 2027 shows just the current car rate on the participation card and details in reservations',async({page})=>{
+ const o=await setup(page,{registrationOpen:true});
+ await page.route('**/api/reservations/current',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{registrationOpen:true,event:{id:'united-2027',year:2027,title:'E36 United 2027',admissionRegisteredCzk:500},reservation:null,accommodationOptions:[]}}));
+ await page.goto('/member.html');
+ const intro=page.locator('[data-onboarding-intro-modal]');
+ await page.addLocatorHandler(intro,()=>intro.getByRole('button',{name:'Zavřít úvod',exact:true}).click());
+ const overview=page.locator('[data-member-panel=overview]');
+ const card=overview.locator('.portal-overview-rows>div').filter({has:page.locator('[data-overview-open=reservation]')});
+ await expect(card.locator('[data-overview-admission]')).toBeVisible();
+ await expect(card.locator('[data-overview-admission]')).toHaveText('Vjezd za auto 500 Kč');
+ await expect(overview).not.toContainText(/(600|800)\s*Kč/);
+ await card.locator('[data-overview-open=reservation]').click();
+ const fee=page.locator('[data-reservation-admission]');
+ await expect(fee.locator('summary')).toBeVisible();
+ await expect(fee.locator('details > div')).toBeHidden();
+ await fee.locator('summary').click();
+ await expect(fee.locator('details > div')).toBeVisible();
+ await expect(fee.locator('details > div')).toContainText('Na místě bez registrace zaplatíš 800 Kč');
+ await select(page,'club');
+ await expect(page.locator('[data-member-panel=club]')).not.toContainText(/Vjezd za auto|Vjezd na E36 United/);
+ expectNoUnexpectedClientErrors(o);
+});
+
 test('closed 2027 and historical events keep tariff advertising out of the member panels',async({page})=>{
  const o=await setup(page);
  await page.goto('/member.html?section=reservation');
@@ -55,6 +78,8 @@ test('closed 2027 and historical events keep tariff advertising out of the membe
  await expect(page.locator('[data-member-panel=reservation]')).toBeVisible();
  await expect(page.locator('[data-reservation-submit]')).toBeHidden();
  await expect(page.locator('[data-portal-admission-info],.portal-admission-info')).toHaveCount(0);
+ await expect(page.locator('[data-overview-admission]')).toHaveCount(0);
+ await expect(page.locator('[data-reservation-admission]')).toBeEmpty();
  for(const section of ['reservation','overview','club']){
    if(section!=='reservation')await select(page,section);
    await expect(page.locator('[data-member-panel='+section+']')).not.toContainText(/Vjezd na E36 United|Informační ceník vjezdu|800\s*Kč/);
