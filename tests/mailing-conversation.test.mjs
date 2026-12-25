@@ -134,3 +134,19 @@ test('United chat · an invitation links to the public planner and never promise
   const unsafeEdit=await ask('Zkrať text',{operation:'edit',source:'Zkontroluj si pobyt.',field:'message'});
   assert.ok(unsafeEdit.clarify&&!unsafeEdit.value);
 });
+test('United chat · explicit sentence limits apply to generated copy and edits, preserving dates and pasted text',async t=>{
+  const {ask,env}=setup(t);
+  env.MAILING_AI_WORKERS_FREE='1';
+  const original='Přivezeš svou červenou E36 do Zbraslavic? Vyber si, jak dlouho zůstaneš. Chceš dokončit plán, tak mrkni na event.';
+  const edit='Vjezd platí do 31. 1. 2027. Mrkni na plán! Uvidíme se.';
+  const response={subject:'Přijedeš?',preheader:'Na otočku, nebo na celý víkend?',message:original,heading:'Červená na United',link:'planner',clarification:''};
+  env.AI={run:async(_,params)=>({response:params.response_format.json_schema.properties.value?{value:edit}:{...response}})};
+  const result=await ask('vsem vo mají červené auto v profilu: Pozvi je na United 2027 do Zbraslavic. Dvě krátké věty, bez cen a bez vykřičníků. Odkaz na plánování víkendu.');
+  assert.equal(result.draft.content.blocks[1].text,original.split(' Chceš')[0]);
+  assert.equal(result.draft.content.blocks.at(-1).label,'Naplánovat víkend');
+  const op={operation:'edit',field:'message',source:edit};
+  assert.equal((await ask('Zkrať na 2 věty bez vykřičníků',op)).value,'Vjezd platí do 31. 1. 2027. Mrkni na plán.');
+  assert.equal((await ask('V jedné větě',op)).value,'Vjezd platí do 31. 1. 2027.');
+  assert.equal((await ask('Alespoň dvě věty',op)).value,edit);
+  assert.equal((await ask('Text: Dvě věty. Jedna. Druhá.',op)).value,'Dvě věty. Jedna. Druhá.');
+});

@@ -8,7 +8,7 @@ export const freeModel=env=>env.MAILING_AI_WORKERS_FREE==='1'&&typeof env.AI?.ru
 const text={type:'string'};
 const fields=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 const copySchema=fields({subject:text,heading:text,preheader:text,message:text,link:{type:'string',enum:[...Object.keys(targets),'none']},clarification:text});
-const tone=`Píšeš český e-mail za tým srazu BMW E36 United. Přirozená čeština. Piš jednomu člověku a tykej. Mluv za tým v množném čísle. Začni konkrétně. Jeden motiv, jeden další krok. Nic nepředstírej o tom, co o čtenáři víš. Nepiš „Hele“, „vím, že“, „rádi bychom tě informovali“, ani „aplikace pro plánování víkendu“. Bez podpisu, HTML, odkazů, osobních údajů, vykřičníků a nátlaku.
+const tone=`Píšeš český e-mail za tým srazu BMW E36 United. Přirozená čeština. Piš jednomu člověku a tykej. Mluv za tým v množném čísle. Začni konkrétně. Jeden motiv, jeden další krok. Nic nepředstírej o tom, co o čtenáři víš. Nepiš „Hele“, „vím, že“, „rádi bychom tě informovali“, ani „aplikace pro plánování víkendu“. Dodrž počet vět. Text tlačítka se zobrazuje zvlášť. Nepřidávej větu o odkazu, aplikaci ani tlačítku. Bez podpisu, HTML, odkazů, osobních údajů, vykřičníků a nátlaku.
 Příklady tónu podle tématu:
 Pozvánka pro majitele červených aut — předmět „Dorazíš s červenou E36?“, nadpis „Červená na United“, preheader „Celý víkend, nebo jen sobota?“, text „Přivezeš svou červenou E36 do Zbraslavic? Vyber si, jestli se stavíš na otočku, nebo s námi zůstaneš celý víkend.“
 Kontrola stravy — „Sedí vám počet porcí? Mrkni do rezervace, ať má snídani celá posádka.“
@@ -31,6 +31,22 @@ function campaignLink(brief,proposed,audience){
   if(/pozv\w*\b/.test(topic)&&/sraz|united|zbraslavic|vikend/.test(topic)&&!/(?:fot|merch|galeri|histor|soutez|strav|platb)/.test(topic))return 'event';
   if(proposed==='planner'&&!unfinished)return 'event';
   return proposed;
+}
+// Apply explicit copy constraints only to generated prose, never to pasted text.
+// A sentence boundary needs another sentence, so dates like 31. 1. 2027 stay intact.
+function constrainMessage(value,instruction){
+  if(typeof value!=='string')return value;
+  const task=fold(instruction);
+  let result=/bez vykricnik|nepouzivej vykricnik/.test(task)?value.replace(/!+/g,'.'):value;
+  const count=task.match(/\b(jedn[auye]|jednou|dve|dvou|tri|trech|ctyri|ctyrech|pet|peti|[1-9]|10)\s+(?:kratk\w* |strucn\w* )?vet(?:a|u|y|ami|ach|ou|e)?\b/);
+  if(!count||/\b(?:aspon|alespon|minimalne|nejmene|pridej|dopis|prodluz|o dalsi|vynech|odstran|uber)\b/.test(task))return result;
+  const number=Number(count[1])||({je:1,dv:2,tr:3,ct:4,pe:5})[count[1].slice(0,2)];
+  let seen=0;
+  for(const end of result.matchAll(/[.!?]+[“”"»)]*(?=\s+[\p{Lu}„“"])/gu)){
+    if(end[0]==='.'&&/(?:^|\s)(?:např|tzv|resp|přibl|cca|č|tj|mj)$/iu.test(result.slice(0,end.index)))continue;
+    if(++seen===number)return result.slice(0,end.index+end[0].length).trim();
+  }
+  return result;
 }
 async function generate(env,system,payload,schema,limit){
   if(!freeModel(env))return null;
@@ -93,7 +109,8 @@ export async function converse(env,body,origin){
       if(!Object.hasOwn(limit,field)||!safeText(source,limit[field]))question('Vyber krátký text bez odkazů a osobních údajů.');
       const exact=/^(predmet|nadpis|text|preheader|zneni)\s*:/.test(fold(message));
       const data=exact?null:await generate(env,tone+' Změň pouze uvedenou část podle pokynu. Vrať výhradně upravené znění do '+limit[field]+' znaků. Zachovej fakta.',{field,source,message,facts},fields({value:text}),750);
-      const value=data?.value||localEdit(message,source,field);
+      const proposed=data?.value||localEdit(message,source,field);
+      const value=field==='message'&&!exact?constrainMessage(proposed,message):proposed;
       if(!safeText(value,limit[field])||field!=='message'&&/[\r\n]/.test(value))question('Úprava se nevešla do pole. Zkus kratší verzi.');
       if(data?.value)checkAvailability(value);
       cleanFacts(value,{facts,source,message});
@@ -131,6 +148,7 @@ export async function converse(env,body,origin){
     if(typeof copy!=='object'||Array.isArray(copy))question('Zkus prosím zadání přeformulovat.');
     copy.link=campaignLink(parsed.brief,copy.link,audience);
     if(data){
+      copy.message=constrainMessage(copy.message,parsed.brief);
       // A misleading inbox preview can be replaced using the actual event.
       if(claimsCapacity(copy.preheader))copy.preheader=[facts.name,facts.place,facts.dates].filter(Boolean).join(' · ');
       for(const field of ['subject','heading','preheader','message']){
