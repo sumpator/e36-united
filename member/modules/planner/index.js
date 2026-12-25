@@ -772,7 +772,7 @@ export function createMemberPlanner({
       admissionSlot.innerHTML=admissionStrip;
     }
     renderActionCenter({reservation:r,registrationOpen,admissionStrip,plan:preliminary?.status==='active'?preliminary:null,planEnabled:preliminaryEnabled,plannerWaiting:isPlannerWaitingState(),plannerDraft:Boolean(draftApplicable(editorDraft)||activePlannerHandoff||legacyPlannerDraftApplied),plannerUnavailable:plannerDraftSyncState==='error',event,plannerEventYear:activePlannerHandoff?.eventYear});renderSavedReservationPrice(r);reservationPayments.renderReservationPayment(r);
-    const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r||r.cancellationPending||r.changePending||(['rejected','cancelled'].includes(r.status)&&!r.amountPaidCzk);paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
+    const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r||r.cancellationPending;paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
     if(!r){
       const open=reservationState.registrationOpen,waiting=isPlannerWaitingState(),eventYear=reservationState.event?.year||waiting&&activePlannerHandoff.eventYear||'NEXT';
       const activePlan=preliminary?.status==='active',eventName=eventDisplayName();setReservationCardStatus(activePlan?'preliminary':null);
