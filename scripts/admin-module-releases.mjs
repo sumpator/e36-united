@@ -53,7 +53,7 @@ export const ADMIN_MODULE_RELEASES = Object.freeze({
   'admin/ui.js': '20260924-merch2',
   'firebase-config.js': '20260924-merch2',
   'member-qr-renderer.js': '20260924-merch2',
-  'member/modules/planner/payments.js': '20261101-detail1',
+  'member/modules/planner/payments.js': '20261225-bill1',
   'member/ui.js': '20260924-merch2',
   'merch/catalog.js': '20260924-merch2',
   'merch/documents.js': '20260924-merch2',

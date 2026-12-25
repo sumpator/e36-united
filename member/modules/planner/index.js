@@ -8,7 +8,7 @@ import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../
 import { accommodationGalleryCue, accommodationPhotos, bindAccommodationGalleryTrigger } from '../../../accommodation-gallery.js?v=20260912-reservation-detail-ux-r1';
 import { MAX_RESERVATION_CREW, newerPlannerDraft, validatePlannerDraft, plannerBaseKey } from '../../../planner-state.js?v=20261125-stay1';
 import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
-import { createReservationPayments, formatCzk } from './payments.js?v=20261101-detail1';
+import { createReservationPayments, formatCzk } from './payments.js?v=20261225-bill1';
 import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261125-stay1';
 import { isAuthorizationFailure } from '../../refresh.js?v=20260907-feedback';
 import { createMemberPlannerExperience } from './weekend-layout.js?v=20261218-car1';
@@ -773,12 +773,6 @@ export function createMemberPlanner({
       admissionSlot.innerHTML=admissionStrip;
     }
     renderActionCenter({reservation:r,registrationOpen,admissionStrip,plan:preliminary?.status==='active'?preliminary:null,planEnabled:preliminaryEnabled,plannerWaiting:isPlannerWaitingState(),plannerDraft:Boolean(draftApplicable(editorDraft)||activePlannerHandoff||legacyPlannerDraftApplied),plannerUnavailable:plannerDraftSyncState==='error',event,plannerEventYear:activePlannerHandoff?.eventYear});renderSavedReservationPrice(r);reservationPayments.renderReservationPayment(r);
-    const paymentMeals=$('[data-payments-list] [data-member-meals]');
-    if(paymentMeals){
-      const label=mealLabel(r);
-      if(label)paymentMeals.textContent=label;
-      else paymentMeals.remove();
-    }
     const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r;paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
     if(!r){
       const open=reservationState.registrationOpen,waiting=isPlannerWaitingState(),eventYear=reservationState.event?.year||waiting&&activePlannerHandoff.eventYear||'NEXT';

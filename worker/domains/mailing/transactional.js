@@ -18,7 +18,7 @@ export async function transactionalTransportState(env){
   return {enabled,phase:!c.activated_at?'not_activated':enabled?'enabled':'paused',activatedAt:c.activated_at,revision:c.revision};
  }catch{return {enabled:false,phase:'unavailable',activatedAt:null,revision:null}}
 }
-function dateLabel(value,year=true){
+function reservationDateLabel(value,year=true){
  if(!value)return '';
  const iso=String(value).slice(0,10);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return value;
@@ -27,12 +27,12 @@ function dateLabel(value,year=true){
  return date.toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:year?'numeric':undefined,timeZone:'UTC'});
 }
 function eventDates(start,end){
- if(!start||!end||start===end)return dateLabel(start||end);
- if(start.slice(0,7)===end.slice(0,7))return Number(start.slice(8,10))+'.–'+dateLabel(end);
- return dateLabel(start,start.slice(0,4)!==end.slice(0,4))+' – '+dateLabel(end);
+ if(!start||!end||start===end)return reservationDateLabel(start||end);
+ if(start.slice(0,7)===end.slice(0,7))return Number(start.slice(8,10))+'.–'+reservationDateLabel(end);
+ return reservationDateLabel(start,start.slice(0,4)!==end.slice(0,4))+' – '+reservationDateLabel(end);
 }
 const paymentNext=p=>!p.actionable?'Teď nemusíš nic dělat.':p.testMode?'Testovací platba – neplať.':p.configurationReady?'Zbývající částku uhraď podle uvedených údajů. QR kód najdeš v účtu v sekci Platby.':'Zbývá doplatek. Aktuální ověřené platební instrukce zkontroluj v portálu.';
-const paymentFacts=p=>[['Celkem',czk(p.amountDueCzk)],['Celkem uhrazeno',czk(p.amountPaidCzk)],['Zbývá',czk(p.remainingCzk)],...(p.overpaymentCzk?[['Přeplatek',czk(p.overpaymentCzk)]]:[]),...(p.actionable&&p.configurationReady&&!p.testMode?[['Účet',p.accountDisplay],['Variabilní symbol',p.variableSymbol],['Splatnost',dateLabel(p.deadline)]]:[])];
+const paymentFacts=p=>[['Celkem',czk(p.amountDueCzk)],['Celkem uhrazeno',czk(p.amountPaidCzk)],['Zbývá',czk(p.remainingCzk)],...(p.overpaymentCzk?[['Přeplatek',czk(p.overpaymentCzk)]]:[]),...(p.actionable&&p.configurationReady&&!p.testMode?[['Účet',p.accountDisplay],['Variabilní symbol',p.variableSymbol],['Splatnost',reservationDateLabel(p.deadline)]]:[])];
 export async function transactionalContent(env,row){
  const payload=JSON.parse(row.payload_json||'{}'),kind=row.template_key;
  if(row.entity_type==='account'){
@@ -75,7 +75,7 @@ export async function transactionalContent(env,row){
   if(stay?.nights&&start.getUTCDay()===5&&end-start===2*86400000){
     const saturday=new Date(start.getTime()+86400000).toISOString().slice(0,10);
     const days={Pátek:r.starts_on,Sobota:saturday,Neděle:r.ends_on};
-    for(const fact of journey)if(days[fact[1]])fact[1]+=' '+dateLabel(days[fact[1]],false);
+    for(const fact of journey)if(days[fact[1]])fact[1]+=' '+reservationDateLabel(days[fact[1]],false);
   }
   const details={reference,facts:[['Ročník',r.title],['Rezervace',reference],['Termín',eventDates(r.starts_on,r.ends_on)],['Místo',r.venue_name],...journey,['Posádka',r.crew],['Ubytování',r.accommodation]],comment:request?.admin_comment||r.public_comment,url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation',{reservation:r.id,event:r.event_id})};
   if(actionable&&r.admission_czk!=null)details.facts.push(['Vjezd za auto',czk(r.admission_czk)]);
@@ -91,7 +91,7 @@ export async function transactionalContent(env,row){
   if(r.event_id==='united-2027'){
     details.facts.push(['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
     if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',lodging?campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0):'Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.']);
-    for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([dateLabel(i.day,false)+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
+    for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([reservationDateLabel(i.day,false)+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
     if(r.meal_total_czk)details.facts.push(['Stravování',czk(r.meal_total_czk)]);
   }
   if(kind==='reservation_payment'){

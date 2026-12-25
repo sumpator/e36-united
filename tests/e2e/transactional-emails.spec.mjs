@@ -14,7 +14,7 @@ async function images(page){
  await page.route('https://e36united.cz/**',route=>{
   const path=new URL(route.request().url()).pathname;
   if(!/^\/(assets\/images\/[a-z0-9/_.-]+\.(?:webp|jpg|png)|united-logo-blue-silver-transparent.png)$/.test(path))return route.abort('blockedbyclient');
-  return route.fulfill({contentType:path.endsWith('.webp')?'image/webp':'image/png',body:readFileSync(new URL('../..'+path,import.meta.url))});
+  return route.fulfill({contentType:path.endsWith('.webp')?'image/webp':path.endsWith('.jpg')?'image/jpeg':'image/png',body:readFileSync(new URL('../..'+path,import.meta.url))});
  });
 }
 const req=body=>new Request(origin,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -53,7 +53,7 @@ for(const width of [1440,390])test(`transactional Mailing history, safe failure 
  }finally{await page.close();c.r.db.close()}
 });
 
-for(const width of [1440,390])for(const theme of ['light','dark'])test(`transactional email render and blocked images ${width} ${theme}`,async({page},info)=>{
+for(const width of [1440,390,320])for(const theme of ['light','dark'])test(`transactional email render and blocked images ${width} ${theme}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({colorScheme:theme});await images(page);
  await page.route('**/__transactional-preview/*',route=>{const kind=new URL(route.request().url()).pathname.split('/').at(-1);return route.fulfill({contentType:'text/html',body:renderTransactionalEmail(kind,transactionalExample(kind)).html})});
  for(const kind of ['request_approved','reservation_approved','reservation_payment','merch_confirmation','reservation_rejected']){
@@ -61,6 +61,14 @@ for(const width of [1440,390])for(const theme of ['light','dark'])test(`transact
   await expect.poll(()=>page.locator('img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   if(kind.endsWith('_approved')){
+    await expect(page.locator('.e36-header')).toContainText('UNITED MAIL');
+    await expect(page.locator('.e36-shell')).toHaveCSS('background-color','rgb(9, 13, 18)');
+    await expect(page.locator('img[src$="/united-cars.jpg"]')).toBeVisible();
+    await expect(page.locator('.e36-amount')).toHaveCount(3);
+    await expect(page.locator('.e36-amount div:last-child')).toHaveText(['1 951 Kč','690 Kč','1 261 Kč']);
+    expect(await page.locator('.e36-amount div:last-child').evaluateAll(nodes=>nodes.every(n=>n.clientHeight<=Math.ceil(parseFloat(getComputedStyle(n).lineHeight)) && n.scrollWidth<=n.clientWidth))).toBe(true);
+    await expect(page.getByRole('link',{name:/Zobrazit rezervaci/i})).toHaveAttribute('href','https://e36united.cz/member.html?section=reservation');
+    await expect(page.getByText('poděl o fotky')).toHaveAttribute('href','https://e36united.cz/member.html?section=photos');
     await expect(page.getByText('Doplň si historii')).toHaveAttribute('href','https://e36united.cz/member.html?section=club');
     await expect(page.locator('body')).toContainText('11.–13. června 2027');
     await expect(page.locator('body')).not.toContainText('2027-06-');
@@ -68,6 +76,12 @@ for(const width of [1440,390])for(const theme of ['light','dark'])test(`transact
   await page.screenshot({path:info.outputPath(kind+'.png'),fullPage:kind==='merch_confirmation'||kind.endsWith('_approved'),animations:'disabled'});
  }
  await page.route('**/*',route=>route.request().resourceType()==='image'?route.abort('blockedbyclient'):route.fallback());
+ await page.goto('/__transactional-preview/request_approved');
+ await expect(page.getByRole('heading',{name:'Změna rezervace je schválená'})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Zobrazit rezervaci/i})).toBeVisible();
+ await expect(page.locator('.e36-amount').last()).toContainText('1 261 Kč');
+ await expect(page.locator('body')).toContainText('11.–13. června 2027');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  await page.goto('/__transactional-preview/merch_confirmation');await expect(page.getByRole('heading',{name:'Objednávku jsme přijali',exact:true})).toBeVisible();await expect(page.getByText('Celkem uhrazeno',{exact:true})).toBeVisible();
  await expect.poll(()=>page.locator('img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth===0))).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);await page.screenshot({path:info.outputPath('images-blocked.png'),animations:'disabled'});

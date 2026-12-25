@@ -47,7 +47,9 @@ export function createReservationPayments(){
     const detail=$('[data-reservation-payment-detail]'),paymentsList=$('[data-payments-list]');if(!paymentsList)return;
     const payment=reservation?.payment;
     if(!reservation||!payment){if(detail){detail.hidden=true;detail.innerHTML=''}paymentsList.innerHTML='<article class="portal-empty-state"><span aria-hidden="true">✓</span><div><strong>Aktuálně nemáš žádnou platbu k řešení.</strong><p>Platební údaje se zobrazí pouze u skutečné rezervace.</p></div></article>';return}
-    const fullCard=paymentCard(reservation);paymentsList.innerHTML=fullCard;paymentsList.insertAdjacentHTML("afterbegin",(reservation.eventId==='united-2027'&&reservation.status==='approved'?`<button type="button" data-member-meals="${esc(reservation.id)}">${reservation.mealTotalCzk?'Upravit':'Přidat'} stravování</button>`:''));if(detail){detail.hidden=true;detail.replaceChildren()}
+    const fullCard=paymentCard(reservation);
+    paymentsList.innerHTML=fullCard;
+    if(detail){detail.hidden=true;detail.replaceChildren()}
   }
 
   return {renderReservationPayment};

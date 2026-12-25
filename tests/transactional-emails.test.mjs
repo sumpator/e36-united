@@ -157,6 +157,21 @@ test('all versioned templates provide escaped HTML/text, literal state and safe 
  }
 });
 
+test('United booking design keeps haléře, escapes meeting data and separates confirmations from rejected requests',()=>{
+ const data={...transactionalExample('request_approved'),facts:[['Místo','<Zbraslavice>'],['Celkem',czk(1451)],['Celkem uhrazeno',czk(300.75)],['Zbývá',czk(1150.25)]]};
+ const approved=renderTransactionalEmail('request_approved',data);
+ assert.match(approved.html,/&lt;Zbraslavice&gt;/);
+ assert.match(approved.html,/1\s451 Kč/);
+ assert.match(approved.html,/300,75 Kč/);
+ assert.match(approved.html,/1\s150,25 Kč/);
+ assert.match(approved.html,/united-cars\.jpg/);
+ assert.match(approved.text,/Doplň si historii/);
+ for(const key of ['request_rejected','reservation_rejected','reservation_cancelled','request_cancellation','reservation_payment']){
+  const other=renderTransactionalEmail(key,transactionalExample(key));
+  assert.doesNotMatch(other.html+other.text,/united-cars\.jpg|Doplň si historii|poděl o fotky/);
+ }
+});
+
 test('bootstrap atomically queues a single welcome, never verification for an already verified provider',async t=>{
  const r=memberRuntime();t.after(()=>r.db.close());const auth={uid:'new-account',email:'new@example.invalid',emailVerified:true,name:'New Member'};
  for(let n=0;n<2;n++)assert.equal((await bootstrapMember(request({name:'New Member'}),r.env,auth,origin)).status,200);

@@ -255,6 +255,8 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
         const resp=await reservationMeals(q.method()==='GET'?new Request(origin):request(q.postDataJSON()),env,auth.uid,saved.id,false,origin);
         await route.fulfill({status:resp.status,headers,body:await resp.text()});
       });
+      await expect(page.locator('[data-payments-list] .payment-price-breakdown')).toContainText('Celková cena2 042 Kč');
+      await expect(page.locator('[data-member-panel=payments] [data-member-meals]')).toHaveCount(0);
       const manage=page.locator('[data-booked-services] button');
       await expect(manage).toBeVisible();await expect(manage).toHaveText('Přidat stravování');expect((await manage.boundingBox()).height).toBeGreaterThanOrEqual(44);await manage.click();
       const dialog=page.getByRole('dialog',{name:'Stravování'});
@@ -275,7 +277,13 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await expect(manage).toHaveText('Upravit stravování');
       await expect(page.locator('[data-booked-services]')).toContainText('Večeře');
       await page.goto('/member.html?section=payments');
-      await page.locator('[data-member-panel=payments] [data-member-meals]').click();
+      const bill=page.locator('[data-payments-list]');
+      await expect(bill.locator('.payment-price-breakdown')).toContainText('Stravování284 Kč');
+      await expect(bill.locator('.payment-price-breakdown')).toContainText('Celková cena2 326 Kč');
+      await expect(page.locator('[data-member-panel=payments] [data-member-meals]')).toHaveCount(0);
+      await page.goto('/member.html?section=reservation');
+      await expect(manage).toHaveText('Upravit stravování');
+      await manage.click();
       await expect(dialog.getByRole('spinbutton').nth(2)).toHaveValue('2');
       await expect(dialog).toContainText('Celkem 2 326 Kč');
       const drawer=adminPage.locator('[data-reservation-drawer] article[data-reservation-id="'+saved.id+'"]');
