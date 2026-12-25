@@ -14,7 +14,7 @@ import {
 import { ensureReservationPaymentVs, paymentStatusFor, reservationPayment } from "./payments.js";
 import { calculateAccommodationPricing, mapAccommodationSnapshot } from "./pricing.js";
 import { linkPlannerReservation } from '../planner/funnel.js';
-import { attachAdminReservationContext, attachMemberReservationRequest, requestView } from './requests.js';
+import { closeSupersededRequest, attachAdminReservationContext, attachMemberReservationRequest, requestView } from './requests.js';
 
 const MAX_RESERVATION_CREW = 5;
 
@@ -89,7 +89,7 @@ async function getAdminReservations(env, url, origin) {
     JOIN events e ON e.id = r.event_id
     LEFT JOIN reservation_accommodation ra ON ra.reservation_id = r.id
     LEFT JOIN event_accommodation_options ao ON ao.id = ra.option_id
-    ${workflowProjection?"LEFT JOIN reservation_requests rr ON rr.reservation_id=r.id AND rr.status='pending'\n    ":''}${env.ADMIN_READ ? '' : 'WHERE r.event_id = ?'}
+    ${workflowProjection?"LEFT JOIN reservation_requests rr ON rr.reservation_id=r.id AND rr.status='pending' AND (r.status='approved' OR (r.status='pending' AND rr.request_type='cancellation'))\n    ":''}${env.ADMIN_READ ? '' : 'WHERE r.event_id = ?'}
     ORDER BY
       CASE r.status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END,
       r.submitted_at DESC,
@@ -114,7 +114,7 @@ async function getAdminReservations(env, url, origin) {
     const base="FROM reservations r JOIN members m ON m.id=r.member_id JOIN events e ON e.id=r.event_id WHERE r.event_id=?";
     const tabs=['all','action','active','complete','pending','approved','rejected','cancelled','payment','unpaid','underpaid','paid','overpaid','attention'];
     const planPage=Math.min(10000,Math.max(1,parseInt(url.searchParams.get('planPage'),10)||1));
-    const extra=agenda?", COUNT(CASE WHEN r.status='draft' THEN 1 END) AS draft, (SELECT count(*) "+planFrom+") AS savedPlans, COUNT(CASE WHEN EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending') THEN 1 END) AS changes":"";
+    const extra=agenda?", COUNT(CASE WHEN r.status='draft' THEN 1 END) AS draft, (SELECT count(*) "+planFrom+") AS savedPlans, COUNT(CASE WHEN EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending' AND (r.status='approved' OR (r.status='pending' AND rr.request_type='cancellation'))) THEN 1 END) AS changes":"";
     const results=await env.DB.batch([
       env.DB.prepare(query).bind(event.id,...page.bindings,page.pageSize,(page.page-1)*page.pageSize),
       env.DB.prepare(`SELECT COUNT(*) total ${base} AND ${page.where}`).bind(event.id,...page.bindings),
@@ -182,7 +182,7 @@ function publicAdminReservation(reservation) {
     showShine: reservation.show_shine || "Ne",
     note: reservation.note || "",
     status: reservation.status || "pending",
-    changePending: reservation.status === "pending" && !!reservation.reviewed_at || reservation.admin_requests?.some(item=>item.status==='pending'&&item.type==='change') || false,
+    changePending: reservation.status === "approved" && reservation.admin_requests?.some(item=>item.status==='pending'&&item.type==='change') || false,
     cancellationPending: reservation.admin_requests?.some(item=>item.status==='pending'&&item.type==='cancellation')||false,
     paymentStatus: paymentStatusFor(reservation.amount_due_czk, reservation.amount_paid_czk),
     admissionCzk: reservation.admission_czk, amountDueCzk: Number(reservation.amount_due_czk || 0),
@@ -552,6 +552,10 @@ async function putCurrentReservation(request, env, auth, origin) {
         WHERE member_id = ? AND event_id = ? AND updated_at = ?
       )
   `).bind(auth.uid, event.id, auth.uid, event.id, writeToken));
+  if(existing&&['rejected','cancelled'].includes(existing.status)){
+    // Older releases could leave a pending request on a closed reservation.
+    statements.push(...await closeSupersededRequest(env,reservationId,'pending',null,writeToken));
+  }
   let conversionDraft=null;
   if(body.plannerDraftId){
     try{
@@ -621,7 +625,7 @@ function publicReservation(reservation) {
     showShine: reservation.show_shine || "Ne",
     note: reservation.note || "",
     status: reservation.status || "pending",
-    changePending: reservation.status === "pending" && !!reservation.reviewed_at || reservation.member_request?.status==='pending'&&reservation.member_request?.type==='change' || false,
+    changePending: reservation.status === "approved" && reservation.member_request?.status==='pending'&&reservation.member_request?.type==='change' || false,
     cancellationPending: reservation.member_request?.status==='pending'&&reservation.member_request?.type==='cancellation' || false,
     attendanceType: reservation.attendance_type || "",
     departure:storedStay(reservation.attendance_type)?.departure || null, stayNights:storedStay(reservation.attendance_type)?.nights ?? null,

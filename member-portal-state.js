@@ -1,3 +1,4 @@
+import {reservationWorkflow} from './member/reservation-status.js?v=20261225-flow1';
 export function selectPrimaryCar(cars = []) {
   return cars.find(car => car?.primary) || cars[0] || null;
 }
@@ -33,8 +34,13 @@ export function deriveOverviewState({ reservation = null, registrationOpen = fal
       emptyCopy: '',
     };
   }
-  const labels = { approved: 'TVOJE ÚČAST JE POTVRZENÁ.', pending: reservation.changePending ? 'ZMĚNA REGISTRACE ČEKÁ NA SCHVÁLENÍ' : 'REGISTRACE ČEKÁ NA SCHVÁLENÍ.', rejected: 'REGISTRACE NEBYLA SCHVÁLENA.', cancelled: 'REGISTRACE BYLA ZRUŠENA.' };
-  const copies = { approved: '', pending: reservation.changePending ? 'Změna registrace čeká na schválení. Do té doby nic nedoplácej.' : 'Registraci kontroluje United tým.', rejected: '', cancelled: '' };
+  const {changePending,cancellationPending}=reservationWorkflow(reservation);
+  if(changePending||cancellationPending)return {
+    active:true,label:cancellationPending?'ZRUŠENÍ ČEKÁ NA SCHVÁLENÍ':'ZMĚNA REGISTRACE ČEKÁ NA SCHVÁLENÍ',
+    copy:'Do rozhodnutí nic nedoplácej.',action:'Otevřít registraci',target:'reservation',openEditor:false,emptyCopy:'',
+  };
+  const labels = {pending:'REGISTRACE ČEKÁ NA SCHVÁLENÍ.',rejected:'REGISTRACE NEBYLA SCHVÁLENA.',cancelled:'REGISTRACE BYLA ZRUŠENA.'};
+  const copies = {pending:'Registraci kontroluje United tým.',rejected:'',cancelled:''};
   const payment = reservation.payment || null;
   const remaining = Number(payment?.remainingCzk || 0);
   const overpayment = Number(payment?.overpaymentCzk || 0);

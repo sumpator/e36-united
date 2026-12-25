@@ -4,7 +4,7 @@ export const PAYMENT_STATE_SQL="CASE WHEN r.amount_paid_czk>r.amount_due_czk THE
 export const OVERDUE_SQL="(r.status='approved' AND r.amount_due_czk>r.amount_paid_czk AND julianday(CASE WHEN length(COALESCE(r.payment_due_at,e.payment_deadline))=10 THEN COALESCE(r.payment_due_at,e.payment_deadline)||'T23:59:59Z' ELSE COALESCE(r.payment_due_at,e.payment_deadline) END)<julianday('now'))";
 export function reservationFilterSql(filter,payments=false){
  const pay=PAYMENT_STATE_SQL,attention=`(${OVERDUE_SQL} OR r.amount_paid_czk>r.amount_due_czk)`;
- const pendingRequest="EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending')";
+ const pendingRequest="EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending' AND (r.status='approved' OR (r.status='pending' AND pending_request.request_type='cancellation')))";
  if(filter==='all')return '1';
  if(filter==='action'||filter==='attention')return payments?attention:`(r.status='pending' OR ${attention})`;
  if(filter==='approvals')return `(r.status='pending' OR ${pendingRequest})`;
@@ -32,7 +32,7 @@ export function reservationListQuery(url){
  if(search.where){parts.push(search.where);bindings.push(...search.bindings)}
  const drill=cleanDrill(Object.fromEntries(p)),active="r.status IN ('pending','approved')";
  const scopes={active,tents:`(${active} AND r.accommodation='Stan')`,noLodging:`(${active} AND r.accommodation='Bez ubytování')`,
-   plans:"r.status='draft'",changes:"EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending')",pending:"r.status='pending'",approvals:`(r.status='pending' OR EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending'))`,approved:"r.status='approved'",rejected:"r.status='rejected'",cancelled:"r.status='cancelled'",draft:"r.status='draft'",
+   plans:"r.status='draft'",changes:"EXISTS(SELECT 1 FROM reservation_requests rr WHERE rr.reservation_id=r.id AND rr.status='pending' AND (r.status='approved' OR (r.status='pending' AND rr.request_type='cancellation')))",pending:"r.status='pending'",approvals:`(r.status='pending' OR EXISTS(SELECT 1 FROM reservation_requests pending_request WHERE pending_request.reservation_id=r.id AND pending_request.status='pending' AND (r.status='approved' OR (r.status='pending' AND pending_request.request_type='cancellation'))))`,approved:"r.status='approved'",rejected:"r.status='rejected'",cancelled:"r.status='cancelled'",draft:"r.status='draft'",
    outstanding:`(${active} AND r.amount_due_czk>r.amount_paid_czk)`,overdue:OVERDUE_SQL,
    awaiting:`(${active} AND r.amount_due_czk>r.amount_paid_czk AND NOT COALESCE(${OVERDUE_SQL},0))`,
    overpaid:'r.amount_paid_czk>r.amount_due_czk',recorded:'r.amount_paid_czk>0',

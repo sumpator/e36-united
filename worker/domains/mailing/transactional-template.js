@@ -72,55 +72,56 @@ function reservationHtml({title,subject,preheader,area,intro,facts,comment,next,
   else stay.push(label==='Počet nocí účasti'?['Počet nocí',fact[1]]:fact);
  }
  const table='role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="table-layout:fixed"';
- const caption=label=>`<div style="color:#69b5ff;font:700 11px/1.4 Arial,sans-serif;letter-spacing:1.9px;text-transform:uppercase">${escapeMail(label)}</div>`;
- const link=(url,copy)=>`<a href="${escapeMail(url)}" style="color:#69b5ff;text-decoration:underline">${escapeMail(copy)}</a>`;
+ const caption=label=>`<div style="color:#055faa;font:700 11px/1.4 Arial,sans-serif;letter-spacing:1.9px;text-transform:uppercase">${escapeMail(label)}</div>`;
+ const link=(url,copy)=>`<a href="${escapeMail(url)}" style="color:#055faa;text-decoration:underline">${escapeMail(copy)}</a>`;
  const row=([label,content])=>`<tr>
-   <td width="42%" valign="top" style="padding:9px 0;border-bottom:1px solid #26313d;color:#b9c4cf;font:400 14px/1.45 Arial,sans-serif">${escapeMail(label)}</td>
-   <td align="right" valign="top" style="padding:9px 0 9px 8px;border-bottom:1px solid #26313d;color:#edf6ff;font:700 14px/1.45 Arial,sans-serif">${displayValue(content)}</td>
+   <td width="42%" valign="top" style="padding:9px 0;border-bottom:1px solid #dbe4ed;color:#4b6076;font:400 14px/1.45 Arial,sans-serif">${escapeMail(label)}</td>
+   <td align="right" valign="top" style="padding:9px 0 9px 8px;border-bottom:1px solid #dbe4ed;color:#12253a;font:700 14px/1.45 Arial,sans-serif">${displayValue(content)}</td>
  </tr>`;
  const section=(heading,list)=>list.length?`<div style="padding:26px 0 4px">${caption(heading)}</div><table ${table}>${list.map(row).join('')}</table>`:'';
- const summary=totals.length?`<table ${table}><tr>${totals.map(([key,amount],index)=>`<td class="e36-amount" valign="top" style="background:#101923;padding:15px 11px;${index?'border-left:1px solid #263646':''}">
-    <div style="font:400 13px/1.4 Arial,sans-serif;color:#c8d0d9">${key==='Celkem uhrazeno'?'Uhrazeno':escapeMail(key)}</div>
-    <div style="font:800 21px/1.35 Arial,sans-serif;word-break:normal;color:${key==='Zbývá'?'#69b5ff':'#fff'}">${displayValue(amount)}</div></td>`).join('')}</tr></table>`:'';
- const card=copy=>`<table ${table}><tr><td bgcolor="#101923" style="padding:16px 18px;background:#101923;border-left:4px solid #4da3ff;color:#e8f2fc;font:400 15px/1.55 Arial,sans-serif">${copy}</td></tr></table>`;
- const mainAction=action?`<div style="padding-top:16px"><a href="${escapeMail(action)}" style="display:inline-block;padding:15px 22px;border:1px solid #4da3ff;background:#4da3ff;color:#06101a;font:800 12px/1.2 Arial,sans-serif;letter-spacing:.9px;text-decoration:none;text-transform:uppercase">${escapeMail(button)} &nbsp;→</a></div>`:'';
+ const summary=totals.length?`<table ${table}><tr>${totals.map(([key,amount],index)=>`<td class="e36-amount" valign="top" style="background:#e7f2ff;padding:15px 11px;${index?'border-left:1px solid #c6daee':''}">
+    <div style="font:400 13px/1.4 Arial,sans-serif;color:#40566b">${key==='Celkem uhrazeno'?'Uhrazeno':escapeMail(key)}</div>
+    <div style="font:800 21px/1.35 Arial,sans-serif;word-break:normal;color:${key==='Zbývá'?'#055faa':'#102035'}">${displayValue(amount)}</div></td>`).join('')}</tr></table>`:'';
+ const card=copy=>`<table ${table}><tr><td bgcolor="#e7f2ff" style="padding:16px 18px;background:#e7f2ff;border-left:4px solid #0669bc;color:#213950;font:400 15px/1.55 Arial,sans-serif">${copy}</td></tr></table>`;
+ const mainAction=action?`<div style="padding-top:16px"><a href="${escapeMail(action)}" style="display:inline-block;padding:15px 22px;border:1px solid #0669bc;background:#0669bc;color:#ffffff;font:800 12px/1.2 Arial,sans-serif;letter-spacing:.9px;text-decoration:none;text-transform:uppercase">${escapeMail(button)} &nbsp;→</a></div>`:'';
  return `<!doctype html><html lang="cs"><head><meta charset="utf-8">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'">
  <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
- <meta name="color-scheme" content="dark"><title>${escapeMail(subject)}</title>
+ <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeMail(subject)}</title>
  <style>
+ :root{color-scheme:only light;supported-color-schemes:light}
  @media only screen and (max-width:680px){.e36-shell{width:100%!important}.e36-pad,.e36-header,.e36-footer{padding-left:22px!important;padding-right:22px!important}h1{font-size:32px!important}}
  @media only screen and (max-width:480px){.e36-outer{padding:0!important}.e36-pad,.e36-header,.e36-footer{padding-left:16px!important;padding-right:16px!important}.e36-amount{padding:12px 6px!important}.e36-amount div+div{font-size:16px!important}.e36-amount div:first-child{font-size:12px!important}.e36-logo{width:39px!important}h1{font-size:29px!important;letter-spacing:-1px!important}}
  </style></head>
- <body bgcolor="#06080b" style="margin:0;padding:0;background:#06080b;color:#c8d0d9;font:16px/1.5 Arial,sans-serif">
+ <body bgcolor="#edf3f8" style="margin:0;padding:0;background:#edf3f8;color:#40566b;font:16px/1.5 Arial,sans-serif">
  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeMail(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
- <table ${table} bgcolor="#06080b"><tr><td align="center" class="e36-outer" style="padding:30px 10px">
+ <table ${table} bgcolor="#edf3f8"><tr><td align="center" class="e36-outer" style="padding:30px 10px">
  <!--[if mso]><table role="presentation" width="640"><tr><td><![endif]-->
- <table class="e36-shell mail-card" width="100%" role="presentation" border="0" cellspacing="0" cellpadding="0" bgcolor="#090d12" style="max-width:640px;table-layout:fixed;background:#090d12;border:1px solid #26313d;color:#c8d0d9;overflow-wrap:anywhere;word-break:break-word">
- <tr><td class="e36-header" bgcolor="#080b0f" style="padding:18px 38px;border-bottom:1px solid #26313d;background:#080b0f">
+ <table class="e36-shell mail-card" width="100%" role="presentation" border="0" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:640px;table-layout:fixed;background:#ffffff;border:1px solid #dbe4ed;color:#40566b;overflow-wrap:anywhere;word-break:break-word">
+ <tr><td class="e36-header" bgcolor="#ffffff" style="padding:18px 38px;border-bottom:1px solid #dbe4ed;background:#ffffff">
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
    <td><img class="e36-logo" src="https://e36united.cz/united-logo-blue-silver-transparent.png" alt="" width="52" style="display:inline-block;width:52px;height:auto;border:0;vertical-align:middle">
-    <span style="color:#fff;font:800 15px/1 Arial,sans-serif;letter-spacing:1.7px;vertical-align:middle">E36 UNITED</span></td>
-   <td align="right" style="color:#69b5ff;font:700 10px/1.3 Arial,sans-serif;letter-spacing:1.4px">UNITED MAIL</td>
+    <span style="color:#102035;font:800 15px/1 Arial,sans-serif;letter-spacing:1.7px;vertical-align:middle">E36 UNITED</span></td>
+   <td align="right" style="color:#055faa;font:700 10px/1.3 Arial,sans-serif;letter-spacing:1.4px">UNITED MAIL</td>
   </tr></table>
  </td></tr>
  ${community?' <tr><td style="font-size:0;line-height:0"><img src="https://e36united.cz/assets/images/mailing/united-cars.jpg" alt="" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0"></td></tr>':''}
  <tr><td class="e36-pad" style="padding:26px 38px 28px">
   ${caption(area+(reference?' #'+reference:''))}
-  <h1 style="margin:9px 0 11px;color:#fff;font:800 39px/1.06 Arial,sans-serif;letter-spacing:-1.6px">${escapeMail(title)}</h1>
-  ${meeting?`<p style="margin:0 0 12px;color:#b5dbff;font:700 15px/1.5 Arial,sans-serif">${meeting}</p>`:''}
-  <p style="margin:0 0 18px;color:#c8d0d9;font:400 16px/1.55 Arial,sans-serif">${escapeMail(intro)}</p>
+  <h1 style="margin:9px 0 11px;color:#102035;font:800 39px/1.06 Arial,sans-serif;letter-spacing:-1.6px">${escapeMail(title)}</h1>
+  ${meeting?`<p style="margin:0 0 12px;color:#154f80;font:700 15px/1.5 Arial,sans-serif">${meeting}</p>`:''}
+  <p style="margin:0 0 18px;color:#40566b;font:400 16px/1.55 Arial,sans-serif">${escapeMail(intro)}</p>
   ${comment?`<div style="padding-bottom:18px">${card(caption('United tým')+'<div style="padding-top:6px">'+escapeMail(comment).replace(/\r?\n/g,'<br>')+'</div>')}</div>`:''}
   ${summary}
   ${payment.length?`<table ${table}>${payment.map(row).join('')}</table>`:''}
-  <p style="margin:14px 0 0;color:#e8f2fc;font:400 15px/1.5 Arial,sans-serif">${escapeMail(next)}</p>
+  <p style="margin:14px 0 0;color:#213950;font:400 15px/1.5 Arial,sans-serif">${escapeMail(next)}</p>
   ${mainAction}
   ${section('Tvůj pobyt',stay)}
   ${section('Rozpis ceny',cost)}
-  ${community?`<div style="padding-top:26px">${card('<strong style="color:#fff;font-size:17px">Už jsi byl na United?</strong><br>'+link(portalLink('club'),'Doplň si historii')+' a sbírej body na slevu na merch. Nebo se '+link(portalLink('photos'),'poděl o fotky')+' ze srazu.')}</div>`:''}
+  ${community?`<div style="padding-top:26px">${card('<strong style="color:#102035;font-size:17px">Už jsi byl na United?</strong><br>'+link(portalLink('club'),'Doplň si historii')+' a sbírej body na slevu na merch. Nebo se '+link(portalLink('photos'),'poděl o fotky')+' ze srazu.')}</div>`:''}
  </td></tr>
- <tr><td class="e36-footer" bgcolor="#070a0e" style="padding:24px 38px;border-top:1px solid #26313d;background:#070a0e;color:#a6b4c3;font:400 12px/1.65 Arial,sans-serif">
-  <strong style="display:block;margin-bottom:5px;color:#c7d4df;letter-spacing:.6px">E36 UNITED · STAY UNITED.</strong>
+ <tr><td class="e36-footer" bgcolor="#f5f8fb" style="padding:24px 38px;border-top:1px solid #dbe4ed;background:#f5f8fb;color:#526679;font:400 12px/1.65 Arial,sans-serif">
+  <strong style="display:block;margin-bottom:5px;color:#15334d;letter-spacing:.6px">E36 UNITED · STAY UNITED.</strong>
   ${contacts.length?contacts.map(([label,content])=>label==='Telefon'&&/^\+420 [0-9]{3} [0-9]{3} [0-9]{3}$/.test(content)?link('tel:'+content.replaceAll(' ',''),content):escapeMail(content)).join(' · ')+'<br>':''}
   ${link('mailto:info@e36united.cz','info@e36united.cz')}${action?' · '+link('https://e36united.cz/','e36united.cz'):''}
   <p style="margin:10px 0 0">${escapeMail(reason)}</p>

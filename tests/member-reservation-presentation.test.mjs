@@ -27,3 +27,21 @@ test('saved preliminary plan is not a confirmed attendance or an outstanding pay
 });
 test('unavailable optional Planner cannot replace an existing reservation state',()=>{assert.equal(present({status:'approved'},{error:true}).tone,'confirmed')});
 test('missing event title never invents a next event for a historical reservation',()=>{const r=normalizeReservation({id:'existing',eventYear:2026,status:'approved',payment:{amountDueCzk:500}});assert.equal(r.title,'E36 United');assert.equal(r.year,2026);assert.equal(r.payment.amountDueCzk,500)});
+
+test('closed bookings and decided changes never inherit old pending flags',()=>{
+  for(const status of ['cancelled','rejected'])for(const type of ['change','cancellation']){
+    const raw={status,request:{type,status:'pending'},changePending:true,cancellationPending:true};
+    const normalized=normalizeReservation(raw);
+    assert.equal(normalized.request,null);
+    assert.equal(normalized.changePending,false);
+    assert.equal(normalized.cancellationPending,false);
+    assert.doesNotMatch(present(raw).label,/čeká/i);
+  }
+  const resubmitted=normalizeReservation({status:'pending',request:null,changePending:true});
+  assert.equal(resubmitted.changePending,false);
+  assert.equal(present(resubmitted).label,'Čeká na tým');
+  const r=normalizeReservation({status:'approved',request:{type:'change',status:'rejected'},changePending:true,payment:{status:'paid'}});
+  assert.equal(present(r).payment,'Zaplaceno');
+  assert.equal(r.changePending,false);
+  assert.equal(r.request.status,'rejected');
+});

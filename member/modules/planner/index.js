@@ -1,18 +1,18 @@
 import {admissionInfoMarkup,memberAdmissionMarkup} from '../../admission-info.js?v=20261224-entry4';
 import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
 import {mealLabel,openMealDialog} from './meals.js?v=20261225-check1';
-import {contactMarkup,campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
-import { selectPrimaryCar } from '../../../member-portal-state.js?v=20261221-united1';
+import {campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
+import { selectPrimaryCar } from '../../../member-portal-state.js?v=20261225-flow1';
 import { resolveStay } from '../../../event-stay.js';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../../accommodation-visual.js?v=20260928-flow1';
 import { accommodationGalleryCue, accommodationPhotos, bindAccommodationGalleryTrigger } from '../../../accommodation-gallery.js?v=20260912-reservation-detail-ux-r1';
 import { MAX_RESERVATION_CREW, newerPlannerDraft, validatePlannerDraft, plannerBaseKey } from '../../../planner-state.js?v=20261125-stay1';
 import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
-import { createReservationPayments, formatCzk } from './payments.js?v=20261225-bill1';
-import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261125-stay1';
+import { createReservationPayments, formatCzk } from './payments.js?v=20261225-flow1';
+import { normalizeAccommodationOption, normalizeReservation } from './reservation.js?v=20261225-flow1';
 import { isAuthorizationFailure } from '../../refresh.js?v=20260907-feedback';
 import { createMemberPlannerExperience } from './weekend-layout.js?v=20261218-car1';
-import { reservationPaymentAction, reservationStatusPresentation } from '../../reservation-status.js?v=20261031-pixel1';
+import { reservationPaymentAction, reservationStatusPresentation } from '../../reservation-status.js?v=20261225-flow1';
 
 const plannerHandoffPrefix='e36UnitedPlannerHandoff:v1:';
 
@@ -615,7 +615,7 @@ export function createMemberPlanner({
   function reservationDescription(reservation){
     if(!reservation)return reservationState.message||(reservationState.registrationOpen?'':'');
     if(reservation.status==='rejected'||reservation.status==='cancelled')return '';
-    if(reservation.cancellationPending)return 'Žádost o zrušení čeká na schválení. Do rozhodnutí zůstává registrace platná.';
+    if(reservation.cancellationPending)return reservation.status==='approved'?'Do rozhodnutí zůstává původní rezervace platná.':'Registrace zatím není potvrzená.';
     return {pending:reservation.changePending?'Změna registrace čeká na schválení. Do té doby nic nedoplácej.':'Registraci kontroluje United tým.',approved:reservation.changePending?'Změna registrace čeká na schválení. Do té doby nic nedoplácej.':''}[reservation.status]||'';
   }
   function renderReservationCarPhoto(reservation){
@@ -663,7 +663,7 @@ export function createMemberPlanner({
   function requestValue(value){return value==null||value===''?'—':String(value)}
   function renderReservationRequest(reservation){
     const request=reservation?.request,status=$('[data-reservation-request-status]'),memberComment=$('[data-reservation-member-comment]'),actions=$('[data-reservation-member-actions]'),cancelPanel=$('[data-cancel-request]');
-    const pending=request?.status==='pending';
+    const pending=reservation?.changePending||reservation?.cancellationPending;
     const acknowledgeable=request?.type==='change'&&['approved','rejected'].includes(request?.status),acknowledged=acknowledgeable&&!!request.memberAcknowledgedAt,visible=!!request&&!acknowledged;
     const generalNote=reservation?.memberComment?.trim()||'';
     const teamNote=request?.adminComment?.trim()||'';
@@ -682,7 +682,7 @@ export function createMemberPlanner({
         status.innerHTML=`
           <span class="member-kicker">${label}</span>
           <strong>${title}</strong>
-          ${rejected&&!cancellation?'<p>Původní schválená registrace zůstává beze změny.</p>':''}
+          ${rejected&&reservation.status==='approved'?'<p>Původní schválená registrace zůstává beze změny.</p>':''}
           ${proposed&&!cancellation?`<dl>
             <div><dt>Pobyt</dt><dd>${esc(requestValue([stay,crew].filter(Boolean).join(' · ')))}</dd></div>
             <div><dt>Ubytování</dt><dd>${esc(requestValue(proposed.accommodationSnapshot?.optionName||proposed.accommodation))}</dd></div>
@@ -700,7 +700,7 @@ export function createMemberPlanner({
       memberComment.innerHTML=memberComment.hidden?'':`<span class="member-kicker">ZPRÁVA OD UNITED TÝMU</span><p>${esc(generalNote)}</p>`;
     }
     if(actions){actions.hidden=approvedChangeMode||!reservation||!['pending','approved'].includes(reservation.status)||pending;actions.querySelector('[data-request-change]').hidden=reservation?.status!=='approved'}
-    if(cancelPanel&&pending)cancelPanel.hidden=true;
+    if(cancelPanel&&(pending||actions?.hidden))cancelPanel.hidden=true;
   }
   async function acknowledgeChangeDecision(){
     const data=getData(),request=data.reservation?.request,button=$('[data-reservation-request-acknowledge]');
@@ -749,10 +749,9 @@ export function createMemberPlanner({
     const data=getData(),r=data.reservation,miniStatus=$('[data-reservation-status]'),year=$('[data-res-year]'),title=$('[data-res-title]'),car=$('[data-res-car]'),mailState=$('[data-reservation-mail-state]');
     const services=$('[data-booked-services]');
     if(services){
-      const pending=r?.status==='pending';
-      services.innerHTML=r?.eventId!=='united-2027'?'':(pending?'':contactMarkup())
-        +(r.sleep==='Stan'&&!r.accommodationSnapshot?'<p>Místo pro stan si domluvíš a zaplatíš přímo v kempu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>':'')
-        +(!pending&&r.accommodationSnapshot?'<p data-unit-allocation>'+allocationLabel(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.unitCount)+'</p>':'')+(r.accommodationSnapshot?.kind==='tent'?'<p>'+campCharge(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.nights)+'</p>':'')
+      services.innerHTML=r?.eventId!=='united-2027'?'':
+        (r.sleep==='Stan'&&!r.accommodationSnapshot?'<p>Místo pro stan si domluvíš a zaplatíš přímo v kempu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>':'')
+        +(r.accommodationSnapshot?.kind==='tent'?'<p>'+campCharge(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.nights)+'</p>':'')
         +(r.mealItems||[]).map(i=>`<p>${esc(i.day)} · ${esc(mealLabels[i.kind])} · ${numericValue(i.quantity)} × ${formatCzk(i.price)}</p>`).join('')
         +(mealLabel(r)?`<button type="button" data-member-meals="${esc(r.id)}">${mealLabel(r)}</button>`:'');
       services.hidden=!services.childElementCount;
@@ -773,7 +772,7 @@ export function createMemberPlanner({
       admissionSlot.innerHTML=admissionStrip;
     }
     renderActionCenter({reservation:r,registrationOpen,admissionStrip,plan:preliminary?.status==='active'?preliminary:null,planEnabled:preliminaryEnabled,plannerWaiting:isPlannerWaitingState(),plannerDraft:Boolean(draftApplicable(editorDraft)||activePlannerHandoff||legacyPlannerDraftApplied),plannerUnavailable:plannerDraftSyncState==='error',event,plannerEventYear:activePlannerHandoff?.eventYear});renderSavedReservationPrice(r);reservationPayments.renderReservationPayment(r);
-    const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r;paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
+    const paymentLink=$('[data-reservation-payment-link]');if(paymentLink){paymentLink.hidden=!r||r.cancellationPending||r.changePending||(['rejected','cancelled'].includes(r.status)&&!r.amountPaidCzk);paymentLink.textContent=reservationPaymentAction(r,formatCzk)}renderReservationFormCopy(r);renderReservationRequest(r);renderReservationCarChoice(r);renderPlannerHandoff();
     if(!r){
       const open=reservationState.registrationOpen,waiting=isPlannerWaitingState(),eventYear=reservationState.event?.year||waiting&&activePlannerHandoff.eventYear||'NEXT';
       const activePlan=preliminary?.status==='active',eventName=eventDisplayName();setReservationCardStatus(activePlan?'preliminary':null);
@@ -794,8 +793,16 @@ export function createMemberPlanner({
     const statusText=reservationStatusNames[r.status]||r.status||'Čeká na schválení';
     if(reservationForm&&!approvedChangeMode)prefillApprovedReservation(r);
     if(miniStatus)miniStatus.textContent=statusText;if(year)year.textContent=r.year||'NEXT';if(title)title.textContent=r.title||'United registrace';if(car)car.textContent=r.carSnapshot?`${r.carSnapshot.nickname||r.carSnapshot.model} · ${r.carSnapshot.body}`:'Auto zatím není vybrané';
-    $('[data-reservation-state-symbol]').textContent=reservationStatusSymbols[r.status]||'·';$('[data-reservation-state-label]').textContent=r.cancellationPending?'ZRUŠENÍ ČEKÁ NA SCHVÁLENÍ':r.changePending?'ZMĚNA ČEKÁ NA SCHVÁLENÍ':reservationStatusLoudNames[r.status]||String(r.status||'AKTUÁLNÍ').toUpperCase();$('[data-reservation-year]').textContent=r.year||'NEXT';$('[data-reservation-title]').textContent=r.title||'E36 United';
-    const description=reservationDescription(r);$('[data-reservation-description]').textContent=description;
+    $('[data-reservation-state-symbol]').textContent=(r.cancellationPending||r.changePending)?'◷':reservationStatusSymbols[r.status]||'·';$('[data-reservation-state-label]').textContent=r.cancellationPending?'ZRUŠENÍ ČEKÁ NA SCHVÁLENÍ':r.changePending?'ZMĚNA ČEKÁ NA SCHVÁLENÍ':reservationStatusLoudNames[r.status]||String(r.status||'AKTUÁLNÍ').toUpperCase();$('[data-reservation-year]').textContent=r.year||'NEXT';$('[data-reservation-title]').textContent=r.title||'E36 United';
+    const description=$('[data-reservation-description]');
+    description.textContent=reservationDescription(r);
+    if(['rejected','cancelled'].includes(r.status)){
+      const contact=document.createElement('a');
+      contact.href='mailto:united@e36united.cz';
+      contact.textContent='Kontaktuj tým United';
+      contact.style.cssText='font-weight:700;text-decoration:underline;text-underline-offset:3px';
+      description.append(r.payment?.amountPaidCzk>0?'K evidované platbě se nám ozvi. ':'Máš otázku? ',contact);
+    }
     const sleep=r.arrival==='Jen na otočku'?'Bez ubytování':r.sleep,stay=staySummaryParts(r);
     const snapshot=r.accommodationSnapshot,camping=ownTent(sleep)&&!snapshot;
     const accommodationPrimary=camping?'Stan':snapshot?peopleText(snapshot.peopleCount):sleep==='Bez ubytování'?'Bez ubytování':peopleText(r.accommodationUnits),accommodationSecondary=camping?'Platba na místě v kempu':snapshot?`${snapshot.unitCount}× ${snapshot.optionName}`:sleep==='Bez ubytování'?'':sleep||'—';
@@ -803,7 +810,7 @@ export function createMemberPlanner({
     if(reservationCarChoiceRoot&&!reservationCarChoiceRoot.hidden)summary.firstElementChild.append(reservationCarChoiceRoot);
     else summary.firstElementChild.innerHTML=registrationCarAction(r.carSnapshot,{booked:true,editable:false});
     renderReservationCarPhoto(r);
-    if(mailState){mailState.classList.toggle('is-confirmed',r.status==='approved');mailState.querySelector('span').textContent=description}
+    if(mailState){mailState.classList.toggle('is-confirmed',r.status==='approved');mailState.querySelector('span').textContent=reservationDescription(r)}
   }
 
   async function submitReservation(event){
@@ -937,6 +944,33 @@ export function createMemberPlanner({
     toast(reservationState.registrationOpen?'Auto je uložené. Dokonči registraci.':'Auto je uložené. Dokonči předběžnou registraci.');
   }
 
+  // The team may have made a decision in another tab. Never rehydrate an open editor.
+  let checkingDecision=false;
+  async function checkDecision(){
+    const before=getData().reservation,user=getCurrentUser();
+    const untouched=()=>user&&getCurrentUser()===user&&before===getData().reservation&&
+      !plannerModalMode&&!reservationCarSaving&&!editingCarFor&&!draftApplicable(editorDraft)&&
+      !document.querySelector('dialog[open], [data-cancel-request]:not([hidden]), [data-reservation-form] [aria-busy=true]');
+    if(checkingDecision||document.hidden||!before?.id||!untouched()||
+      !(before.status==='pending'||before.changePending||before.cancellationPending))return;
+    checkingDecision=true;
+    try{
+      const payload=await apiRequest('/api/reservations/current?reservation='+encodeURIComponent(before.id));
+      const next=normalizeReservation(payload?.reservation);
+      if(!untouched()||next?.id!==before.id||next.eventId!==before.eventId)return;
+      if(next.status===before.status&&next.request?.id===before.request?.id&&next.request?.status===before.request?.status&&
+        next.changePending===before.changePending&&next.cancellationPending===before.cancellationPending)return;
+      reservationState={...reservationState,registrationOpen:payload.registrationOpen===true,
+        accommodationOptions:Array.isArray(payload.accommodationOptions)?payload.accommodationOptions.map(normalizeAccommodationOption):reservationState.accommodationOptions};
+      setReservation(next);
+      setReservationFormStatus();
+      renderReservation();
+      onReservationSaved();
+    }catch(error){
+      if(untouched())toast('Stav rezervace se nepodařilo obnovit. Zkus to znovu.');
+    }finally{checkingDecision=false}
+  }
+
   function bind(){
     if(bound)return;bound=true;
     $('[data-preliminary-cancel]')?.addEventListener('click',cancelPreliminary);
@@ -990,6 +1024,11 @@ export function createMemberPlanner({
     reservationForm?.addEventListener('input',rememberEditorDraft);
     reservationForm?.addEventListener('change',rememberEditorDraft);
     window.addEventListener('pagehide',()=>void flushEditorDraft());
+    document.addEventListener('visibilitychange',checkDecision);
+    window.addEventListener('pageshow',event=>{if(event.persisted)void checkDecision()});
+    window.addEventListener('member:sectionchange',event=>{
+      if(event.detail.previousSection&&['overview','reservation','payments'].includes(event.detail.section))void checkDecision();
+    });
     reservationForm?.addEventListener('submit',submitReservation);
   }
 

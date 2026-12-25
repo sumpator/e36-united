@@ -69,7 +69,7 @@ import {
   reservationPayment,
 } from "./domains/reservations/payments.js";
 import { calculateAccommodationPricing } from "./domains/reservations/pricing.js";
-import { acknowledgeReservationRequest, reviewReservationRequest, submitReservationRequest, updateReservationCar } from "./domains/reservations/requests.js";
+import { closeSupersededRequest, acknowledgeReservationRequest, reviewReservationRequest, submitReservationRequest, updateReservationCar } from "./domains/reservations/requests.js";
 import { cors } from "./http/cors.js";
 import { readJsonObject } from "./http/request.js";
 import { json } from "./http/responses.js";
@@ -504,6 +504,9 @@ async function patchAdminReservation(request, env, auth, reservationId, origin) 
 
   const results = await env.DB.batch([
     updateReservation,
+    ...(changesStatus && reservation.status!==status &&
+      (['rejected','cancelled'].includes(status)||['rejected','cancelled'].includes(reservation.status)||status==='pending')
+      ?await closeSupersededRequest(env,reservationId,status,auth.uid,writeToken):[]),
     env.DB.prepare(`INSERT INTO reservation_member_comments(reservation_id,member_comment,updated_at,updated_by)
       SELECT ?,?,?,? FROM reservations WHERE id=? AND updated_at=?
         AND (?<>'' OR EXISTS(SELECT 1 FROM reservation_member_comments WHERE reservation_id=?))

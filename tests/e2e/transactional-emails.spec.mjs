@@ -30,6 +30,28 @@ for(const width of [1440,390])test(`transactional Mailing history, safe failure 
   const panel=page.locator('[data-mailing-area=transactional]');await expect(panel.locator('[data-transactional-list]')).toContainText('member@example.invalid');
   await expect(panel.locator('[data-transactional-transport]')).toContainText('Odesílání je vypnuté — dosud neaktivováno');
   await panel.locator('[data-transactional-transport]').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('transport-off.png'),animations:'disabled'});
+  for(const mode of ['light','dark']){
+    await page.evaluate(value=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:value})),mode);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',mode);
+    await panel.locator('[data-tx-view=templates]').click();
+    await panel.locator('[data-tx-group=event]').click();
+    const search=panel.locator('[data-tx-search]');
+    await search.fill('zmena rezervace je schvalena');
+    await expect(panel.locator('[data-transactional-template]')).toHaveCount(1);
+    await panel.locator('[data-transactional-template=request_approved]').click();
+    await expect(panel.frameLocator('[data-transactional-preview]').locator('.e36-shell')).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await panel.locator('[data-tx-close]').click();
+    await expect(panel.locator('[data-transactional-preview]')).toBeHidden();
+    await search.clear();await panel.locator('[data-tx-group=""]').click();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:info.outputPath('templates-'+mode+'.png'),animations:'disabled'});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+    await panel.locator('[data-tx-view=settings]').click();
+    await expect(panel.locator('[data-transactional-control]')).toBeVisible();
+    await panel.locator('[data-tx-view=history]').click();
+    await expect(panel.locator('[data-transactional-control]')).toBeHidden();
+  }
+  expect(c.r.db.prepare('SELECT enabled FROM transactional_email_control').get().enabled).toBe(0);
   c.r.db.exec('UPDATE transactional_email_control SET enabled=1 WHERE id=1');
   await patchAdminReservationPayment(req({amountPaidCzk:400}),c.r.env,{uid:'a'},'r',origin);
   const row=c.r.db.prepare("SELECT * FROM email_outbox WHERE template_key='reservation_payment' ORDER BY rowid DESC").get();
@@ -38,6 +60,11 @@ for(const width of [1440,390])test(`transactional Mailing history, safe failure 
   await expect(panel.locator('[data-transactional-transport]')).toContainText('Odesílání je zapnuté');
   if(width===390)await panel.locator('.admin-mobile-filters>summary').click();
   await panel.locator('[name=status]').selectOption('failed');await panel.getByRole('button',{name:'Filtrovat historii'}).click();await expect(panel.locator('[data-transactional-list] article')).toHaveCount(1);
+  await panel.locator('[data-tx-status=failed]').click();
+  await expect(panel.locator('[data-tx-status=failed]')).toHaveAttribute('aria-pressed','false');
+  await panel.locator('[data-tx-status=failed]').click();
+  await expect(panel.locator('[data-tx-status=failed]')).toHaveAttribute('aria-pressed','true');
+  await expect(panel.locator('[data-transactional-list] article')).toHaveCount(1);
   await panel.getByRole('button',{name:'Detail zprávy',exact:true}).click();await expect(panel.locator('[data-transactional-detail] [role=alert]')).toContainText('Poskytovatel zprávu odmítl');
   await expect(panel.frameLocator('[data-transactional-preview]').getByRole('heading',{level:1})).toHaveText('Platbu jsme zaevidovali');
   await panel.locator('[data-transactional-detail]').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('mailing-failure.png'),animations:'disabled'});
@@ -62,7 +89,7 @@ for(const width of [1440,390,320])for(const theme of ['light','dark'])test(`tran
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   if(kind.endsWith('_approved')){
     await expect(page.locator('.e36-header')).toContainText('UNITED MAIL');
-    await expect(page.locator('.e36-shell')).toHaveCSS('background-color','rgb(9, 13, 18)');
+    await expect(page.locator('.e36-shell')).toHaveCSS('background-color','rgb(255, 255, 255)');
     await expect(page.locator('img[src$="/united-cars.jpg"]')).toBeVisible();
     await expect(page.locator('.e36-amount')).toHaveCount(3);
     await expect(page.locator('.e36-amount div:last-child')).toHaveText(['1 951 Kč','690 Kč','1 261 Kč']);

@@ -6,7 +6,32 @@ import {transactionalReady,transactionalContent,safeEmailError,transactionalTran
 
 export const EMAIL_STATUS_LABELS={skipped:'Vynecháno před první aktivací',queued:'Čeká ve frontě',sending:'Zpracovává se',sent:'Přijato SMTP2GO',delivered:'Doručeno',failed:'Jednoznačné selhání',uncertain:'Výsledek je nejasný — nejprve ověř poskytovatele',superseded:'Nahrazeno aktuálním stavem',blocked:'Zablokovaná adresa'};
 const errorLabels={before_initial_activation:'Událost vznikla před první aktivací. Automaticky se neodešle; případné nové odeslání vyžaduje výslovnou kontrolu aktuálnosti.',provider_rejected:'Poskytovatel zprávu odmítl.',provider_invalid_key:'Poskytovatel odmítl přístup odesílatele.',provider_rate_limit:'Poskytovatel zprávu nepřijal kvůli limitu.',provider_timeout:'Poskytovatel včas nepotvrdil výsledek. Před opakováním jej ověř.',provider_unavailable:'Nepodařilo se potvrdit výsledek u poskytovatele.',provider_malformed:'Odpověď poskytovatele nebyla jednoznačná.',provider_batch_ambiguous:'Poskytovatel nepotvrdil všechny zprávy jednoznačně.',suppressed_address:'Adresa je zablokovaná kvůli doručitelnosti nebo výslovnému zákazu.',content_unavailable:'Související obsah už není aktuální nebo dostupný.',hard_bounce:'Zprávu nelze na adresu doručit.',soft_bounce:'Doručení bylo dočasně odmítnuto.',blocked:'Poskytovatel oznámil stížnost nebo blokaci.',rejected:'Zpráva byla odmítnuta.'};
-const triggers={account_created:'Jen při založení účtu s již ověřeným e-mailem.',preliminary_saved:'První výslovné uložení předběžného plánu; ne průběžné změny Planneru.',reservation_submitted:'Vložení skutečné rezervace nebo její opětovné odeslání do pending.',reservation_approved:'Skutečný přechod rezervace do approved.',reservation_rejected:'Skutečný přechod rezervace do rejected; pouze veřejný komentář.',reservation_cancelled:'Dokončené zrušení rezervace, přímo nebo schválením žádosti.',reservation_changed:'Potvrzená změna ceny schválené rezervace nebo změna platebních údajů ročníku u nezaplacené schválené rezervace.',reservation_payment:'Skutečná změna souhrnu přijatých plateb z platného platebního handleru/ledgeru.',request_change:'Uložení nové žádosti o změnu.',request_cancellation:'Uložení nové žádosti o zrušení.',request_approved:'Schválení žádosti o změnu, nikoli pouhé přijetí.',request_rejected:'Zamítnutí žádosti, s veřejným vyjádřením.',merch_confirmation:'Atomické vytvoření nové objednávky a jejího outbox intentu.',merch_payment:'Nová úhrada nebo auditovaná oprava skutečné úhrady.',merch_ready:'Potvrzený přechod objednávky do ready.',merch_sent:'Potvrzený přechod objednávky do sent.',merch_completed:'Potvrzený přechod objednávky do completed; nikoli automatický doklad doručení dopravcem.',merch_cancel_request:'Přijetí žádosti o zrušení již částečně/plně placené objednávky.',merch_cancelled:'Skutečný přechod objednávky do cancelled.',merch_withdraw:'Přijetí požadavku na odstoupení.',merch_complaint:'Přijetí reklamace.',merch_refund:'Zápis evidované refundace, ne žádost o ni.',merch_resolved:'Výslovné vyřízení konkrétního zákaznického požadavku.',arrival_invitation:'Potvrzený příjezd hosta s adresou a bezpečnou jednorázovou pozvánkou.'};
+const triggers={
+ account_created:'Po založení účtu s ověřeným e-mailem.',
+ preliminary_saved:'Při prvním uložení předběžného plánu.',
+ reservation_submitted:'Po odeslání nové nebo upravené registrace ke schválení.',
+ reservation_approved:'Po schválení rezervace.',
+ reservation_rejected:'Po zamítnutí rezervace. Obsahuje jen veřejnou zprávu týmu.',
+ reservation_cancelled:'Po zrušení rezervace týmem nebo schválení žádosti o zrušení.',
+ reservation_changed:'Při změně ceny nebo platebních údajů schválené rezervace s nedoplatkem.',
+ reservation_payment:'Po zaevidování platby nebo opravě uhrazené částky.',
+ request_change:'Po přijetí žádosti o změnu rezervace.',
+ request_cancellation:'Po přijetí žádosti o zrušení rezervace.',
+ request_approved:'Po schválení změny rezervace.',
+ request_rejected:'Po zamítnutí žádosti o změnu nebo zrušení.',
+ merch_confirmation:'Po vytvoření objednávky.',
+ merch_payment:'Po zaevidování nebo opravě úhrady.',
+ merch_ready:'Když je objednávka připravená k převzetí.',
+ merch_sent:'Po odeslání objednávky.',
+ merch_completed:'Po uzavření objednávky. Doručení potvrzuje dopravce.',
+ merch_cancel_request:'Po žádosti o zrušení částečně či plně zaplacené objednávky.',
+ merch_cancelled:'Po zrušení objednávky.',
+ merch_withdraw:'Po přijetí žádosti o odstoupení.',
+ merch_complaint:'Po přijetí reklamace.',
+ merch_refund:'Po zaevidování vratky.',
+ merch_resolved:'Po vyřízení požadavku zákazníka.',
+ arrival_invitation:'Po potvrzení příjezdu hosta s e-mailem a jednorázovou pozvánkou.',
+};
 export function transactionalExample(kind){
  const merch=kind.startsWith('merch'),items=merch?Array.from({length:kind==='merch_confirmation'?6:1},(_,i)=>({name:i?'Tričko s dlouhým názvem kolekce E36 UNITED — zkušební rekapitulace':'Not Fast, Not Furious',color:'Tmavě šedá',size:'XL',quantity:1,unitPriceMinor:69000,imageUrl:'https://e36united.cz/assets/images/merch/not-fast-not-furious-dark-grey-card.webp'})):[];
  const total=merch?items.reduce((sum,item)=>sum+item.unitPriceMinor*item.quantity,0)/100:1380,paid=kind==='merch_confirmation'?0:merch?690:690;
@@ -42,7 +67,7 @@ export async function routeTransactionalEmails({request,env,url,auth,origin}){
  const base='/api/admin/mailing/transactional';if(!url.pathname.startsWith(base))return null;
  if(!await requireAdmin(env,auth))return reply({error:'admin_forbidden'},403,origin);
  if(!await transactionalReady(env))return reply({error:'transactional_migration_required',message:'Provozní e-maily vyžadují připravenou migraci.'},503,origin);
- if(url.pathname===base+'/templates'&&request.method==='GET')return reply({templates:Object.entries(TRANSACTIONAL_TYPES).map(([kind,[area,title]])=>({kind,area:areaFor(kind),title,available:!['verify_email','reset_password'].includes(kind),trigger:triggers[kind]||'Dosavadní Firebase tok; vlastní grafika čeká na privilegované generování akčních odkazů.'}))},200,origin);
+ if(url.pathname===base+'/templates'&&request.method==='GET')return reply({templates:Object.entries(TRANSACTIONAL_TYPES).map(([kind,[area,title]])=>({kind,area:areaFor(kind),title,available:!['verify_email','reset_password'].includes(kind),trigger:triggers[kind]||'Tento e-mail spravuje Firebase.'}))},200,origin);
  if(url.pathname===base+'/control'&&request.method==='POST'){
   let body;try{body=await readMailingBody(request,4096)}catch{return reply({error:'invalid_request'},400,origin)}
   const control=await transactionalTransportState(env),reason=String(body.reason||'').trim();

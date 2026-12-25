@@ -1,3 +1,4 @@
+import {transactionalContent} from '../worker/domains/mailing/transactional.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -234,4 +235,85 @@ test('acknowledgement migration is canonical, additive and leaves existing reque
   assert.ok(schema.includes(migration));const db=new DatabaseSync(':memory:');db.exec(schema.split('-- Member acknowledgement is request-specific and server-persisted.')[0]+'COMMIT;');
   db.exec("INSERT INTO members(id,member_code,email,name) VALUES('m','EU-1','m@example.invalid','Member'); INSERT INTO events(id,year,title,is_current) VALUES('e',2026,'United',1); INSERT INTO reservations(id,member_id,event_id,status,amount_due_czk,amount_paid_czk) VALUES('r','m','e','approved',1200,200); INSERT INTO reservation_requests(id,reservation_id,member_id,request_type,status,original_json,proposed_json) VALUES('q','r','m','change','approved','{}','{}')");
   db.exec(migration);const row=db.prepare("SELECT id,status,member_acknowledged_at FROM reservation_requests WHERE id='q'").get();assert.deepEqual({...row},{id:'q',status:'approved',member_acknowledged_at:null});assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);assert.throws(()=>db.exec(migration),/duplicate column name/);db.close();
+});
+
+for(const status of ['rejected','cancelled'])for(const type of ['change','cancellation']){
+  test('direct '+status+' supersedes an open '+type+' with one authoritative outcome',async()=>{
+    const r=prepare();
+    try{
+      r.db.exec("UPDATE transactional_email_control SET enabled=1");
+      const item=(await (await submit(r,type==='change'?change:{reservationId:'r',type})).json()).request;
+      const base=await resourceRevision(r.env,'reservation','r');
+      const req=request('/api/admin/reservations/r','PATCH',{status,reviewNote:'interní',memberComment:'Kontaktuj nás.'},{'Idempotency-Key':crypto.randomUUID(),'If-Match':String(base)});
+      const response=await runAdminCommand(req,r.env,{uid:'a'},'reservation','r',origin,env=>patchAdminReservation(req,env,{uid:'a'},'r',origin));
+      assert.equal(response.status,200);
+      const record=r.db.prepare("SELECT * FROM reservation_requests WHERE id=?").get(item.id);
+      assert.equal(record.status,status==='cancelled'&&type==='cancellation'?'approved':'rejected');
+      assert.equal(record.decided_by,'a');
+      const member=(await(await getCurrentReservation(r.env,auth,origin)).json()).reservation;
+      assert.equal(member.status,status);
+      assert.equal(member.changePending,false);
+      assert.equal(member.cancellationPending,false);
+      assert.equal(member.amountPaidCzk,200);
+      assert.equal(member.amountDueCzk,1200);
+      assert.equal(member.memberComment,'Kontaktuj nás.');
+      assert.doesNotMatch(JSON.stringify(member),/interní/);
+      const rows=r.db.prepare("SELECT * FROM email_outbox WHERE reservation_id='r' AND status='queued' AND event_key NOT LIKE 'request-created:%'").all();
+      assert.equal(rows.length,1);
+      assert.equal(rows[0].template_key,'reservation_'+status);
+      assert.equal(rows[0].entity_type,'reservation');
+      const details=await transactionalContent(r.env,rows[0]);
+      assert.equal(details.comment,'Kontaktuj nás.');
+      assert.doesNotMatch(JSON.stringify(details),/interní|Počkej na rozhodnutí/);
+      const old=r.db.prepare("SELECT * FROM email_outbox WHERE event_key=?").get('request-created:'+item.id);
+      assert.equal(await transactionalContent(r.env,old),null);
+      assert.equal((await decide(r,item.id,'approved')).status,409);
+    }finally{r.db.close()}
+  });
+}
+
+test('existing orphan does not create a pending decision in the member portal or the admin queue',async()=>{
+  const r=prepare();
+  try{
+    await submit(r);
+    r.db.exec("UPDATE reservations SET status='rejected' WHERE id='r'");
+    const {reservation}=await (await getCurrentReservation(r.env,auth,origin)).json();
+    assert.equal(reservation.changePending,false);
+    assert.equal(reservation.request,null);
+    const summary=await(await getAdminSummary(r.env,new URL(origin+'/?eventId=e'),origin)).json();
+    assert.equal(summary.attention.reservationApprovals.changes,0);
+    r.db.exec("UPDATE reservations SET status='pending',reviewed_at=CURRENT_TIMESTAMP WHERE id='r'");
+    const next=await(await getCurrentReservation(r.env,auth,origin)).json();
+    assert.equal(next.reservation.changePending,false);
+    assert.equal(next.reservation.request,null);
+  }finally{r.db.close()}
+});
+
+test('the last submitted request wins even when two UUIDs sort in the opposite order in one second',async()=>{
+  const r=prepare();
+  try{
+    r.db.exec(`INSERT INTO reservation_requests(id,reservation_id,member_id,request_type,status,original_json,created_at)
+      VALUES ('z','r','m','change','approved','{}','2026-02-01 10:00:00'),
+             ('a','r','m','change','pending','{}','2026-02-01 10:00:00')`);
+    const {reservation}=await(await getCurrentReservation(r.env,auth,origin)).json();
+    assert.equal(reservation.request.id,'a');
+    assert.equal(reservation.changePending,true);
+  }finally{r.db.close()}
+});
+
+test('rejecting the change first cannot leave a contradictory message once the booking itself is rejected',async()=>{
+  const r=prepare();
+  try{
+    r.db.exec("UPDATE transactional_email_control SET enabled=1");
+    const {request:item}=await(await submit(r)).json();
+    assert.equal((await decide(r,item.id,'rejected')).status,200);
+    const old=r.db.prepare("SELECT * FROM email_outbox WHERE event_key=?").get('request-decision:'+item.id);
+    assert.ok(await transactionalContent(r.env,old));
+    const req=request('/api/admin/reservations/r','PATCH',{status:'rejected'});
+    assert.equal((await patchAdminReservation(req,r.env,{uid:'a'},'r',origin)).status,200);
+    const {reservation}=await(await getCurrentReservation(r.env,auth,origin)).json();
+    assert.equal(reservation.status,'rejected');
+    assert.equal(reservation.request,null);
+    assert.equal(await transactionalContent(r.env,old),null);
+  }finally{r.db.close()}
 });

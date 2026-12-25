@@ -1,3 +1,4 @@
+import { transactionalReady } from '../mailing/transactional.js';
 import {isOwnTent} from './camping.js';
 import {offeredAccommodation} from '../../../accommodation-allocation.js';
 import { resolveStay,storedStay,stayFitsEvent } from '../../../event-stay.js';
@@ -156,23 +157,52 @@ async function updateReservationCar(request,env,auth,reservationId,origin){
   return json({ok:true,carId:car.id,message:'Auto rezervace bylo změněno.'},200,origin);
 }
 
+// D1 runs both statements after the guarded reservation write. Its status trigger
+// defers to the pending request, so retarget only this decision's fresh outbox row.
+export async function closeSupersededRequest(env,id,status,actor,token){
+  const template={rejected:'reservation_rejected',cancelled:'reservation_cancelled',pending:'reservation_submitted',approved:'reservation_approved'}[status];
+  const close=env.DB.prepare(`UPDATE reservation_requests SET
+      status=CASE WHEN request_type='cancellation' AND ?='cancelled' THEN 'approved' ELSE 'rejected' END,
+      decided_at=CURRENT_TIMESTAMP,decided_by=?,updated_at=?
+      WHERE reservation_id=? AND status='pending'
+        AND EXISTS(SELECT 1 FROM reservations WHERE id=? AND status=? AND updated_at=?)`)
+      .bind(status,actor,token,id,id,status,token);
+  if(!await transactionalReady(env))return [close];
+  return [
+    close,
+    env.DB.prepare(`UPDATE email_outbox SET template_key=?,entity_type='reservation',entity_id=reservation_id,subject='Rozhodnutí rezervace'
+      WHERE reservation_id=? AND entity_type='request' AND tx_version=1 AND status='queued'
+      AND event_key IN (SELECT 'request-decision:'||id FROM reservation_requests WHERE reservation_id=? AND updated_at=?)`)
+      .bind(template,id,id,token),
+  ];
+}
+
+function relevantRequest(reservation,item){
+  if(!item)return false;
+  if(item.request_type==='cancellation'&&item.status==='approved')return reservation.status==='cancelled';
+  return reservation.status==='approved'||(reservation.status==='pending'&&item.request_type==='cancellation');
+}
+
 async function attachMemberReservationRequest(env,reservation){
   if(!reservation)return reservation;
   const [requests,comment]=await env.DB.batch([
-    env.DB.prepare('SELECT * FROM reservation_requests WHERE reservation_id=? ORDER BY created_at DESC,id DESC LIMIT 1').bind(reservation.id),
+    env.DB.prepare('SELECT * FROM reservation_requests WHERE reservation_id=? ORDER BY rowid DESC LIMIT 1').bind(reservation.id),
     env.DB.prepare('SELECT member_comment FROM reservation_member_comments WHERE reservation_id=?').bind(reservation.id),
   ]);
-  reservation.member_request=requestView(requests.results?.[0]);reservation.member_comment=comment.results?.[0]?.member_comment||'';return reservation;
+  const latest=requests.results?.[0];
+  reservation.member_request=relevantRequest(reservation,latest)&&(latest.status==='pending'||!reservation.submitted_at||latest.created_at>=reservation.submitted_at)
+    ?requestView(latest):null;
+  reservation.member_comment=comment.results?.[0]?.member_comment||'';return reservation;
 }
 
 async function attachAdminReservationContext(env,reservation){
   if(!reservation)return reservation;
   const [requests,actions,comment]=await env.DB.batch([
-    env.DB.prepare('SELECT * FROM reservation_requests WHERE reservation_id=? ORDER BY created_at DESC,id DESC').bind(reservation.id),
+    env.DB.prepare('SELECT * FROM reservation_requests WHERE reservation_id=? ORDER BY rowid DESC').bind(reservation.id),
     env.DB.prepare("SELECT action_type,old_state_json,new_state_json,note,created_at,admin_member_id FROM admin_actions WHERE entity_type='reservation' AND entity_id=? ORDER BY created_at DESC,id DESC LIMIT 50").bind(reservation.id),
     env.DB.prepare('SELECT member_comment FROM reservation_member_comments WHERE reservation_id=?').bind(reservation.id),
   ]);
-  reservation.admin_requests=(requests.results||[]).map(requestView);
+  reservation.admin_requests=(requests.results||[]).filter(item=>item.status!=='pending'||relevantRequest(reservation,item)).map(requestView);
   const pendingChange=reservation.admin_requests.find(item=>item.status==='pending'&&item.type==='change');
   if(pendingChange){
     const proposed=pendingChange.proposed||{};
@@ -210,7 +240,7 @@ async function reviewReservationRequest(request,env,auth,reservationId,requestId
     FROM reservation_requests rr JOIN reservations r ON r.id=rr.reservation_id JOIN events e ON e.id=r.event_id
     LEFT JOIN reservation_accommodation ra ON ra.reservation_id=r.id WHERE rr.id=? AND rr.reservation_id=? LIMIT 1`).bind(requestId,reservationId).first();
   if(!requestRow)return json({ok:false,error:'reservation_request_not_found',message:'Žádost nebyla nalezena.'},404,origin);
-  if(requestRow.status!=='pending')return json({ok:false,error:'reservation_request_decided',message:'O této žádosti už bylo rozhodnuto.'},409,origin);
+  if(requestRow.status!=='pending'||!relevantRequest({status:requestRow.reservation_status},requestRow))return json({ok:false,error:'reservation_request_decided',message:'O této žádosti už bylo rozhodnuto.'},409,origin);
   const actionId=crypto.randomUUID(),updatedAt=new Date().toISOString();
   if(decision==='rejected'){
     const results=await env.DB.batch([

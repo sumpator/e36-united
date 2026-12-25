@@ -1,3 +1,5 @@
+import {reservationWorkflow} from '../../reservation-status.js?v=20261225-flow1';
+
 export function normalizeAccommodationOption(source){
   return {
     id:String(source?.id||''),eventId:String(source?.eventId||''),name:String(source?.name||''),kind:source?.kind==='apartment'?'apartment':source?.kind==='tent'?'tent':'cabin',
@@ -56,9 +58,7 @@ export function normalizeReservation(source){
     showshine:source.showShine||source.showshine||'Ne',
     note:source.note||'',
     status:source.status||'pending',
-    request:source.request&&typeof source.request==='object'?{...source.request,original:source.request.original||null,proposed:source.request.proposed||null}:null,
-    changePending:source.changePending===true||(source.request?.status==='pending'&&source.request?.type==='change'),
-    cancellationPending:source.cancellationPending===true||(source.request?.status==='pending'&&source.request?.type==='cancellation'),
+    ...reservationWorkflow(source),
     paymentStatus:source.paymentStatus||'unpaid',
     admissionCzk:source.admissionCzk??null,amountDueCzk:Number(source.amountDueCzk||0),
     amountPaidCzk:Number(source.amountPaidCzk||0),

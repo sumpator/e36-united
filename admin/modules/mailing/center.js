@@ -5,7 +5,7 @@ import { $, $$, numeric, toast } from '../../ui.js?v=20260924-merch2';
 import {loadMailingContacts,resetMailingContacts,setMailingContactSelection,getMailingContactSelection,eligibilityReason} from './contacts.js?v=20261222-admin1';
 import { renderMailingCampaigns, campaignPage, initializeMailingCampaigns, loadMailingCampaigns, resetMailingCampaigns } from './drafts.js?v=20261222-mail3';
 import { defaultMailingSegment,openMailingSelection,resetMailingSelection } from './segments.js?v=20261222-admin1';
-import {initializeTransactionalEmails,loadTransactionalEmails,resetTransactionalEmails} from './transactional.js?v=20261102-mailing2';
+import {initializeTransactionalEmails,loadTransactionalEmails,resetTransactionalEmails} from './transactional.js?v=20261225-flow1';
 
 let initialized=false,overviewLoaded=false,overviewPromise=null,lastSegment=defaultMailingSegment;
 
@@ -16,7 +16,18 @@ function renderMailingOverview(payload={}){
   }
   const reasons=$('[data-mailing-overview-reasons]');if(reasons)reasons.textContent=overview.eligible===0?'Nikomu nelze nyní poslat kampaň. '+Object.entries(overview.reasons||{}).map(([key,n])=>eligibilityReason(key)+': '+n).join(' · ')+'. Člen může dobrovolně zvolit odběr v nastavení účtu. Členství samo souhlas nezakládá.':'';
   const transport=$('[data-mailing-overview-transport]');if(transport)transport.textContent='Automatické odesílání: '+(payload.transport?.enabled?'zapnuté':'vypnuté')+' · Čeká: '+numeric(payload.automatic?.queued)+' · Chyby: '+numeric(payload.automatic?.failed)+' · Nejasné: '+numeric(payload.automatic?.uncertain);
-  const recent=$('[data-mailing-recent]');if(recent){recent.replaceChildren();for(const c of payload.recentCampaigns||[]){const p=document.createElement('p');p.textContent=c.internal_name+' · '+({draft:'Koncept',prepared:'Připravená',sent:'Odeslaná',archived:'Archiv'}[c.status]||c.status);recent.append(p)}}
+  const recent=$('[data-mailing-recent]');
+  if(recent){
+    recent.replaceChildren();
+    for(const campaign of payload.recentCampaigns||[]){
+      const row=document.createElement('p'),name=document.createElement('strong'),status=document.createElement('span');
+      name.textContent=campaign.internal_name;
+      status.textContent=({draft:'Koncept',prepared:'Připravená',sent:'Odeslaná',archived:'Archiv'})[campaign.status]||campaign.status;
+      row.append(name,status);
+      recent.append(row);
+    }
+    if(!recent.childElementCount)recent.textContent='Zatím tu nejsou žádné kampaně.';
+  }
 }
 
 async function loadMailingOverview({force=false}={}){
@@ -30,7 +41,7 @@ async function showMailingTab(name){
   const tab=['overview','campaigns','contacts','transactional'].includes(name)?name:'overview';
   $$('[data-mailing-tab]').forEach(button=>{const active=button.dataset.mailingTab===tab;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',String(active))});
   $$('[data-mailing-area]').forEach(area=>area.hidden=area.dataset.mailingArea!==tab);
-  if(tab==='overview')await loadMailingOverview();
+  if(tab==='overview')await loadMailingOverview({force:true});
   if(tab==='contacts')await loadMailingContacts();
   if(tab==='campaigns')await loadMailingCampaigns();
   if(tab==='transactional')await loadTransactionalEmails();

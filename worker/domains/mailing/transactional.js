@@ -63,7 +63,7 @@ export async function transactionalContent(env,row){
    request=await one(env,'SELECT * FROM reservation_requests WHERE id=? AND reservation_id=?',row.entity_id,r.id);
    if(!request||(['request_change','request_cancellation'].includes(kind)&&request.status!=='pending')||(kind==='request_approved'&&request.status!=='approved')||(kind==='request_rejected'&&request.status!=='rejected'))return null;
    const latest=await one(env,'SELECT id FROM reservation_requests WHERE reservation_id=? ORDER BY rowid DESC LIMIT 1',r.id);
-   if(latest?.id!==request.id||kind==='request_rejected'&&r.status==='cancelled'||['request_change','request_cancellation'].includes(kind)&&!['pending','approved'].includes(r.status))return null;
+   if(latest?.id!==request.id||kind!=='reservation_cancelled'&&(!['pending','approved'].includes(r.status)||request.request_type==='change'&&r.status!=='approved'))return null;
   }
   if((kind==='reservation_submitted'&&r.status!=='pending')||(['reservation_approved','request_approved','reservation_changed'].includes(kind)&&r.status!=='approved')||(kind==='reservation_cancelled'&&r.status!=='cancelled')||(kind==='reservation_rejected'&&r.status!=='rejected'))return null;
   const p=reservationPayment(r),actionable=['reservation_approved','request_approved','reservation_changed','reservation_payment'].includes(kind)&&r.status==='approved';

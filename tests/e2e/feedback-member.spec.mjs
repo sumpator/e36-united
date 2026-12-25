@@ -370,3 +370,39 @@ for(const [width,theme,mode] of [[1440,'light','weekend'],[390,'dark','visit'],[
     expect(observations.pageErrors).toEqual([]);
   });
 }
+
+for(const [state,width,theme] of [['rejected',1440,'light'],['cancelled',390,'dark'],['rejected',390,'light'],['rejected',1440,'dark']]){
+  test('closed reservation overrides a stale change '+state+' '+width+' '+theme,async({page},info)=>{
+    const reservation={...paidReservation,eventId:'united-2027',status:state,changePending:true,
+      request:{id:'old',type:'change',status:'pending',proposed:{crew:3,amountDueCzk:4898}},memberComment:'Napiš nám.'};
+    await page.setViewportSize({width,height:920});
+    await page.addInitScript(t=>localStorage.setItem('e36UnitedAppearance',t),theme);
+    const observations=await prepareE2ePage(page,{authenticated:true,reservation,cars:reservationCars});
+    await page.goto('/member.html?section=reservation');
+    await expect(page.locator('[data-reservation-state-label]')).toHaveText(state==='rejected'?'REGISTRACE NEBYLA SCHVÁLENA.':'REGISTRACE BYLA ZRUŠENA.');
+    await expect(page.locator('[data-reservation-request-status]')).toBeHidden();
+    await expect(page.locator('[data-reservation-member-actions]')).toBeHidden();
+    await expect(page.getByRole('link',{name:'Kontaktuj tým United'})).toBeVisible();
+    await expect(page.locator('[data-reservation-member-comment]')).toContainText('Napiš nám.');
+    for(const selector of ['[data-reservation-nav-status]','.reservation-status-card','[data-payments-list]']){
+      await expect(page.locator(selector)).not.toContainText(/čeká|původní schválená|4 898/i);
+    }
+    await expect(page.locator('[data-payments-list] .member-payment-qr')).toHaveCount(0);
+    await page.screenshot({path:info.outputPath('closed-'+theme+'-'+width+'.png')});
+    expectNoUnexpectedClientErrors(observations);
+  });
+}
+
+test('return from admin refreshes a pending change without a reload or a new submission',async({page})=>{
+  const reservation={...paidReservation,request:{id:'pending',type:'change',status:'pending',proposed:{crew:3,amountDueCzk:4898}}};
+  const observations=await prepareE2ePage(page,{authenticated:true,reservation,cars:reservationCars});
+  await page.goto('/member.html?section=reservation');
+  await expect(page.locator('[data-reservation-state-label]')).toHaveText('ZMĚNA ČEKÁ NA SCHVÁLENÍ');
+  reservation.status='rejected';
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('[data-reservation-state-label]')).toHaveText('REGISTRACE NEBYLA SCHVÁLENA.');
+  await expect(page.locator('[data-reservation-request-status]')).toBeHidden();
+  await expect(page.locator('[data-reservation-overview-label]')).toHaveText('REGISTRACE NEBYLA SCHVÁLENA.');
+  expect(observations.reservationWrites).toEqual([]);
+  expectNoUnexpectedClientErrors(observations);
+});

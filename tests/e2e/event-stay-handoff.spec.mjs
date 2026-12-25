@@ -237,7 +237,9 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       const guests=entry.people||2,units=Math.ceil(guests/(entry.hotel?5:4)),distribution=units===2?[3,2]:[guests];
       expect(saved.accommodationSnapshot.unitGuests).toEqual(distribution);
       expect(saved.accommodationSnapshot.unitCount).toBe(units);
-      const allocation=page.locator('[data-booked-services] [data-unit-allocation]');
+      await expect(page.locator('[data-booked-services]')).not.toContainText(/Jednotka |United Classic Cars|IČO|\+420/);
+      await expect(page.locator('[data-reservation-summary] .member-summary-accommodation')).toContainText(units+'×');
+      const allocation=page.locator('[data-payments-list] [data-unit-allocation]');
       await expect(allocation).toContainText('Jednotka 1: '+distribution[0]);
       const row=db.prepare('SELECT people_count,unit_count,total_czk FROM reservation_accommodation WHERE reservation_id=?').get(saved.id);
       expect(row).toMatchObject({people_count:guests,unit_count:units,total_czk:expected-entry.admission});

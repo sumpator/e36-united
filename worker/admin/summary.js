@@ -116,7 +116,7 @@ WITH runtime AS (
   FROM reservations r
   JOIN selected_event e ON e.id=r.event_id
   JOIN members m ON m.id=r.member_id
-  LEFT JOIN reservation_requests pending_request ON pending_request.reservation_id=r.id AND pending_request.status='pending'
+  LEFT JOIN reservation_requests pending_request ON pending_request.reservation_id=r.id AND pending_request.status='pending' AND (r.status='approved' OR (r.status='pending' AND pending_request.request_type='cancellation'))
   WHERE r.status='pending' OR pending_request.id IS NOT NULL
   ORDER BY activity_at DESC,r.id DESC LIMIT 2
 ), history_preview AS (
@@ -147,7 +147,7 @@ SELECT
 FROM reservations r
 JOIN selected_event e ON e.id=r.event_id
 LEFT JOIN reservation_requests pending_request
-  ON pending_request.reservation_id=r.id AND pending_request.status='pending'
+  ON pending_request.reservation_id=r.id AND pending_request.status='pending' AND (r.status='approved' OR (r.status='pending' AND pending_request.request_type='cancellation'))
 `;
 
 export async function getAdminSummary(env, url, origin, now = new Date()) {
