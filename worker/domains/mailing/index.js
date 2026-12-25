@@ -4,7 +4,7 @@ import {uploadMailingImage} from './media.js';
 import { routeMailingDelivery } from './delivery-routes.js';
 import {routeTransactionalEmails} from './transactional-routes.js';
 import { json } from "../../http/responses.js";
-import { filterMailingContacts, loadMailingContacts } from "./contacts.js";
+import { canReviewConsent, filterMailingContacts, loadMailingContacts } from "./contacts.js";
 import { createMailingCampaign, listMailingCampaigns, updateMailingCampaign } from "./campaigns.js";
 import { MailingSegmentDefinitionError, previewMailingSegment } from "./segments.js";
 import {MAILING_FIELDS} from './segment-fields.js';
@@ -96,8 +96,9 @@ async function mailingSegmentPreview(request, env, origin) {
   try {
     const { definition, recipients,excluded=[] } = await previewMailingSegment(env, parsed.body.segment || parsed.body);
     const eligible=recipients.filter(c=>c.eligibility.status==='eligible'),ineligible=recipients.filter(c=>c.eligibility.status!=='eligible'),show=parsed.body.show||'matched',query=String(parsed.body.q||'').slice(0,120),pageSize=25;
-    const list=filterMailingContacts(show==='eligible'?eligible:show==='excluded'?[...excluded.map(c=>({...c,selectionExclusion:true})),...ineligible]:recipients,{query,scope:'all'}),totalPages=Math.max(1,Math.ceil(list.length/pageSize)),page=Math.min(totalPages,pageNumber(parsed.body.page));
-    return json({ok:true,definition,count:recipients.length,summary:{matching:recipients.length,eligible:eligible.length,excluded:excluded.length+ineligible.length,reasons:{...eligibilityReasons(ineligible),...(excluded.length?{selection_exclusion:excluded.length}:{})}},recipients:list.slice((page-1)*pageSize,page*pageSize).map(publicContact),pagination:{page,pageSize,total:list.length,totalPages},truncated:page<totalPages},200,origin);
+    const review=recipients.filter(canReviewConsent);
+    const list=filterMailingContacts(show==='review'?review:show==='eligible'?eligible:show==='excluded'?[...excluded.map(c=>({...c,selectionExclusion:true})),...ineligible]:recipients,{query,scope:'all'}),totalPages=Math.max(1,Math.ceil(list.length/pageSize)),page=Math.min(totalPages,pageNumber(parsed.body.page));
+    return json({ok:true,definition,count:recipients.length,summary:{matching:recipients.length,reviewCount:review.length,eligible:eligible.length,excluded:excluded.length+ineligible.length,reasons:{...eligibilityReasons(ineligible),...(excluded.length?{selection_exclusion:excluded.length}:{})}},recipients:list.slice((page-1)*pageSize,page*pageSize).map(publicContact),pagination:{page,pageSize,total:list.length,totalPages},truncated:page<totalPages},200,origin);
   } catch (error) {
     return errorResponse(error, origin);
   }
@@ -152,7 +153,7 @@ export async function routeAdminMailing({ request, env, url, auth, origin }) {
     }
   }
   const transactional=await routeTransactionalEmails({request,env,url,auth,origin});if(transactional)return transactional;
-  const delivery = await routeMailingDelivery({ request, env, url, origin });
+  const delivery = await routeMailingDelivery({ request, env, url, origin, auth });
   if (delivery) return delivery;
   if (url.pathname === "/api/admin/mailing/overview" && request.method === "GET") return mailingOverview(env, origin);
   if (url.pathname === "/api/admin/mailing/contacts" && request.method === "GET") return mailingContacts(env, url, origin);

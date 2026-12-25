@@ -1,12 +1,12 @@
-import {mountConversation} from './conversation.js?v=20261225-chat1';
+import {mountConversation} from './conversation.js?v=20261225-review1';
 let assistant;
 import {adminState} from '../../state.js?v=20260930-arrivals2';
 import {renderListPagination} from '../../lists.js?v=20261222-admin1';
 import { apiRequest } from '../../api.js?v=20260930-arrivals2';
 import { $, escapeHtml, formatDate, numeric, toast } from '../../ui.js?v=20260924-merch2';
 import { allowMailingLeave, markMailingEditorDirty, activeMailingCampaignId, initializeMailingEditor, markMailingEditorSaved, openMailingEditorDraft, resetMailingEditor } from './editor.js?v=20261102-mailing2';
-import { initializeMailingDelivery, openMailingDelivery, resetMailingDelivery } from './delivery.js?v=20261103-mobile1';
-import {defaultMailingSegment,openMailingSelection,segmentSummary,loadMailingSelectionConfig} from './segments.js?v=20261225-chat1';
+import { initializeMailingDelivery, openMailingDelivery, resetMailingDelivery } from './delivery.js?v=20261225-review1';
+import {defaultMailingSegment,openMailingSelection,segmentSummary,loadMailingSelectionConfig} from './segments.js?v=20261225-review1';
 
 const statusLabels={draft:'Koncept',prepared:'Připravená',sent:'Odeslaná',archived:'Archiv'};
 export let campaignPage=1;
@@ -69,7 +69,7 @@ export function initializeMailingCampaigns(options={}){
   $('[data-mailing-back]').onclick=()=>{if(allowMailingLeave()){markMailingEditorSaved();showEditor(false);$('[data-mailing-campaign-overview] button')?.focus();}};
   $('[data-mailing-workspace-tabs]').onclick=event=>{const button=event.target.closest('[data-mailing-workspace-tab]');if(!button)return;const name=button.dataset.mailingWorkspaceTab;$('[data-mailing-editor-workspace]').dataset.mobilePane=name;$('[data-mailing-workspace-tabs]').querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));};
   document.addEventListener('click',event=>{
-    if(event.target.closest('[data-campaign-selection]')){const campaign=campaigns.find(c=>c.id===activeMailingCampaignId());if(campaign&&campaign.status!=='draft'){toast('Připravený obsah a příjemci jsou neměnní. Nejprve vrať kampaň do konceptu.');return}openMailingSelection({segment:selectedSegment,trigger:event.target.closest('button'),onApply:(value,summary)=>{selectSegment(value);$('[data-campaign-selection-summary]').textContent=summary.matching+' odpovídá · '+summary.eligible+' lze oslovit · '+summary.excluded+' vyloučeno';markMailingEditorDirty()}}).catch(e=>toast(e.message));return}
+    if(event.target.closest('[data-campaign-selection]')){const campaign=campaigns.find(c=>c.id===activeMailingCampaignId());if(campaign&&campaign.status!=='draft'){toast('Připravený obsah a příjemci jsou neměnní. Nejprve vrať kampaň do konceptu.');return}openMailingSelection({segment:selectedSegment,trigger:event.target.closest('button'),onApply:(value,summary)=>{selectSegment(value);$('[data-campaign-selection-summary]').textContent=summary.matching+' odpovídá · '+summary.eligible+' lze oslovit'+(summary.reviewCount?' · '+summary.reviewCount+' bez doloženého souhlasu lze přidat při kontrole':'')+' · '+(summary.excluded-(summary.reviewCount||0))+' vyloučeno';markMailingEditorDirty()}}).catch(e=>toast(e.message));return}
 
     if(event.target.closest('[data-mailing-campaign-new]')){newDraft().catch(error=>toast(error.message||'Nový koncept se nepodařilo připravit.'));return}
     const open=event.target.closest('[data-mailing-campaign-open]');if(!open)return;

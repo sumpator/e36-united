@@ -13,7 +13,7 @@ export const deliveryMessages = {
   invalid_test_addresses: 'Zadej 1 až 5 platných testovacích e-mailů.',
   confirmation_required: 'Potvrď přesný obsah a počet příjemců kampaně.',
   provider_already_used: 'Kampaň už byla přijata poskytovatelem a nelze ji vrátit do draftu.',
-  recipients_no_longer_eligible: 'Některý zmrazený příjemce byl potlačen nebo ztratil souhlas. Kampaň nelze odeslat.',
+  recipients_no_longer_eligible: 'Změnil se výběr, adresa nebo souhlas příjemce. Vrať kampaň do konceptu a zkontroluj výběr.',
   survey_delivery_not_ready: 'Anketu lze testovat, ale živé odeslání čeká na Mailing D.',
   send_limit_exceeded: 'Kampaň má více příjemců než aktuální denní limit nebo jeho zbývající část.',
   provider_not_configured: 'SMTP2GO není nakonfigurováno.',

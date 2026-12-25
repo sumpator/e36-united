@@ -1,3 +1,4 @@
+import {canReviewConsent} from './contacts.js';
 import {json} from '../../http/responses.js';
 import {previewMailingSegment, MailingSegmentDefinitionError} from './segments.js';
 import {renderMailingTemplate,MailingContentDefinitionError} from './template.js';
@@ -79,7 +80,7 @@ async function selection(env,segment){
       }
     }
   }
-  return {segment:definition,matching:recipients.length,eligible,excluded:recipients.length-eligible+(excluded?.length||0),warnings};
+  return {segment:definition,matching:recipients.length,eligible,reviewCount:recipients.filter(canReviewConsent).length,excluded:recipients.length-eligible+(excluded?.length||0),warnings};
 }
 
 // An ambiguous sentence may get a proposal, never a silently rewritten predicate.

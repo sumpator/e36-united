@@ -3,8 +3,8 @@ import {renderListPagination} from '../../lists.js?v=20261222-admin1';
 import {apiRequest} from '../../api.js?v=20260930-arrivals2';
 import {$,escapeHtml as esc,numeric} from '../../ui.js?v=20260924-merch2';
 let contactPage=1,contactSequence=0,selection=null;
-const labels={eligible:'Lze oslovit',ineligible:'Odběr odmítnut',review_required:'Souhlas není doložený',suppressed:'Odesílání blokované'};
-const reasons={mailing_consent_unknown:'Souhlas není doložený',mailing_consent_no:'Odběr odmítnut',unsubscribed:'Odhlášený odběr',hard_bounce:'Nedoručitelná adresa',blocked:'Blokovaná adresa',manually_suppressed:'Ručně vyřazený',selection_exclusion:'Vyloučeno podmínkou',invalid_email:'Neplatná adresa',explicit_mailing_consent:'Doložený souhlas',duplicate_address:'Nejednoznačná vazba adresy'};
+const labels={eligible:'Lze oslovit',ineligible:'Vynecháno',review_required:'Ke kontrole',suppressed:'Odesílání blokované'};
+const reasons={mailing_consent_unknown:'Souhlas není doložený',mailing_consent_no:'Odběr odmítnut',unsubscribed:'Odhlášený odběr',hard_bounce:'Nedoručitelná adresa',blocked:'Blokovaná adresa',manually_suppressed:'Ručně vyřazený',selection_exclusion:'Vyloučeno podmínkou',address_changed:'Adresa se změnila',invalid_email:'Neplatná adresa',explicit_mailing_consent:'Doložený souhlas',duplicate_address:'Nejednoznačná vazba adresy'};
 export const eligibilityReason=reason=>reasons[reason]||reason||'Bez blokace';
 export function setMailingContactSelection(value){selection=value;contactPage=1;contactSequence++;}
 export const getMailingContactSelection=()=>selection;

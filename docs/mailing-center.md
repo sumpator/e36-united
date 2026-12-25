@@ -77,6 +77,23 @@ Survey blocks remain intentionally blocked for live delivery until Mailing D.
 Test delivery renders harmless placeholder survey links and creates no contact,
 recipient, delivery-event, or campaign-status records.
 
+## Campaign review for missing consent
+
+By default, preparation includes only confirmed subscribers. Admins can include
+contacts with unknown consent for one campaign under **Kontrola a odeslání**.
+The operator must verify that the message may be sent to those recipients.
+A membership record, a car color or a reservation alone is not consent.
+
+The delivery preview returns separate counts and a digest bound to the exact
+draft, contact identities, addresses and statuses. The admin confirms the
+review count and digest at preparation and the count again at delivery.
+The frozen recipient has status `review_required` and an admin/time record
+in its source snapshot. When necessary, preparation creates a contact with
+consent still unknown so that later opt-outs can be recorded. Returning to
+draft clears the exception. Explicit refusals, unsubscribes, blocked or
+undeliverable addresses and changed addresses cannot use this option. AI
+cannot select this option. Verify with `node --test tests/mailing-review.test.mjs`.
+
 ## SMTP2GO transport
 
 Delivery uses the SMTP2GO EU API base `https://eu-api.smtp2go.com/v3` and direct

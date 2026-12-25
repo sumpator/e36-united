@@ -1,7 +1,7 @@
 import {apiRequest} from '../../api.js?v=20260930-arrivals2';
 import {adminState} from '../../state.js?v=20260930-arrivals2';
 import {$} from '../../ui.js?v=20260924-merch2';
-import {loadMailingSelectionConfig,segmentSummary} from './segments.js?v=20261225-chat1';
+import {loadMailingSelectionConfig,segmentSummary} from './segments.js?v=20261225-review1';
 import {eventFacts,interpret,localCopy,localEdit,makeDraft,safeText,scopeCommand} from '../../../mailing-compose.js?v=20261225-chat1';
 import {fold} from '../../../mailing-intent.js?v=20261225-chat1';
 
@@ -14,7 +14,9 @@ const examples=[
   ['Členové s registrací','Připomeň kontrolu počtu osob.']
 ];
 function detail(result){
-  return segmentSummary(result.segment)+' · Oslovit lze '+result.eligible+' z '+result.matching+(result.excluded?' · Vyloučeno '+result.excluded:'')+
+  const extra=result.reviewCount||0,blocked=result.excluded-extra;
+  const counts=extra?'Oslovit lze '+result.eligible+' se souhlasem · Dalších '+extra+' bez doloženého souhlasu lze zahrnout v kroku Kontrola a odeslání':'Oslovit lze '+result.eligible+' z '+result.matching;
+  return segmentSummary(result.segment)+' · '+counts+(blocked?' · Vyloučeno '+blocked:'')+
     (result.warnings?.length?' · '+result.warnings.join(' '):'');
 }
 

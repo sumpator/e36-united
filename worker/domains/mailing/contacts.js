@@ -136,6 +136,15 @@ function sourceList(value, memberId) {
   return sources;
 }
 
+// A missing record of consent may be reviewed for a single campaign.
+// Negative preferences, ambiguous identities and suppression are never reviewable.
+export function canReviewConsent(contact) {
+  return contact.eligibility?.reason === 'mailing_consent_unknown'
+    && contact.mailingConsent.status === 'unknown'
+    && !contact.possibleDuplicate && (!contact.memberId || contact.activeMember)
+    && contact.suppressionStatus === 'eligible' && !['hard_bounce', 'blocked'].includes(contact.deliverabilityStatus);
+}
+
 function mapContact(row) {
   const memberId = row.member_id || null;
   const sources = sourceList(row.source_labels, memberId);
@@ -175,7 +184,11 @@ function mapContact(row) {
   };
   contact.legacyOnly = !memberId && sources.some(source => HISTORICAL_SOURCE_TYPES.has(source.type));
   contact.eligibility = mailingEligibility(contact);
-  if(contact.eligibility.status==='eligible'&&(contact.normalizedEmail.length>254||! /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.normalizedEmail)))contact.eligibility={status:'ineligible',reason:'invalid_email'};
+  if (contact.eligibility.status === 'eligible' || contact.eligibility.reason === 'mailing_consent_unknown') {
+    if (row.address_changed) contact.eligibility = {status:'ineligible',reason:'address_changed'};
+    else if (contact.normalizedEmail.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.normalizedEmail))
+      contact.eligibility = {status:'ineligible',reason:'invalid_email'};
+  }
   return contact;
 }
 
@@ -185,6 +198,7 @@ export async function loadMailingContacts(env) {
       SELECT
         c.id,
         c.id AS persisted_contact_id,
+        CASE WHEN c.normalized_email <> lower(trim(COALESCE(NULLIF(trim(m.email), ''), c.email))) THEN 1 ELSE 0 END AS address_changed,
         COALESCE(NULLIF(trim(m.email), ''), c.email) AS email,
         lower(trim(COALESCE(NULLIF(trim(m.email), ''), c.email))) AS normalized_email,
         COALESCE(NULLIF(trim(m.name), ''), c.name, '') AS name,
@@ -210,6 +224,7 @@ export async function loadMailingContacts(env) {
       SELECT
         'member:' || m.id AS id,
         NULL AS persisted_contact_id,
+        0 AS address_changed,
         m.email,
         lower(trim(m.email)) AS normalized_email,
         m.name,

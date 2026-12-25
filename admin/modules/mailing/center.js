@@ -1,10 +1,10 @@
-import { refreshStoredMailingDelivery } from './delivery.js?v=20261103-mobile1';
+import { refreshStoredMailingDelivery } from './delivery.js?v=20261225-review1';
 import { apiRequest } from '../../api.js?v=20260930-arrivals2';
 import { adminState } from '../../state.js?v=20260930-arrivals2';
 import { $, $$, numeric, toast } from '../../ui.js?v=20260924-merch2';
-import {loadMailingContacts,resetMailingContacts,setMailingContactSelection,getMailingContactSelection,eligibilityReason} from './contacts.js?v=20261222-admin1';
-import { renderMailingCampaigns, campaignPage, initializeMailingCampaigns, loadMailingCampaigns, resetMailingCampaigns } from './drafts.js?v=20261225-chat1';
-import { defaultMailingSegment,openMailingSelection,resetMailingSelection } from './segments.js?v=20261225-chat1';
+import {loadMailingContacts,resetMailingContacts,setMailingContactSelection,getMailingContactSelection,eligibilityReason} from './contacts.js?v=20261225-review1';
+import { renderMailingCampaigns, campaignPage, initializeMailingCampaigns, loadMailingCampaigns, resetMailingCampaigns } from './drafts.js?v=20261225-review1';
+import { defaultMailingSegment,openMailingSelection,resetMailingSelection } from './segments.js?v=20261225-review1';
 import {initializeTransactionalEmails,loadTransactionalEmails,resetTransactionalEmails} from './transactional.js?v=20261225-flow1';
 
 let initialized=false,overviewLoaded=false,overviewPromise=null,lastSegment=defaultMailingSegment;
@@ -14,7 +14,7 @@ function renderMailingOverview(payload={}){
   for(const [key,value] of Object.entries({total:overview.totalContacts,eligible:overview.eligible,unknown:overview.unknownConsent,suppressed:overview.unsubscribedOrUndeliverable,drafts:overview.campaignDrafts,prepared:overview.campaignPrepared})){
     const node=$(`[data-mailing-kpi="${key}"]`);if(node)node.textContent=numeric(value);
   }
-  const reasons=$('[data-mailing-overview-reasons]');if(reasons)reasons.textContent=overview.eligible===0?'Nikomu nelze nyní poslat kampaň. '+Object.entries(overview.reasons||{}).map(([key,n])=>eligibilityReason(key)+': '+n).join(' · ')+'. Člen může dobrovolně zvolit odběr v nastavení účtu. Členství samo souhlas nezakládá.':'';
+  const reasons=$('[data-mailing-overview-reasons]');if(reasons)reasons.textContent=overview.eligible===0?'Žádný kontakt nemá doložený souhlas a zároveň povolené doručení. '+Object.entries(overview.reasons||{}).map(([key,n])=>eligibilityReason(key)+': '+n).join(' · ')+'. Kontakty bez doloženého souhlasu můžeš pro konkrétní kampaň zahrnout v kroku Kontrola a odeslání.':'';
   const transport=$('[data-mailing-overview-transport]');if(transport)transport.textContent='Automatické odesílání: '+(payload.transport?.enabled?'zapnuté':'vypnuté')+' · Čeká: '+numeric(payload.automatic?.queued)+' · Chyby: '+numeric(payload.automatic?.failed)+' · Nejasné: '+numeric(payload.automatic?.uncertain);
   const recent=$('[data-mailing-recent]');
   if(recent){

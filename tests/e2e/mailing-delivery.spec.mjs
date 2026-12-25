@@ -2,10 +2,10 @@ import {test,expect} from '@playwright/test';
 import {prepareAdminE2ePage,expectNoUnexpectedClientErrors} from './fixtures.mjs';
 import {createMailingStarterDraft,renderMailingTemplate} from '../../worker/domains/mailing/template.js';
 
-async function fixture(page,{state='not_configured',status='draft',testError=false}={}){
+async function fixture(page,{state='not_configured',status='draft',testError=false,reviewOnly=false}={}){
   const observations=await prepareAdminE2ePage(page),writes=[];
   const starter=createMailingStarterDraft();starter.content.blocks=starter.content.blocks.filter(b=>b.type!=='survey');
-  let campaign={...starter,id:'delivery-fixture',status,recipientCount:2,updatedAt:'2026-09-07T10:00:00Z',preparationId:status==='draft'?null:'frozen-1',provider:status==='sent'?'smtp2go':null,providerStatus:status==='sent'?'accepted':null};
+  let campaign={...starter,id:'delivery-fixture',status,recipientCount:reviewOnly?0:2,...(reviewOnly?{reviewCount:2,reviewKey:'fixture-review'}:{}),updatedAt:'2026-09-07T10:00:00Z',preparationId:status==='draft'?null:'frozen-1',provider:status==='sent'?'smtp2go':null,providerStatus:status==='sent'?'accepted':null};
   const provider={provider:'smtp2go',state,ready:state==='ready',dailyLimit:200,monthlyRemaining:9998};
   await page.route('https://eu-api.smtp2go.com/**',()=>{throw new Error('Real SMTP2GO requests forbidden')});
   await page.route('**/api/admin/mailing/**',async route=>{
@@ -16,7 +16,7 @@ async function fixture(page,{state='not_configured',status='draft',testError=fal
     if(path.includes('/campaigns/delivery-fixture/')&&request.method()==='POST'){
       const action=path.split('/').at(-1),body=request.postDataJSON();writes.push({action,body});
       if(action==='test')return reply(testError?{message:'SMTP2GO odmítlo požadavek kvůli limitu testů.'}:{accepted:true},testError?502:200);
-      if(action==='prepare')campaign={...campaign,status:'prepared',preparationId:'frozen-1'};
+      if(action==='prepare')campaign={...campaign,recipientCount:body.confirmation.recipientCount,status:'prepared',preparationId:'frozen-1'};
       if(action==='unprepare')campaign={...campaign,status:'draft',preparationId:null};
       if(action==='send')campaign={...campaign,status:'sent',provider:'smtp2go',providerStatus:'accepted',providerRequestId:'fixture-request',sentAt:'2026-09-07T11:00:00Z'};
       return reply({campaign});
@@ -27,7 +27,7 @@ async function fixture(page,{state='not_configured',status='draft',testError=fal
   await page.locator('.admin-section-nav [data-portal-target="mailing"]').click();await page.locator('[data-mailing-tab="campaigns"]').click();
   await page.locator('[data-mailing-campaign-open="delivery-fixture"]').click();
   await page.locator('details').filter({has:page.locator('[data-mailing-delivery]')}).locator(':scope>summary').click();
-  await expect(page.locator('[data-delivery-count]')).toHaveText('2');
+  await expect(page.locator('[data-delivery-count]')).toHaveText(reviewOnly?'0':'2');
   return {observations,writes,provider};
 }
 
@@ -97,5 +97,37 @@ test('Mailing C.2 exposes SMTP2GO quota and removes every provider sync/import c
   await expect(page.locator('[data-mailing-delivery]')).not.toContainText('import');
   await expect(page.locator('[data-delivery-action="send"]')).toBeEnabled();
   expect(writes).toEqual([]);
+  expectNoUnexpectedClientErrors(observations);
+});
+
+test('Missing consent is a campaign-only choice and both confirmations show the reviewed count',async({page},info)=>{
+  const {observations,writes}=await fixture(page,{state:'ready',reviewOnly:true});
+  const include=page.locator('[data-include-review]'),prepare=page.locator('[data-delivery-action="prepare"]');
+  await expect(include).not.toBeChecked();await expect(prepare).toBeDisabled();
+  await include.check();await expect(prepare).toBeEnabled();
+  await expect(page.locator('[data-delivery-count]')).toHaveText('2');
+  await include.uncheck();await expect(prepare).toBeDisabled();
+  await include.check();
+  for(const width of [1440,390])for(const mode of ['light','dark']){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(value=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:value})),mode);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',mode);
+    const notice=page.locator('[data-delivery-review]');
+    await expect(notice).toBeVisible();
+    expect(await notice.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await notice.screenshot({path:info.outputPath('review-'+width+'-'+mode+'.png'),animations:'disabled'});
+  }
+  await page.setViewportSize({width:1440,height:900});
+  const messages=[];
+  page.on('dialog',async dialog=>{messages.push(dialog.message());if(messages.length===2)await dialog.dismiss();else await dialog.accept()});
+  await prepare.click();
+  const send=page.locator('[data-delivery-action="send"]');
+  await expect(send).toBeEnabled();await expect(include).toHaveCount(0);
+  expect(messages[0]).toContain('Bez doloženého souhlasu: 2');
+  expect(writes[0].body.confirmation).toMatchObject({reviewCount:2,reviewKey:'fixture-review',recipientCount:2});
+  await send.click();expect(writes).toHaveLength(1);
+  expect(messages[1]).toContain('bez doloženého souhlasu: 2');
+  await send.click();await expect(page.locator('[data-delivery-status]')).toHaveText('Odesláno');
+  expect(writes[1].body.confirmation).toEqual({preparationId:'frozen-1',recipientCount:2,reviewCount:2});
   expectNoUnexpectedClientErrors(observations);
 });

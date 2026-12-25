@@ -1,7 +1,7 @@
 import { createSmtp2goAdapter, senderConfig } from './provider/smtp2go.js';
 import { MailingDeliveryError } from './delivery-errors.js';
 import { campaignRow, frozenRecipients, renderDraft, validDeliveryEmail } from './preparation.js';
-import { loadMailingContacts } from './contacts.js';
+import { canReviewConsent } from './contacts.js';
 import {previewMailingSegment} from './segments.js';
 
 export function dailySendLimit(env) {
@@ -26,7 +26,15 @@ async function requireReady(provider,recipientCount=0){
 async function lock(env,row,operation,extra='',values=[]){
   const token=crypto.randomUUID(),now=new Date().toISOString();
   const eligibility=operation==='test'?'':`AND NOT EXISTS (SELECT 1 FROM mailing_campaign_recipients r LEFT JOIN mailing_contacts c ON c.id=r.contact_id
-    WHERE r.campaign_id=mailing_campaigns.id AND (c.id IS NULL OR c.mailing_consent_status<>'yes' OR c.suppression_status<>'eligible' OR c.deliverability_status IN ('hard_bounce','blocked'))) `;
+    LEFT JOIN members m ON m.id=r.member_id
+    WHERE r.campaign_id=mailing_campaigns.id AND (
+      c.id IS NULL OR c.normalized_email<>r.normalized_email OR c.suppression_status<>'eligible'
+      OR c.deliverability_status IN ('hard_bounce','blocked')
+      OR (c.current_member_id IS NOT NULL AND c.current_member_id IS NOT r.member_id)
+      OR (r.member_id IS NOT NULL AND lower(trim(m.email)) IS NOT r.normalized_email)
+      OR NOT ((r.eligibility_status='eligible' AND c.mailing_consent_status='yes')
+        OR (r.eligibility_status='review_required' AND c.mailing_consent_status='unknown'
+          AND c.possible_duplicate=0 AND (r.member_id IS NULL OR m.status='active'))))) `;
   const result=await env.DB.prepare(`UPDATE mailing_campaigns SET delivery_lock=?,delivery_operation=?,delivery_operation_at=?,delivery_error=NULL
     WHERE id=? AND status=? AND delivery_lock IS NULL ${eligibility} ${extra}`).bind(token,operation,now,row.id,row.status,...values).run();
   if(!result.meta?.changes){if(operation!=='test')await validatePrepared(env,await campaignRow(env,row.id));throw new MailingDeliveryError(operation==='send'?'send_limit_exceeded':'campaign_busy')}
@@ -45,15 +53,23 @@ async function validatePrepared(env,row){
   if(!recipients.length||recipients.length!==row.recipient_count||!row.prepared_html||!row.preparation_id)throw new MailingDeliveryError('no_eligible_recipients');
   if(row.recipient_count>limit)throw new MailingDeliveryError('send_limit_exceeded',409,{count:row.recipient_count,limit});
   if(JSON.parse(row.prepared_content_json).blocks.some(b=>b.type==='survey'))throw new MailingDeliveryError('survey_delivery_not_ready');
-  const contacts=await loadMailingContacts(env);
-  if(recipients.some(r=>!contacts.some(c=>c.persistedContactId===r.contact_id&&c.eligibility.status==='eligible')))throw new MailingDeliveryError('recipients_no_longer_eligible');
   const selection=await previewMailingSegment(env,JSON.parse(row.segment_definition_json));
-  if(recipients.some(r=>!selection.recipients.some(c=>c.persistedContactId===r.contact_id)))throw new MailingDeliveryError('recipients_no_longer_eligible');
+  const live=new Map(selection.recipients.map(c=>[c.persistedContactId,c]));
+  for(const recipient of recipients){
+    const contact=live.get(recipient.contact_id);
+    const valid=contact && contact.normalizedEmail===recipient.normalized_email && contact.memberId===recipient.member_id
+      && (recipient.eligibility_status==='eligible' ? contact.eligibility.status==='eligible'
+        : recipient.eligibility_status==='review_required' && canReviewConsent(contact)
+          && JSON.parse(recipient.source_snapshot_json).some(s=>s.type==='campaign_review' && s.consent==='unknown' && s.by));
+    if(!valid)throw new MailingDeliveryError('recipients_no_longer_eligible');
+  }
   return recipients;
 }
 export async function sendCampaign(env,id,confirmation,provider=createSmtp2goAdapter(env)){
   const row=await campaignRow(env,id),recipients=await validatePrepared(env,row);
   if(confirmation?.preparationId!==row.preparation_id||confirmation?.recipientCount!==row.recipient_count)throw new MailingDeliveryError('confirmation_required');
+  const reviewCount=recipients.filter(r=>r.eligibility_status==='review_required').length;
+  if((confirmation.reviewCount??0)!==reviewCount)throw new MailingDeliveryError('confirmation_required');
   await requireReady(provider,recipients.length);
   const limit=dailySendLimit(env),token=await lock(env,row,'send',`AND preparation_id=? AND ? >= recipient_count + COALESCE((SELECT SUM(recipient_count)
     FROM mailing_campaigns WHERE id<>? AND (substr(sent_at,1,10)=? OR (delivery_operation='send' AND delivery_lock IS NOT NULL))),0)`,

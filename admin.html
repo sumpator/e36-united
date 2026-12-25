@@ -23,7 +23,7 @@
   <link href="admin/compact-overviews.css?v=20260923-theme2" rel="stylesheet"/>
   <link href="admin/live.css?v=20260930-flow2" rel="stylesheet"/>
   <link href="admin/transactional.css?v=20261102-mailing2" rel="stylesheet"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/><link rel="stylesheet" href="admin/workspace.css?v=20261222-admin1"/><link rel="stylesheet" href="admin/mail-workspace.css?v=20261225-chat1"/></head>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/><link rel="stylesheet" href="admin/workspace.css?v=20261222-admin1"/><link rel="stylesheet" href="admin/mail-workspace.css?v=20261225-review1"/></head>
 <body class="admin-page">
   <header class="site-header scrolled admin-header">
     <div class="container nav">
@@ -317,7 +317,7 @@
               </section>
             </div>
             <div data-mailing-area="overview" hidden>
-<section class="admin-mailing-kpis" aria-label="Mailing přehled"><article><span>Kontakty celkem</span><strong data-mailing-kpi="total">0</strong></article><article><span>Lze oslovit kampaní</span><strong data-mailing-kpi="eligible">0</strong></article><article><span>Souhlas není doložený</span><strong data-mailing-kpi="unknown">0</strong></article><article><span>Odhlášené a nedoručitelné</span><strong data-mailing-kpi="suppressed">0</strong></article><article><span>Koncepty</span><strong data-mailing-kpi="drafts">0</strong></article><article><span>Připravené kampaně</span><strong data-mailing-kpi="prepared">0</strong></article></section><p data-mailing-overview-reasons></p><p data-mailing-overview-transport></p><div class="admin-mailing-notice"><div><strong>SMTP2GO</strong><p data-mailing-provider-overview>Stav a kvótu načti na vyžádání.</p></div><button type="button" data-mailing-provider-check>Ověřit poskytovatele a kvótu</button></div><h3>Poslední kampaně</h3><div data-mailing-recent></div>
+<section class="admin-mailing-kpis" aria-label="Mailing přehled"><article><span>Kontakty celkem</span><strong data-mailing-kpi="total">0</strong></article><article><span>S doloženým souhlasem</span><strong data-mailing-kpi="eligible">0</strong></article><article><span>Souhlas není doložený</span><strong data-mailing-kpi="unknown">0</strong></article><article><span>Odhlášené a nedoručitelné</span><strong data-mailing-kpi="suppressed">0</strong></article><article><span>Koncepty</span><strong data-mailing-kpi="drafts">0</strong></article><article><span>Připravené kampaně</span><strong data-mailing-kpi="prepared">0</strong></article></section><p data-mailing-overview-reasons></p><p data-mailing-overview-transport></p><div class="admin-mailing-notice"><div><strong>SMTP2GO</strong><p data-mailing-provider-overview>Stav a kvótu načti na vyžádání.</p></div><button type="button" data-mailing-provider-check>Ověřit poskytovatele a kvótu</button></div><h3>Poslední kampaně</h3><div data-mailing-recent></div>
             </div>
 
             <div data-mailing-area="contacts" hidden>
@@ -362,7 +362,7 @@
                 <div><button class="admin-button" data-mailing-back type="button">← Kampaně</button><h3 data-mailing-editor-mode>Nový koncept.</h3></div>
                 <div><span class="admin-mailing-save-state" data-mailing-save-state>Nový koncept</span><button class="admin-button admin-button--primary" data-mailing-save type="submit" form="mailing-campaign-form">Uložit koncept</button></div>
               </div>
-              <ol class="mailing-steps" aria-label="Postup kampaně"><li>1. Obsah</li><li>2. Příjemci</li><li>3. Kontrola a odeslání</li></ol><section class="mailing-campaign-selection"><div><h4>Příjemci</h4><p data-campaign-selection-summary>Všechny kontakty; odesílání pouze se souhlasem.</p></div><button type="button" data-campaign-selection>Upřesnit výběr</button></section><div class="portal-tabs portal-mailing-mobile-tabs" data-mailing-workspace-tabs role="group" aria-label="Pracovní pohled"><button type="button" data-mailing-workspace-tab="editor" aria-pressed="true">Editor</button><button type="button" data-mailing-workspace-tab="preview" aria-pressed="false">Náhled</button></div>
+              <ol class="mailing-steps" aria-label="Postup kampaně"><li>1. Obsah</li><li>2. Příjemci</li><li>3. Kontrola a odeslání</li></ol><section class="mailing-campaign-selection"><div><h4>Příjemci</h4><p data-campaign-selection-summary>Všechny kontakty</p></div><button type="button" data-campaign-selection>Upřesnit výběr</button></section><div class="portal-tabs portal-mailing-mobile-tabs" data-mailing-workspace-tabs role="group" aria-label="Pracovní pohled"><button type="button" data-mailing-workspace-tab="editor" aria-pressed="true">Editor</button><button type="button" data-mailing-workspace-tab="preview" aria-pressed="false">Náhled</button></div>
               <section class="mc-refine" data-ai-refine hidden>
                 <div class="mc-actions"><strong>Doladit návrh</strong>
                   <button type="button" data-ai-shortcut="Zkrať text">Zkrátit</button>
@@ -432,6 +432,6 @@
     </aside>
   </div>
   <div aria-live="polite" class="admin-toast" data-toast role="status"></div>
-  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261225-chat1" type="module"></script>
+  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261225-review1" type="module"></script>
 </body>
 </html>

@@ -4,6 +4,9 @@
 export const normalizeSql = sql => sql.replace(/\s+/g, ' ').trim();
 export function currentBudgetSql(sql) {
   return normalizeSql(sql)
+    // Compare the linked member address with the stored subscription using already joined columns.
+    .replace("c.id AS persisted_contact_id,", "c.id AS persisted_contact_id, CASE WHEN c.normalized_email <> lower(trim(COALESCE(NULLIF(trim(m.email), ''), c.email))) THEN 1 ELSE 0 END AS address_changed,")
+    .replace("NULL AS persisted_contact_id,", "NULL AS persisted_contact_id, 0 AS address_changed,")
     // Per-reservation due date and configurable fee basis: no new joins or scans.
     .replaceAll('(SELECT payment_deadline FROM selected)','COALESCE(payment_due_at,(SELECT payment_deadline FROM selected))')
     .replaceAll('e.payment_deadline','COALESCE(r.payment_due_at,e.payment_deadline)')
