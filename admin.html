@@ -23,7 +23,7 @@
   <link href="admin/compact-overviews.css?v=20260923-theme2" rel="stylesheet"/>
   <link href="admin/live.css?v=20260930-flow2" rel="stylesheet"/>
   <link href="admin/transactional.css?v=20261102-mailing2" rel="stylesheet"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/><link rel="stylesheet" href="admin/workspace.css?v=20261222-admin1"/><link rel="stylesheet" href="admin/mail-workspace.css?v=20261225-flow1"/></head>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="admin/center-visual.css?v=20261102-admin1"/><link rel="stylesheet" href="admin/mobile.css?v=20261103-adminfix1"/><link rel="stylesheet" href="admin/workspace.css?v=20261222-admin1"/><link rel="stylesheet" href="admin/mail-workspace.css?v=20261225-chat1"/></head>
 <body class="admin-page">
   <header class="site-header scrolled admin-header">
     <div class="container nav">
@@ -334,12 +334,28 @@
             <div data-mailing-area="campaigns">
               <section class="admin-mailing-drafts" data-mailing-campaign-overview>
               <section class="u-box u-ai" data-ai-campaign>
-                <h3>Připravit mailing s AI</h3>
-                <div class="u-actions"><button type="button" class="admin-button" data-ai-example="0">Rozpracované plány</button><button type="button" class="admin-button" data-ai-example="1">Minulí účastníci</button><button type="button" class="admin-button" data-ai-example="2">Hosté v chatkách</button></div>
-                <div class="u-fields"><label class="admin-field">Koho chceš oslovit?<textarea maxlength="450" data-ai-audience placeholder="Např. členy s uloženým plánem bez registrace" rows="3"></textarea></label>
-                <label class="admin-field">Co jim chceš říct?<textarea maxlength="1100" data-ai-brief placeholder="Stručně popiš zprávu a další krok" rows="3"></textarea></label></div>
-                <div class="u-actions"><button class="admin-button admin-button--primary" type="button" data-ai-generate>Připravit návrh →</button><small>Bez osobních údajů. AI připraví koncept. Příjemce i text před odesláním zkontroluješ.</small></div>
-                <p role="status"></p>
+                <header class="mc-title">
+                  <span class="mc-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M16 12v5a2 2 0 0 1-2 2H7l-4 3V7a2 2 0 0 1 2-2h6M6 11h5m-5 4h6"/><path d="m18 1 1.5 4.5L24 7l-4.5 1.5L18 13l-1.5-4.5L12 7l4.5-1.5Z"/></svg></span>
+                  <div><h3>Komu dnes napíšeme?</h3><span>Popiš příjemce i zprávu vlastními slovy.</span></div>
+                  <button type="button" class="admin-button" data-ai-again hidden>Začít znovu</button>
+                </header>
+                <div data-ai-log class="mc-log" role="log"></div>
+                <div class="mc-write">
+                  <textarea maxlength="1550" data-ai-audience aria-label="Zadání kampaně" rows="3"></textarea>
+                  <details data-ai-extra><summary>Zadat text zvlášť</summary>
+                    <textarea aria-label="Co jim chceš říct?" maxlength="1100" data-ai-brief placeholder="Co jim chceš říct?" rows="2"></textarea>
+                  </details>
+                  <div class="mc-send"><small>Bez osobních údajů. Nic se neodešle.</small><button class="admin-button admin-button--primary" type="button" data-ai-generate>Připravit návrh →</button></div>
+                </div>
+                <p role="status"></p><div data-ai-options class="mc-actions"></div>
+                <div class="mc-actions mc-examples"><span>Vyzkoušej</span>
+                  <button type="button" data-ai-example="5">Registrovaní</button>
+                  <button type="button" data-ai-example="3">Polopenze 2026</button>
+                  <button type="button" data-ai-example="4"><i aria-hidden="true"></i>Červená auta</button>
+                  <button type="button" data-ai-example="0">Rozpracované plány</button>
+                  <button type="button" data-ai-example="1">Minulí účastníci</button>
+                  <button type="button" data-ai-example="2">Hosté v chatkách</button>
+                </div>
               </section><div class="admin-mailing-result-head"><h3>Kampaně</h3><strong data-mailing-campaign-count>0 konceptů</strong><button class="admin-button admin-button--primary" data-mailing-campaign-new type="button">Nový koncept ručně</button></div><div class="admin-mailing-campaign-list" data-mailing-campaign-list></div></section>
               <div data-mailing-editor-workspace data-mobile-pane="editor" hidden>
               <div class="admin-mailing-editor-head">
@@ -347,6 +363,18 @@
                 <div><span class="admin-mailing-save-state" data-mailing-save-state>Nový koncept</span><button class="admin-button admin-button--primary" data-mailing-save type="submit" form="mailing-campaign-form">Uložit koncept</button></div>
               </div>
               <ol class="mailing-steps" aria-label="Postup kampaně"><li>1. Obsah</li><li>2. Příjemci</li><li>3. Kontrola a odeslání</li></ol><section class="mailing-campaign-selection"><div><h4>Příjemci</h4><p data-campaign-selection-summary>Všechny kontakty; odesílání pouze se souhlasem.</p></div><button type="button" data-campaign-selection>Upřesnit výběr</button></section><div class="portal-tabs portal-mailing-mobile-tabs" data-mailing-workspace-tabs role="group" aria-label="Pracovní pohled"><button type="button" data-mailing-workspace-tab="editor" aria-pressed="true">Editor</button><button type="button" data-mailing-workspace-tab="preview" aria-pressed="false">Náhled</button></div>
+              <section class="mc-refine" data-ai-refine hidden>
+                <div class="mc-actions"><strong>Doladit návrh</strong>
+                  <button type="button" data-ai-shortcut="Zkrať text">Zkrátit</button>
+                  <button type="button" data-ai-shortcut="Jiný předmět">Jiný předmět</button>
+                  <button type="button" data-ai-shortcut="Jen schválené registrace">Jen schválené</button>
+                  <button type="button" data-ai-undo hidden>↶ Vrátit úpravu</button>
+                </div>
+                <div data-ai-changes class="mc-log" role="log"></div>
+                <div class="mc-next"><textarea aria-label="Pokyn k úpravě" data-ai-follow maxlength="1100" rows="1" placeholder="Zkrať text, nebo třeba vynech hosty v chatkách…"></textarea>
+                  <button class="admin-button admin-button--primary" type="button" data-ai-apply>Upravit →</button></div>
+                <p role="status"></p><div data-ai-pending class="mc-actions"></div>
+              </section>
               <div class="admin-mailing-editor-layout" data-mailing-editor>
                 <form class="admin-mailing-editor" id="mailing-campaign-form" data-mailing-campaign-form>
                   <section class="admin-mailing-editor-card admin-mailing-meta-card">
@@ -404,6 +432,6 @@
     </aside>
   </div>
   <div aria-live="polite" class="admin-toast" data-toast role="status"></div>
-  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261225-flow1" type="module"></script>
+  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261225-chat1" type="module"></script>
 </body>
 </html>

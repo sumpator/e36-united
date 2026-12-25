@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test,expect} from '@playwright/test';
 import {commandFixture} from './command-fixture.mjs';
 import {expectNoUnexpectedClientErrors} from './fixtures.mjs';
@@ -7,6 +8,9 @@ import {routeFio} from '../../worker/domains/fio.js';
 const origin='https://e36united.cz';
 async function setup(page){
   const c=await commandFixture(page);
+  await page.route(origin+'/assets/images/mailing/united-cars.jpg',route=>route.fulfill({
+    contentType:'image/jpeg',body:readFileSync(new URL('../../assets/images/mailing/united-cars.jpg',import.meta.url))
+  }));
   const calls=[];
   await page.route('https://api.e36united.cz/api/admin/**',async route=>{
     const q=route.request(),url=new URL(q.url()),bank=url.pathname.endsWith('/fio');
@@ -65,6 +69,7 @@ for(const [width,theme] of [[1440,'light'],[390,'dark']]){
   test('United admin AI draft remains editable and never sends '+width,async({page},info)=>{
     await page.setViewportSize({width,height:910});const c=await setup(page);
     try{
+      c.r.env.MAILING_AI_WORKERS_FREE='1';
       c.r.env.AI={run:async()=>({response:{clarification:'',filters:[{field:'reservationStatus',edition:'selected',values:['approved']}],
         subject:'Jedeme na United',preheader:'Připrav se na víkend',message:'Ahoj, mrkni na svou registraci.',link:'account'}})};
       await go(page,'mailing');
@@ -156,5 +161,75 @@ test('United admin 2027 tent and no lodging are independent, dashboard prepares 
     await snapshot(page,info,'reminder');
     expect(c.serviceCalls.some(call=>call.startsWith('POST'))).toBe(false);expect(c.writes).toEqual([]);
     expectNoUnexpectedClientErrors(c.observations);
+  }finally{c.r.db.close()}
+});
+for(const [width,theme] of [[1440,'dark'],[390,'light']]){
+  test('United admin conversation · select, narrow, edit, undo and confirm recipients '+width,async({page},info)=>{
+    await page.setViewportSize({width,height:920});const c=await setup(page);
+    try{
+      c.r.db.exec(`UPDATE reservations SET meal_items='[{"kind":"breakfast","quantity":1},{"kind":"dinner","quantity":2}]' WHERE id='r';
+        UPDATE cars SET color='červená' WHERE id='c2';
+        UPDATE mailing_contacts SET email='member@example.invalid',normalized_email='member@example.invalid',mailing_consent_status='yes' WHERE id='linked';`);
+      await go(page,'mailing');
+      const input=page.locator('[data-ai-audience]'),log=page.locator('[data-ai-log]');
+      await expect(input).toBeVisible();
+      await page.evaluate(t=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:t})),theme);
+      const send=async value=>{await input.fill(value);await input.press('Enter')};
+      await send('Všem co mají modré auto z Prahy');
+      await expect(page.locator('[data-ai-campaign] [role=status]')).toContainText('prahy');
+      await send('Pošli na členy s registrací');
+      await expect(log).toContainText('Co jim chceš říct?');
+      await send('Jen s polopenzí');
+      await expect(log).toContainText('Polopenze');
+      await expect(log).toContainText('Oslovit lze 1 z 1');
+      await snapshot(page,info,'conversation');
+      await send('Popros o kontrolu stravování');
+      const field=page.locator('[data-mailing-campaign-form] [name=subject]'),summary=page.locator('[data-campaign-selection-summary]');
+      await expect(field).toHaveValue('Sedí vám jídlo na víkend?');
+      await expect(summary).toContainText('Polopenze');
+      const follow=page.locator('[data-ai-follow]'),undo=page.locator('[data-ai-undo]');
+      const refine=async value=>{await follow.fill(value);await follow.press('Enter')};
+      await refine('Předmět: Máš hlad?');
+      await expect(field).toHaveValue('Máš hlad?');await undo.click();
+      await expect(field).toHaveValue('Sedí vám jídlo na víkend?');
+      await refine('Vynech ty s červeným autem');
+      const use=page.getByRole('button',{name:'Použít nové příjemce'});
+      await expect(use).toBeVisible();await expect(summary).not.toContainText('Červená');
+      await snapshot(page,info,'assistant-edit');
+      await use.click();
+      await expect(summary).toContainText('Červená');
+      await expect(summary).toContainText('Oslovit lze 0 z 0');
+      await undo.click();await expect(summary).toContainText('Oslovit lze 1 z 1');
+      await refine('Zkrať text');await expect(page.locator('[data-ai-changes]')).toContainText('Upravený text');
+      await expect(field).toHaveValue('Sedí vám jídlo na víkend?');
+      expect(c.serviceCalls.filter(x=>x.startsWith('POST')&&!/\/(assistant|render-preview)$/.test(x))).toEqual([]);
+      expect(c.r.writes).toBe(0);expectNoUnexpectedClientErrors(c.observations);
+    }finally{c.r.db.close()}
+  });
+}
+test('United admin conversation · previous server supports basic filters and refuses missing filters',async({page})=>{
+  const c=await setup(page);
+  try{
+    await page.route('https://api.e36united.cz/api/admin/mailing/segments/config',async route=>{
+      if(route.request().method()==='OPTIONS')return route.fallback();
+      const request=new Request(route.request().url()),url=new URL(request.url);
+      const config=await (await routeAdminMailing({request,url,env:c.r.env,auth:{uid:'a'},origin})).json();
+      delete config.assistantVersion;
+      for(const field of ['mealPlan','mealKind','carColor','primaryCarColor'])delete config.fields[field];
+      return route.fulfill({json:config,headers:{'Access-Control-Allow-Origin':'*'}});
+    });
+    await go(page,'mailing');
+    const input=page.locator('[data-ai-audience]');
+    await input.fill('Registrovaní 2026 s polopenzí');
+    await input.press('Enter');
+    await expect(page.locator('[data-ai-campaign] [role=status]')).toContainText('vyžaduje novou verzi serveru');
+    expect(c.serviceCalls.some(x=>x.startsWith('POST'))).toBe(false);
+    await input.fill('Členové s registrací, popros o kontrolu rezervace');
+    await input.press('Enter');
+    await expect(page.locator('[data-campaign-selection-summary]')).toContainText('Ročník 2026');
+    await expect(page.locator('[data-ai-changes]')).toContainText('místní šablonu');
+    await expect(page.locator('[data-mailing-preview-subject]')).toContainText('Sedí počet lidí');
+    expect(c.serviceCalls.filter(x=>x.startsWith('POST')&&!/\/(segments\/preview|render-preview)$/.test(x))).toEqual([]);
+    expect(c.r.writes).toBe(0);expectNoUnexpectedClientErrors(c.observations);
   }finally{c.r.db.close()}
 });

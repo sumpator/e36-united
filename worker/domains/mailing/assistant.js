@@ -1,3 +1,5 @@
+import {converse,freeModel} from './conversation.js';
+import {compileAudience} from '../../../mailing-intent.js';
 import {json} from '../../http/responses.js';
 import {readJsonObject} from '../../http/request.js';
 import {MAILING_FIELDS} from './segment-fields.js';
@@ -13,17 +15,6 @@ const destinations={
   account:['Otevřít Můj United','https://e36united.cz/member'],
   web:['Přejít na web','https://e36united.cz/']
 };
-// Exact examples have a fixed audience. A language model may write the message
-// but cannot widen a preset by dropping a condition or guessing another edition.
-const eventFilter=(field,values,edition='selected')=>({field,values,edition});
-const presets=new Map([
-  ['Členové s uloženým plánem na vybraný ročník bez odeslané registrace',
-    [eventFilter('serverDraft',['yes']),eventFilter('reservationStatus',['none','draft'])]],
-  ['Lidé, kteří dorazili na minulý ročník a letos nemají žádnou registraci',
-    [eventFilter('presence',['arrived'],'previous'),eventFilter('reservationStatus',['none'])]],
-  ['Schválené registrace s chatkou na vybraný ročník',
-    [eventFilter('accommodationKind',['cabin']),eventFilter('reservationStatus',['approved'])]]
-]);
 const ruleShape={type:'object',additionalProperties:false,required:['field','values','edition'],properties:{
   field:{type:'string',enum:Object.keys(choices)}, values:{type:'array',items:{type:'string'}},
   edition:{type:'string',enum:['selected','previous','member']}
@@ -54,9 +45,10 @@ const safe=(v,n)=>typeof v==='string' && v.trim() && v.length<=n && !/(?:https?:
 export async function mailingAssistant(request,env,origin){
   const fail=(message,status=422)=>json({ok:false,message},status,origin);
   const {body,response}=await readJsonObject(request,origin);if(response)return response;
+  if(body.version===2)return converse(env,body,origin);
   const {audience,brief,eventId}=body;
   if(!safe(audience,450)||!safe(brief,1100)||typeof eventId!=='string')return fail('Popiš skupinu i sdělení bez osobních údajů, e-mailů a odkazů.',400);
-  if(!env.AI?.run)return fail('AI zatím není připojená. Můžeš založit koncept ručně.',503);
+  if(!freeModel(env))return fail('AI zatím není připojená. Můžeš založit koncept ručně.',503);
   const events=(await env.DB.prepare('SELECT id,year,starts_on,ends_on FROM events ORDER BY year DESC').all()).results;
   const current=events.find(e=>e.id===eventId);if(!current)return fail('Vyber platný ročník.');
   const previous=events.find(e=>e.year<current.year);
@@ -75,7 +67,8 @@ export async function mailingAssistant(request,env,origin){
   try{
     const {filters,subject,preheader,message,link,clarification}=result;
     if(clarification!==''||!safe(subject,120)||!safe(preheader,160)||!safe(message,2000)||/[\r\n]/.test(subject+preheader)||!(link==='none'||Object.hasOwn(destinations,link)))throw Error();
-    segment=segmentFor(presets.get(audience.trim())||filters,current,previous);
+    segmentFor(filters,current,previous); // Validate legacy responses, never trust their selection.
+    segment=compileAudience(audience,events,eventId);
     const blocks=[{type:'heading',heading:subject,kicker:'E36 UNITED · '+current.year,id:'united-intro'},
       {type:'rich_text',text:message,id:'united-text'}];
     if(link!=='none')blocks.push({type:'cta',label:destinations[link][0],url:destinations[link][1],variant:'primary',id:'united-link'});

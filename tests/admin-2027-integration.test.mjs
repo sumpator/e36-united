@@ -87,6 +87,7 @@ test('Fio schema upgrades in place and preserves existing ledger',t=>{
 });
 const answer={clarification:'',filters:[{field:'serverDraft',edition:'selected',values:['yes']},{field:'reservationStatus',edition:'selected',values:['none','draft']}],subject:'Dokonči registraci',preheader:'Tvůj plán na sraz',message:'Ahoj, plán máš uložený. Místo získáš až po schválení.',link:'planner'};
 async function ai(env,extra={}){
+  env.MAILING_AI_WORKERS_FREE='1';
   const url=new URL(origin+'/api/admin/mailing/assistant');
   const request=new Request(url,{method:'POST',body:JSON.stringify({eventId:'e',audience:'Rozpracované plány',brief:'Připomeň dokončení',...extra})});
   const res=await routeAdminMailing({request,url,env,auth:{uid:'a'},origin});

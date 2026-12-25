@@ -107,7 +107,7 @@ function publicContact(contact){const{audience,...row}=contact;return row}
 function eligibilityReasons(contacts){return contacts.reduce((result,c)=>{const key=c.eligibility.reason;result[key]=(result[key]||0)+1;return result},{})}
 async function segmentConfig(env,origin){
  const [events,products,tags]=await env.DB.batch([env.DB.prepare('SELECT id,year,title,is_current FROM events ORDER BY year DESC'),env.DB.prepare('SELECT id,data FROM merch_products ORDER BY id'),env.DB.prepare('SELECT DISTINCT tag FROM mailing_contact_tags ORDER BY tag')]);
- return json({ok:true,version:2,fields:MAILING_FIELDS,events:events.results,products:products.results.map(p=>{const d=JSON.parse(p.data);return{id:p.id,name:d.name,variants:d.variants.map(v=>({id:v.id,name:[v.color,...v.sizes||[]].join(' · ')}))}}),tags:tags.results.map(t=>t.tag)},200,origin);
+ return json({ok:true,version:2,assistantVersion:2,fields:MAILING_FIELDS,events:events.results,products:products.results.map(p=>{const d=JSON.parse(p.data);return{id:p.id,name:d.name,variants:d.variants.map(v=>({id:v.id,name:[v.color,...v.sizes||[]].join(' · ')}))}}),tags:tags.results.map(t=>t.tag)},200,origin);
 }
 
 async function createCampaign(request, env, auth, origin) {

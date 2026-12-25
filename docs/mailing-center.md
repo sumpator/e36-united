@@ -26,6 +26,39 @@ server-rendered desktop/mobile preview, preparation confirmation, test form,
 send confirmation, delivery state, and aggregate recipient metrics. `admin.js`
 continues to own only bootstrap, session orchestration, and cross-domain wiring.
 
+## Conversational campaign drafts
+
+The admin can enter a Czech audience and message in one step or narrow the
+audience over several turns before asking for a draft. For example, enter
+“Registrovaní v roce 2026”, then “Jen s polopenzí” and “Popros o kontrolu
+stravování”. In the editor, “Vynech hosty v chatkách” proposes a new audience
+for confirmation. A copy edit applies to one field and can be undone.
+
+- The assistant endpoint only previews a segment or returns editable content.
+  It never prepares, schedules or sends a campaign. Existing consent,
+  suppression, confirmation and delivery controls still apply.
+- The selected event is the default. An explicit year refers to that event's
+  reservations. Registration means pending or approved. A half-board match
+  requires positive breakfast and dinner portions without lunch on the same
+  reservation. The stored quantities cannot identify which guest ate a meal.
+- “Červené auto” uses recorded garage colors, including secondary cars.
+  “Hlavní červené auto” checks the primary car only. No photo is inspected.
+- The browser and Worker share the Czech interpreter. Only the application's
+  validated segment vocabulary can reach the existing preview and preparation
+  code. The optional generator can propose a rephrasing for review. It never
+  directly chooses recipients. Avoid personal information in a brief.
+- The default is local interpretation, copy templates and simple edits. To
+  enable generation, first verify [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+  and that this account uses Workers Free. Only then set the Worker variable
+  `MAILING_AI_WORKERS_FREE=1` with the existing `AI` binding. The variable is an
+  operator assertion, not a billing API. Remove it before changing plans.
+  If model calls fail, the application uses local templates or asks for
+  clarification. No third-party model fallback or retry runs.
+- Deploy the Worker and reload Admin to use the new filters. No database
+  migration is needed. A previous Worker supports a reduced local workflow
+  and rejects unavailable filters. Verify with synthetic data using
+  `node --test tests/mailing-conversation.test.mjs`.
+
 ## Draft, template, and preparation model
 
 Campaigns store a versioned structured block model. The server is the only HTML

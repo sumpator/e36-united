@@ -1,8 +1,13 @@
+import {paints} from '../../../mailing-intent.js';
 // A bounded, versioned selection vocabulary, shared by preview and delivery.
 const field=(scope,label,kind,values)=>({scope,label,kind,...(values?{values}: {})});
 const options=(...pairs)=>pairs.map(([value,label])=>({value,label}));
 const yesNo=options(['yes','Ano'],['no','Ne']);
 export const MAILING_FIELDS=Object.freeze({
+ carColor:field('member','Barva kteréhokoli auta v garáži','enum',options(...paints)),
+ primaryCarColor:field('member','Barva hlavního auta','enum',options(...paints)),
+ mealPlan:field('event','Strava podle objednaných jídel','enum',options(['half','Polopenze · snídaně a večeře bez oběda'],['full','Plná penze · všechna tři jídla'],['breakfast','Jen snídaně'],['ordered','Libovolné jídlo'],['none','Bez objednávky v evidované nabídce'])),
+ mealKind:field('event','Objednané jídlo','enum',options(['breakfast','Snídaně'],['lunch','Oběd'],['dinner','Večeře'])),
  contactKind:field('member','Vztah k United','enum',options(['member','Člen portálu'],['historical','Historický kontakt'])),
  accountStatus:field('member','Stav účtu','enum',options(['active','Aktivní'],['blocked','Blokovaný'],['inactive','Neaktivní'],['suspended','Pozastavený'])),
  createdAt:field('member','Založení účtu','date'),lastLoginAt:field('member','Poslední zaznamenané přihlášení','date'),

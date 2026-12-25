@@ -175,3 +175,54 @@
 .admin-page .admin-mailing [data-mailing-recent] p+p{border-top:1px solid var(--rule)}
 .admin-page .admin-mailing [data-mailing-recent] span{font-size:13px;font-weight:650;border-radius:20px;padding:5px 11px;background:var(--tint);color:var(--accent)}
 .admin-page .admin-mailing [data-mailing-contact-list] table{max-width:none}
+
+/* Conversation and draft refinements */
+.admin-page .admin-mailing [data-ai-campaign] {grid-template-columns:minmax(0,1fr);gap:18px}
+.admin-page .admin-mailing :is(.mc-title,.mc-actions,.mc-send,.mc-next){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-page .admin-mailing .mc-title{gap:14px}
+.admin-page .admin-mailing .mc-title>div {flex:1;min-width:min(100%,165px)}
+.admin-page .admin-mailing .mc-title>div span,.admin-page .admin-mailing .mc-send small {display:block;color:var(--muted);font-size:13px;font-weight:450;line-height:1.55;margin-top:3px}
+.admin-page .admin-mailing .mc-mark{background:var(--tint);color:var(--accent);display:grid;place-items:center;width:46px;height:46px;border-radius:14px}
+.admin-page .admin-mailing .mc-mark svg{width:26px;height:26px}
+.admin-page .admin-mailing .mc-write{border:1px solid var(--stroke);border-radius:13px;background:var(--paper);overflow:hidden}
+.admin-page .admin-mailing .mc-write:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.admin-page .admin-mailing [data-ai-campaign] .mc-write textarea,
+.admin-page .admin-mailing .mc-next textarea{font:inherit;font-size:16px;line-height:1.5;resize:vertical;min-height:48px;display:block;width:100%;margin:0;padding:14px 16px;box-sizing:border-box;color:var(--ink);background:var(--paper);box-shadow:none;border:0;border-radius:0}
+.admin-page .admin-mailing .mc-write textarea:focus{outline:2px solid transparent}
+.admin-page .admin-mailing .mc-write summary{color:var(--accent);font-size:13px;font-weight:650;cursor:pointer;padding:9px 16px}
+.admin-page .admin-mailing .mc-write details[open]{border-top:1px solid var(--rule)}
+.admin-page .admin-mailing .mc-send{padding:10px 14px;border-top:1px solid var(--rule);justify-content:space-between}
+.admin-page .admin-mailing :is(.mc-send,.mc-next) .admin-button--primary{border-radius:9px;min-height:44px;padding:10px 19px;font-size:14px;letter-spacing:0;text-transform:none}
+.admin-page .admin-mailing .mc-actions{gap:7px;font-size:14px}
+.admin-page .admin-mailing .mc-actions>span{font-size:12px;color:var(--muted);margin-right:5px;font-weight:650}
+.admin-page .admin-mailing .mc-actions button,.admin-page .admin-mailing [data-ai-campaign] .mc-actions button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;letter-spacing:0;text-transform:none;cursor:pointer;
+  background:var(--paper);color:var(--ink);border:1px solid var(--stroke);border-radius:22px;min-height:40px;padding:8px 13px;font-weight:550;box-shadow:none
+}
+.admin-page .admin-mailing .mc-actions i{width:9px;height:9px;background:#d64343;border-radius:50%}
+.admin-page .admin-mailing .mc-actions button:hover,.admin-page .admin-mailing [data-ai-campaign] .mc-actions button:hover{border-color:var(--accent);color:var(--accent)}
+.admin-page .admin-mailing :is(.mc-log,.mc-actions,[role=status]):empty {display:none}
+.admin-page .admin-mailing .mc-log{display:grid;gap:6px;max-height:180px;overflow:auto;overscroll-behavior:contain}
+.admin-page .admin-mailing .mc-log p,.admin-page .admin-mailing :is(.mc-refine,[data-ai-campaign]) [role=status]{margin:0;line-height:1.55;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+.admin-page .admin-mailing .mc-log strong{color:var(--accent);display:inline-block;margin-right:8px}
+.admin-page .admin-mailing .mc-log [data-who=admin] strong{color:var(--muted)}
+.admin-page .admin-mailing .mc-refine{display:grid;grid-template-columns:minmax(0,1fr);padding:16px;gap:12px;border:1px solid var(--stroke);background:var(--soft);border-radius:12px;margin:12px 0}
+.admin-page .admin-mailing .mc-refine .mc-actions strong{margin-right:8px}
+.admin-page .admin-mailing .mc-next textarea{flex:1;min-width:0;border:1px solid var(--stroke);border-radius:9px;padding:10px 12px}
+.admin-page .admin-mailing .mc-refine [data-ai-pending] button:first-child{color:var(--accent);border-color:var(--accent)}
+@media(max-width:680px){
+  .admin-page .admin-mailing [data-ai-campaign]{gap:12px;padding:13px}
+  .admin-page .admin-mailing [data-ai-campaign] h3{font-size:18px}
+  .admin-page .admin-mailing .mc-title{gap:9px}
+  .admin-page .admin-mailing .mc-mark{width:34px;height:34px;border-radius:10px}
+  .admin-page .admin-mailing .mc-mark svg{width:20px;height:20px}
+  .admin-page .admin-mailing .mc-write .mc-send button,.admin-page .admin-mailing .mc-next button{width:100%}
+  .admin-page .admin-mailing .mc-send small{font-size:12px}
+  .admin-page .admin-mailing .mc-next textarea{flex-basis:100%;min-height:78px}
+  .admin-page .admin-mailing .mc-actions>span,.admin-page .admin-mailing .mc-actions strong{width:100%}
+  .admin-page .admin-mailing [data-ai-campaign] .mc-actions button,.admin-page .admin-mailing .mc-refine .mc-actions button{min-height:44px;padding-inline:10px}
+}
+.admin-page .admin-mailing [data-mailing-editor-workspace]{scroll-margin-top:calc(var(--admin-header-height,112px) + 10px)}
+.admin-page .admin-mailing .mc-write textarea::placeholder,.admin-page .admin-mailing .mc-next textarea::placeholder{color:var(--muted);opacity:1}
+.admin-page .admin-mailing .mc-log p{white-space:pre-line}
+@media(max-width:900px){.admin-page .admin-mailing [data-mailing-editor-workspace]{scroll-margin-top:70px}}
