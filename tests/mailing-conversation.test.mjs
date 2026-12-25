@@ -111,3 +111,26 @@ test('United chat · both public and local interpreter understand these combined
     assert.ok(result.brief&&result.segment.rules.length,message);
   }
 });
+test('United chat · an invitation links to the public planner and never promises capacity',async t=>{
+  const {env,ask,matches}=setup(t);
+  env.MAILING_AI_WORKERS_FREE='1';
+  const response={subject:'Červená na United',heading:'Přijedeš?',preheader:'Přijď se svou červenou E36, máme tam místo',message:'Vezmi svou E36 do Zbraslavic!',link:'planner',clarification:''};
+  let payload;
+  env.AI={run:async(_,params)=>{payload=JSON.parse(params.messages.at(-1).content);return {response:structuredClone(response)}}};
+  const brief='Pozvi je na United 2027 do Zbraslavic. Dvě krátké věty, bez cen a bez vykřičníků. Odkaz na plánování víkendu.';
+  const invitation=await matches('Členové s červeným autem',['m'],{brief});
+  assert.equal(payload.barvaVeFiltru,'Červená');
+  assert.equal(invitation.draft.content.blocks.at(-1).url,'https://e36united.cz/#planer');
+  assert.equal(invitation.draft.content.blocks.at(-1).label,'Naplánovat víkend');
+  assert.doesNotMatch(JSON.stringify(invitation.draft),/máme tam místo|!|Dokončit registraci/);
+  const none=await matches('Členové s červeným autem',['m'],{brief:'Pozvi je na sraz bez odkazu.'});
+  assert.equal(none.draft.content.blocks.some(b=>b.type==='cta'),false);
+  const saved=await ask('Členové s uloženým plánem',{brief:'Připomeň dokončení registrace.'});
+  assert.equal(saved.draft.content.blocks.at(-1).label,'Dokončit registraci');
+  response.message='Ještě jsou volné chatky.';
+  const unsafe=await ask('Členové s registrací',{brief});
+  assert.ok(unsafe.clarify&&!unsafe.draft);
+  response.value='Máme pro tebe místo v apartmánu.';
+  const unsafeEdit=await ask('Zkrať text',{operation:'edit',source:'Zkontroluj si pobyt.',field:'message'});
+  assert.ok(unsafeEdit.clarify&&!unsafeEdit.value);
+});
