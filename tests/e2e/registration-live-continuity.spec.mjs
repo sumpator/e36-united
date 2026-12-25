@@ -21,6 +21,7 @@ for(const source of ['other-event handoff','other-event local handoff','legacy o
   if(!source.includes('handoff'))draft.editor={accountId:'m',mode:'plan',baseKey:source==='obsolete saved baseline'?'old saved state':'["plan","",0]',carId:'c2',note:'Soukromý koncept',crewDetails:[]};
   if(!local){const response=await putPlannerDraft(new Request('https://local.test/api/planner-draft',{method:'PUT',body:JSON.stringify({draft})}),c.r.env,{uid:'m'},'https://local.test');expect(response.status).toBe(200);}
   const before=c.r.db.prepare('SELECT * FROM member_planner_drafts').all();await c.open(local?'&draft='+draft.draftId+'#handoff='+Buffer.from(JSON.stringify(draft)).toString('base64url'):'');const form=page.locator('[data-reservation-form]');
+  if(source!=='current editor')await expect(form.locator('[data-car-select]')).toHaveValue('c');
   if(source==='current editor'){await expect(form.locator('[name=note]')).toHaveValue('Soukromý koncept');await expect(form.locator('[name=carId]')).toHaveValue('c2');await expect(form.locator('[name=crew]')).toHaveValue('5')}
   else{await expect(form.locator('[name=note]')).toHaveValue('');await expect(form.locator('[name=crew]')).not.toHaveValue('5');await expect(page.locator('[data-member-plan-open]')).toContainText('Vyplnit předběžnou registraci')}
   expect(c.r.db.prepare('SELECT * FROM member_planner_drafts').all()).toEqual(before);expect(c.r.db.prepare('SELECT COUNT(*) n FROM preliminary_reservations').get().n).toBe(0);expect(c.r.db.prepare('SELECT COUNT(*) n FROM reservations').get().n).toBe(0);expectNoUnexpectedClientErrors(c.observations);
@@ -165,7 +166,7 @@ for(const empty of [true,false])test('Garage defaults primary from the current c
 
 for(const context of ['planner','reservation'])test('car choice adds through the existing form and cancellation preserves selection '+context,async({page})=>{
  const c=await plannerFixture(page,{approved:context==='reservation'});try{
-  if(context==='planner')await c.open();else{await page.goto('/member.html?section=reservation');await expect(page.locator('[data-reservation-car-select]')).toBeVisible()}
+  if(context==='planner')await c.open();else{await page.goto('/member.html?section=reservation');await page.locator('[data-registration-car-action]').click();await expect(page.locator('[data-reservation-car-select]')).toBeVisible()}
   const select=page.locator(context==='planner'?'[data-member-planner-modal] [data-car-select]':'[data-reservation-car-select]');await select.selectOption('c2');await select.selectOption('__add_car__');const modal=page.locator('[data-car-modal]');await expect(modal).toBeVisible();await expect(modal.locator('[name=primary]')).not.toBeChecked();await modal.getByRole('button',{name:'Zavřít formulář auta',exact:true}).click();await expect(select).toHaveValue('c2');await expect(select).toBeFocused();
   await select.selectOption('__add_car__');await modal.locator('[name=nickname]').fill('Výběr nového auta');await modal.locator('[name=model]').fill('328i');await modal.locator('button[type=submit]').click();await expect(modal).toBeHidden();const id=c.r.db.prepare("SELECT id FROM cars WHERE nickname='Výběr nového auta'").get().id;await expect(select).toHaveValue(id);await expect(select).toBeFocused();expect(c.calls.filter(call=>call==='POST /api/cars')).toHaveLength(1);expect(c.calls.some(call=>call.startsWith('PUT /api/reservations'))).toBe(false);expect(c.r.db.prepare("SELECT is_primary FROM cars WHERE id='c'").get().is_primary).toBe(1);expectNoUnexpectedClientErrors(c.observations);
  }finally{await page.close();c.r.db.close()}
@@ -173,7 +174,7 @@ for(const context of ['planner','reservation'])test('car choice adds through the
 
 test('empty overview opens the shared car form and stays in overview after save',async({page})=>{
  const c=await plannerFixture(page,{empty:true});try{
-  await c.open();await page.locator('[data-member-planner-modal]').getByRole('button',{name:'Zavřít Planner',exact:true}).click();await page.locator('.member-sidebar [data-member-section=overview]').click();const add=page.locator('[data-overview-add-car]');await add.click();const modal=page.locator('[data-car-modal]');await expect(modal).toBeVisible();await expect(modal.locator('[name=primary]')).toBeChecked();await modal.getByRole('button',{name:'Zavřít formulář auta',exact:true}).click();await expect(page.locator('[data-member-panel=overview]')).toBeVisible();await add.click();await modal.locator('[name=nickname]').fill('Auto z Přehledu');await modal.locator('[name=model]').fill('328i');await modal.locator('button[type=submit]').click();await expect(modal).toBeHidden();await expect(page.locator('[data-member-panel=overview]')).toBeVisible();await expect(page.locator('.portal-overview-rows')).toContainText('Auto z Přehledu');expect(c.r.db.prepare("SELECT COUNT(*) n FROM cars WHERE member_id='m'").get().n).toBe(1);expect(c.r.db.prepare('SELECT COUNT(*) n FROM reservations').get().n).toBe(0);expectNoUnexpectedClientErrors(c.observations);
+  await c.open();await page.locator('[data-member-planner-modal]').getByRole('button',{name:'Zavřít Planner',exact:true}).click();await page.locator('.member-sidebar [data-member-section=overview]').click();const add=page.locator('[data-overview-add-car]');await add.click();const modal=page.locator('[data-car-modal]');await expect(modal).toBeVisible();await expect(modal.locator('[name=primary]')).toBeChecked();await modal.getByRole('button',{name:'Zavřít formulář auta',exact:true}).click();await expect(page.locator('[data-member-panel=overview]')).toBeVisible();await add.click();await modal.locator('[name=nickname]').fill('Auto z Přehledu');await modal.locator('[name=model]').fill('328i');await modal.locator('button[type=submit]').click();await expect(modal).toBeHidden();await expect(page.locator('[data-member-panel=overview]')).toBeVisible();await expect(page.locator('.portal-overview-rows')).toContainText('Auto z Přehledu');await expect(page.locator('[data-overview-open=garage] .overview-check')).toBeVisible();expect(c.r.db.prepare("SELECT COUNT(*) n FROM cars WHERE member_id='m'").get().n).toBe(1);expect(c.r.db.prepare('SELECT COUNT(*) n FROM reservations').get().n).toBe(0);expectNoUnexpectedClientErrors(c.observations);
  }finally{await page.close();c.r.db.close()}
 });
 
@@ -257,6 +258,21 @@ test('empty garage can leave a draft and resume without submitting a registratio
   await expect(modal.locator('[name=note]')).toHaveValue('Auto doplním po zimě');
   await expect(modal.locator('[name=departure]')).toHaveValue('Sobota');
   await expect(modal.locator('[data-member-planner-add-car]')).toBeVisible();
+  c.r.db.exec("INSERT INTO cars(id,member_id,model,nickname,is_primary) VALUES('other','m','318i','Road',0),('preferred','m','328i','Daily',1);UPDATE events SET registration_status='open',admission_registered_czk=500 WHERE id='e'");
+  await c.open();
+  await expect(modal.locator('[data-car-select]')).toHaveValue('preferred');
+  await expect(modal.locator('[data-car-select-hint]')).toBeHidden();
+  await expect(modal.locator('[data-reservation-submit]')).toBeEnabled();
+  await expect(modal.locator('[name=note]')).toHaveValue('Auto doplním po zimě');
+  await expect(page.locator('[data-registration-car-action]')).toContainText('Daily');
+  await modal.locator('[data-car-select]').selectOption('other');
+  await modal.locator('[data-member-crew-plus]').click();
+  await expect(modal.locator('[data-car-select]')).toHaveValue('other');
+  await expect(modal.locator('[data-planner-draft-status]')).toHaveText('Rozpracovaný plán uložen');
+  await c.open();await expect(modal.locator('[data-car-select]')).toHaveValue('other');
+  c.r.db.exec("DELETE FROM cars WHERE id='other'");
+  await c.open();await expect(modal.locator('[data-car-select]')).toHaveValue('preferred');
+  expect(c.calls).not.toContain('PUT /api/reservations/current');
   expectNoUnexpectedClientErrors(c.observations);
  }finally{c.r.db.close()}
 });

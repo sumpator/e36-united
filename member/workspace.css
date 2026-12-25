@@ -199,8 +199,6 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .member-page[data-member-section] .reservation-unified-card .reservation-large-year{position:static;grid-column:1;grid-row:2;margin:0;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;color:var(--appearance-muted,#a2b4c8);opacity:1;transform:none}
 .member-page[data-member-section] .reservation-unified-card .reservation-card-overlay{display:none}
 .member-page[data-member-section] .reservation-unified-card .reservation-hero-strip::before,.member-page[data-member-section] .reservation-unified-card .reservation-hero-strip::after{display:none}
-.member-page[data-member-section] .reservation-unified-card .reservation-car-hero{position:static;grid-column:2;grid-row:1/3;inset:auto;width:100px;height:64px;opacity:1;border-radius:6px;overflow:hidden;filter:none;transform:none}
-.member-page[data-member-section] .reservation-unified-card .reservation-car-hero img{width:100%;height:100%;object-fit:cover;opacity:1;transform:none;filter:none}
 .member-page[data-member-section] .reservation-summary{grid-template-columns:repeat(2,minmax(0,1fr));border:0;background:none;padding:0}
 .member-page[data-member-section] .reservation-form.is-view-mode:not(:has(.reservation-saved-price:not([hidden]))) .form-title{display:none}
 .member-page[data-member-section] .reservation-summary>div{padding:14px 0;min-height:0;margin:0;background:none;border-bottom:1px solid var(--portal-line)}
@@ -312,7 +310,6 @@ html:has(body.member-page){scrollbar-gutter:stable}
 @media(max-width:760px){
  .member-page[data-member-section] .member-payment-layout:has(>.member-payment-qr){grid-template-columns:minmax(0,1fr)}
  .member-page[data-member-section] .member-payment-qr{justify-items:start}
- .member-page[data-member-section] .reservation-unified-card .reservation-car-hero{width:80px;height:54px}
  .member-page[data-member-section] .reservation-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
 
  .member-page[data-member-section] .club-navigation-cards button{font-size:13px;padding:8px 5px;min-height:48px}
@@ -445,13 +442,8 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .member-page[data-member-section] .reservation-summary small{font-size:11px;letter-spacing:.05em}
 .member-page[data-member-section] .reservation-summary .registration-summary-value{display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.4}
 .member-page[data-member-section] .reservation-summary .member-summary-car-action{border:0;background:none;padding:0;min-height:44px}
-.member-page[data-member-section] .reservation-summary .reservation-car-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:4px 0 0;padding:0;border:0;background:none}
-.member-page[data-member-section] .reservation-summary .reservation-car-choice h3{display:none}
 .member-page[data-member-section] .reservation-car-choice select{width:100%;min-height:44px}
 .member-page[data-member-section] [data-reservation-car-choice][hidden]{display:none!important}
-.member-page[data-member-section] .reservation-message-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0}
-.member-page[data-member-section] .reservation-message-row>p{flex:1 1 240px;margin:0}
-.member-page[data-member-section] .reservation-message-row>button{min-height:44px;flex:none}
 .member-page[data-member-section] .reservation-member-comment{padding:12px;margin:8px 0;border:1px solid var(--portal-line);border-radius:10px}
 .member-page[data-member-section] .club-points-summary{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:center}
 .member-page[data-member-section] .club-points-summary .portal-benefit-card{grid-column:1;grid-row:1;border:0;padding:0}
@@ -550,10 +542,32 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .member-page[data-member-section] .reservation-payment-state{flex:1 1 90px;min-width:0;align-self:flex-start;margin:0;padding:8px 0;border:0;border-radius:0;line-height:1.4}
 .member-page[data-member-section] .reservation-member-comment{flex:3 1 165px;min-width:0;padding:8px 0 8px 12px;margin:0;border:0;border-left:1px solid var(--portal-line);border-radius:0;overflow-wrap:anywhere}
 .member-page[data-member-section] .reservation-member-comment .member-kicker{font-size:11px;letter-spacing:.08em;line-height:1.4}
-.member-page[data-member-section] .reservation-status-card .reservation-request-status{padding:12px 0 0;margin:12px 0 0;border:0;border-top:1px solid var(--portal-line);border-radius:0;background:none}
-.member-page[data-member-section] .reservation-summary .reservation-car-choice{width:auto;align-self:stretch;box-sizing:border-box;grid-template-columns:minmax(110px,1fr) minmax(80px,auto);margin:8px 0 0;gap:10px;padding:0}
+.member-page[data-member-section] .reservation-status-card .reservation-request-status{
+  min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;padding:clamp(12px,1.3vw,18px);margin:12px 0 0;
+  border:1px solid var(--portal-line);border-radius:10px;background:var(--portal-panel);box-shadow:none;overflow-wrap:anywhere
+}
+.member-page .reservation-request-status>.member-kicker{color:var(--appearance-muted);font:700 11px/1.35 var(--portal-font);letter-spacing:.07em}
+.member-page .reservation-request-status>.member-kicker::before{display:none}
+.member-page .reservation-request-status>strong{font:750 18px/1.3 var(--portal-font);color:var(--appearance-ink)}
+.member-page .reservation-request-status[data-decision=rejected]>strong{color:var(--appearance-danger)}
+.member-page .reservation-request-status dl>div{min-width:0;padding:10px 12px;border:0;border-radius:7px;background:var(--portal-wash)}
+.member-page .reservation-request-status dt{font-size:12px;line-height:1.35}
+.member-page .reservation-request-status dd{font:650 14px/1.45 var(--portal-font);margin:3px 0 0}
+.member-page .reservation-request-status p{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.member-page[data-member-section] .reservation-message-row{min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--portal-line)}
+.member-page[data-member-section] .reservation-message-row .reservation-admin-comment{min-width:0;flex:1 1 240px;padding:0;margin:0;border:0;background:none}
+.member-page .reservation-admin-comment b{display:block;font-weight:750;margin-bottom:2px}
+.member-page[data-member-section] .reservation-message-row>button{min-height:44px;max-width:100%;flex:none;white-space:normal}
+@media(max-width:700px){
+  .member-page .reservation-request-status dl{grid-template-columns:minmax(0,1fr);gap:0;border-radius:8px;background:var(--portal-wash)}
+  .member-page .reservation-request-status dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;background:none;border-radius:0}
+  .member-page .reservation-request-status dl>div+div{border-top:1px solid var(--portal-line)}
+  .member-page .reservation-request-status dt{flex:none}
+  .member-page .reservation-request-status dd{text-align:right;margin:0}
+  .member-page[data-member-section] .reservation-message-row>button{width:100%}
+  .member-page[data-member-section=club] .member-agenda-head h1{scroll-margin-top:115px}
+}
 .member-page[data-member-section] .reservation-summary .reservation-car-choice>*{min-width:0;max-width:100%;box-sizing:border-box;margin:0}
-.member-page[data-member-section] .reservation-summary .reservation-car-choice>button{padding:10px 14px;white-space:normal}
 .member-page[data-member-section] .reservation-payment-link{width:100%;justify-content:center;text-align:center;margin-block:12px}
 .member-page[data-member-section] .reservation-member-actions{justify-content:center;flex-wrap:wrap}
 .member-page[data-member-section] .reservation-member-actions>[data-request-change]{justify-content:center;text-align:center}
@@ -573,11 +587,25 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .member-page[data-member-section=club] .member-agenda-head .member-card-stat{min-height:68px;padding:8px 4px;gap:4px}
 .member-page[data-member-section] [data-reward-remaining]{display:inline-block;padding:8px 10px;border-radius:8px;font-weight:800;line-height:1.4}
 .member-page[data-member-section] .is-unlocked [data-reward-remaining]{background:var(--appearance-success-wash,#dff5ea);color:var(--appearance-success,#147044)}
-@media(max-width:370px){.member-page[data-member-section] .reservation-summary .reservation-car-choice{grid-template-columns:minmax(0,1fr)}.member-page[data-member-section] .reservation-member-comment{flex-basis:100%;padding-left:0;border-left:0;border-top:1px solid var(--portal-line)}}
+@media(max-width:370px){.member-page[data-member-section] .reservation-member-comment{flex-basis:100%;padding-left:0;border-left:0;border-top:1px solid var(--portal-line)}}
 
 /* Connected reservation information and compact, clearly separate account controls. */
 .member-page[data-member-section] .portal-overview-rows>div>small{padding-left:7px}
 .member-page[data-member-section] .portal-overview-rows>div>strong{padding-left:7px}
+.portal-overview-rows .overview-check{display:none}
+.member-page[data-member-section] .portal-overview-rows>div>button.is-complete{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  padding:8px 4px;color:var(--appearance-muted,#b7c8dc);font-weight:550;font-size:12px;
+}
+.portal-overview-rows .is-complete .overview-check{
+  display:block;flex:none;width:30px;height:30px;padding:5px;border-radius:50%;
+  color:var(--appearance-success,#69dbaa);background:var(--appearance-success-wash,#143b32);
+}
+.member-page[data-member-section] .portal-overview-rows>div>button:is(:hover,:focus-visible){
+  color:var(--appearance-action,#82c7ff);background:var(--appearance-selected,#17344d);
+}
+.member-page[data-member-section] .portal-overview-rows>div>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.portal-overview-rows button.is-complete:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:3px}
 /* Compact, non-interactive entry prices for the two pre-registration panels. */
 [data-overview-admission],[data-reservation-admission]{container:admission / inline-size;min-width:0}
 .member-page[data-member-section] .overview-reservation-status:has(~ [data-portal-overview-summary] [data-overview-admission]){margin-bottom:14px}
@@ -682,6 +710,73 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .member-page[data-member-section] .reservation-summary .member-summary-car-action:focus-visible{outline:2px solid var(--appearance-action,#70bdff);outline-offset:4px;border-radius:5px}
 .member-page[data-member-section] [data-reservation-car-choice-error]{grid-column:1/-1;color:var(--appearance-danger,#ff8b9b);text-align:left}
 .member-page[data-member-section] .reservation-car-choice select[aria-invalid=true]{border-color:var(--appearance-danger,#ff8b9b)}
+/* A single car tile switches between its cover and the explicit change form. */
+.member-page[data-member-section] .reservation-summary>.reservation-car-tile:has(.car-cover){
+  padding:0;overflow:hidden;align-items:stretch;min-height:145px
+}
+.member-page[data-member-section] .reservation-summary .reservation-car-choice{
+  display:flex;flex-direction:column;flex:1;align-self:stretch;width:100%;margin:0;padding:0;gap:0;min-width:0;border:0;background:none
+}
+.member-page[data-member-section] .reservation-summary .car-cover{
+  position:relative;isolation:isolate;overflow:hidden;flex:1;align-items:flex-start;text-align:left;justify-content:center;
+  gap:4px;padding:16px 18px;white-space:normal;color:var(--appearance-ink,#eff6ff);background:var(--appearance-subtle,#15263b)
+}
+.member-page[data-member-section] .reservation-summary .car-cover[hidden],
+.reservation-car-menu[hidden],.car-cover-photo[hidden]{display:none!important}
+.car-cover-photo,.car-cover-photo::after,.car-cover-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.car-cover-photo{z-index:-1;pointer-events:none}
+.car-cover-photo::after{content:"";background:linear-gradient(90deg,rgba(5,16,29,.92),rgba(6,19,32,.69) 48%,rgba(4,16,24,.24)),linear-gradient(0deg,rgba(0,12,26,.34),transparent 80%)}
+.member-page[data-member-section] .reservation-summary .car-cover small{font-size:10px;font-weight:750;letter-spacing:.13em;color:var(--appearance-muted,#b7c8dc)}
+.member-page[data-member-section] .reservation-summary .car-cover b{max-width:100%;font-size:16px;font-weight:800;line-height:1.25;color:inherit;overflow-wrap:anywhere}
+.car-cover .car-cover-model{font-size:13px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.member-page[data-member-section] .reservation-summary .car-cover:has(.car-cover-photo:not([hidden])),
+.member-page[data-member-section] .reservation-summary .car-cover:has(.car-cover-photo:not([hidden])) small{color:white;text-shadow:0 1px 3px #031426}
+.member-page[data-member-section] .reservation-summary .car-cover em{
+  display:inline-flex;align-items:center;gap:9px;padding:6px 10px;margin-top:8px;
+  color:var(--appearance-action,#82c7ff);background:var(--appearance-surface,#0e1a2a);border:1px solid var(--portal-line);
+  border-radius:7px;font:700 12px/1.35 var(--portal-font);text-shadow:none
+}
+.car-cover em svg{width:15px;height:15px;flex:none}
+.member-page[data-member-section] .reservation-summary .car-cover:is(:hover,:focus-visible) em{background:var(--appearance-selected,#17344d);border-color:var(--appearance-action,#82c7ff)}
+.member-page[data-member-section] .reservation-summary .car-cover:focus-visible{outline:3px solid var(--appearance-action,#82c7ff);outline-offset:-4px;box-shadow:inset 0 0 0 5px white}
+.member-page[data-member-section] .reservation-summary .car-cover:disabled{opacity:1;cursor:default}
+.reservation-car-menu{
+  display:grid;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:center;
+  text-align:left;padding:14px;background:var(--appearance-surface,#101e2d);color:var(--appearance-ink,#eff6ff)
+}
+.member-page[data-member-section] .reservation-car-menu label{grid-column:1/-1;font:700 14px/1.35 var(--portal-font);color:inherit;text-transform:none;letter-spacing:normal}
+.member-page[data-member-section] .reservation-car-menu select{
+  grid-column:1/-1;border-radius:8px;border:1px solid var(--portal-line);min-width:0;min-height:44px;
+  padding:7px 10px;color:inherit;background-color:var(--appearance-subtle,#172a3c);font:600 14px/1.35 var(--portal-font);text-overflow:ellipsis;cursor:pointer
+}
+.member-page[data-member-section] .reservation-car-menu button{min-width:0;min-height:44px;margin:0;padding:8px 4px;font:700 13px/1.35 var(--portal-font);text-transform:none;letter-spacing:normal;justify-content:center;border-radius:8px}
+.member-page[data-member-section] .reservation-car-menu :is(button,select):focus-visible{outline:2px solid var(--appearance-action,#82c7ff);outline-offset:2px}
+.member-page[data-member-section] .reservation-car-menu [data-reservation-car-choice-error]{font-size:13px;letter-spacing:normal;text-transform:none;color:var(--appearance-danger,#ff8b9b)}
+@media(max-width:700px){
+ .member-page[data-member-section] .reservation-car-menu select{font-size:16px}
+ .member-page[data-member-section] .portal-overview-rows>div>button:not(.is-complete){font-size:13px;padding:8px 4px}
+}
+@media(min-width:1051px){
+ .member-page[data-member-section] .reservation-summary>.member-summary-accommodation:nth-child(6){grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
+ .member-page[data-member-section] .reservation-summary>.member-summary-accommodation:nth-child(6) .registration-summary-value{flex-direction:row;align-items:center;gap:12px}
+}
+.member-page[data-member-section] .reservation-workbench[data-registration-mode=reservation] .reservation-hero-strip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;height:auto;min-height:80px;padding:12px 0}
+.member-page[data-member-section] .reservation-workbench[data-registration-mode=reservation] .reservation-hero-strip h3{order:-1}
+.member-page[data-member-section] .reservation-workbench[data-registration-mode=reservation] .reservation-hero-strip .reservation-large-year{margin:0;font:800 24px/1.4 var(--portal-font);color:var(--appearance-action,#82c7ff);letter-spacing:normal;text-shadow:none}
+.member-page[data-member-section] [data-member-meals]{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;justify-self:start;width:fit-content;
+  min-height:46px;padding:10px 16px;border:1px solid var(--portal-line);border-radius:9px;
+  color:var(--appearance-action,#82c7ff);background:var(--appearance-selected,#17344d);font:700 14px/1.35 var(--portal-font);cursor:pointer
+}
+.member-page[data-member-section] [data-member-meals]::before{
+  content:"";width:19px;height:19px;flex:none;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 1-4 5-4 10h4m0-10v18'/%3E%3C/svg%3E") center/contain no-repeat
+}
+.member-page[data-member-section] [data-member-meals]:is(:hover,:focus-visible){border-color:currentColor;color:var(--appearance-action-hover,#b8deff)}
+.member-page[data-member-section] [data-member-meals]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.member-page[data-member-section] [data-booked-services]:not([hidden]){display:grid;gap:10px;padding:14px 0}
+.member-page[data-member-section] [data-booked-services] p{margin:0}
+@media(max-width:600px){.member-page[data-member-section] [data-member-meals]{width:100%}}
 .member-page[data-member-section] [data-reservation-payment-link]{grid-column:1/-1;justify-self:center;width:fit-content;max-width:100%;display:flex;margin:12px auto;justify-content:center}
 .member-page[data-member-section] .car-actions button:not(:disabled){transition:background .15s ease,border-color .15s ease}
 .member-page[data-member-section] .car-actions [data-primary-car]:not(:disabled):hover{background:var(--appearance-selected,rgba(77,163,255,.15));border-color:var(--appearance-action,#70bdff)}

@@ -83,7 +83,15 @@ test('Approved operational settings: stock, inclusive days, Prague meal cutoff a
   const admin=(await(await getAdminReservations(env,new URL(origin+'/?eventId='+event),origin)).json()).reservations.find(r=>r.id===id);
   assert.equal(admin.payment.deadline,'2027-02-15');
   const outbox=db.prepare("SELECT * FROM email_outbox WHERE reservation_id=? AND template_key='reservation_approved'").get(id);
-  assert.ok((await transactionalContent(env,outbox)).facts.some(([k,v])=>k==='Splatnost'&&v==='2027-02-15'));
+  const trial=await transactionalContent(env,outbox);
+  assert.match(trial.next,/neplať/);
+  assert.equal(trial.facts.some(([key])=>key==='Účet'||key==='Variabilní symbol'),false);
+  db.exec("UPDATE events SET payment_test_mode=0 WHERE id='united-2027'");
+  const live=await transactionalContent(env,outbox);
+  assert.ok(live.facts.some(([k,v])=>k==='Splatnost'&&v==='15. února 2027'));
+  assert.ok(live.facts.some(([k,v])=>k==='Variabilní symbol'&&v===(live.reference)));
+  assert.equal((await current()).payment.testMode,false);
+  assert.equal((await current()).payment.deadline,'2027-02-15');
   env.clock=()=>new Date('2027-05-31T22:00:00.000Z'); // 1 June in Prague
   assert.equal((await(await mealReq()).json()).menu.length,0);
   for(const admin of [false,true])assert.equal((await mealReq({revision:1,total:284,items:[{day:'2027-06-12',kind:'dinner',quantity:2}]},admin)).status,400);

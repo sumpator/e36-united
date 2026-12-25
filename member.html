@@ -18,7 +18,8 @@
 <link href="member/reliability.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="mobile-feedback.css?v=20261030-mobile1" rel="stylesheet"/>
 <link href="member/live.css?v=20260930-flow2" rel="stylesheet"/><link rel="stylesheet" href="member/registration-continuity.css?v=20261025-flow1"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261224-entry1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261224-entry4"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261224-entry1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261225-check1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
+<link rel="stylesheet" href="member/meals.css?v=20261225-check1"/>
 <link rel="stylesheet" href="member/account-settings.css?v=20261221-united1"/>
 </head>
 <body class="member-page">
@@ -132,7 +133,7 @@
 </section>
 <article aria-label="Detail registrace" class="reservation-unified-card">
 <div class="reservation-detail-grid">
-<div class="reservation-card-large" data-reservation-card=""><div class="reservation-hero-strip"><div class="reservation-car-hero" data-reservation-car-hero="" hidden=""></div><div class="reservation-card-overlay"></div><div class="reservation-large-year" data-reservation-year="">—</div><h3 data-reservation-title="">E36 United</h3></div><div class="reservation-summary" data-reservation-summary=""></div><section data-booked-services hidden></section></div>
+<div class="reservation-card-large" data-reservation-card=""><div class="reservation-hero-strip"><div class="reservation-card-overlay"></div><div class="reservation-large-year" data-reservation-year="">—</div><h3 data-reservation-title="">E36 United</h3></div><div class="reservation-summary" data-reservation-summary=""></div><section data-booked-services hidden></section></div>
 <div class="reservation-control-stack">
 <section class="reservation-preliminary-detail" data-preliminary-detail hidden>
 <header><h3 data-member-plan-title>Přehled ubytování</h3></header>
@@ -158,7 +159,15 @@
 <div class="reservation-cancel-request" data-cancel-request hidden><label><span>Důvod nebo zpráva pro United tým</span><textarea data-cancel-request-note maxlength="1000" rows="3" placeholder="Volitelná zpráva…"></textarea></label><div><button class="member-danger" data-request-cancel-submit type="button">Odeslat žádost o zrušení</button><button class="member-secondary" data-request-cancel-close type="button">Zpět</button></div></div>
 <div class="reservation-mail-state" data-reservation-mail-state=""><i></i><span>Po odeslání bude registrace čekat na schválení.</span></div>
 </form>
-<section class="reservation-car-choice" data-reservation-car-choice hidden><h3>Změnit auto</h3><label><span class="member-sr-only">Auto registrace</span><select aria-label="Auto registrace" aria-describedby="reservation-car-error" data-reservation-car-select></select></label><button class="member-secondary" data-reservation-car-save type="button">Uložit</button><small data-reservation-car-choice-error id="reservation-car-error" role="alert" hidden></small></section>
+<section class="reservation-car-choice" data-reservation-car-choice hidden>
+  <section class="reservation-car-menu" id="reservation-car-menu" data-reservation-car-menu hidden aria-label="Změnit auto">
+    <label for="reservation-car-select">Auto z garáže</label>
+    <select id="reservation-car-select" aria-label="Auto registrace" aria-describedby="reservation-car-error" data-reservation-car-select></select>
+    <small data-reservation-car-choice-error id="reservation-car-error" role="alert" hidden></small>
+    <button class="member-secondary" data-reservation-car-cancel type="button">Zrušit</button>
+    <button class="member-primary" data-reservation-car-save type="button">Uložit</button>
+  </section>
+</section>
 </div>
 </div>
 </article>
@@ -299,5 +308,5 @@
   </div>
 </dialog>
 <script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261224-entry4" type="module"></script>
+<script src="member.js?v=20261225-check1" type="module"></script>
 </body></html>

@@ -54,6 +54,9 @@ test('visual review of compact states on mobile and desktop',async({page},testIn
  for(const [width,height] of [[360,720],[390,740],[412,760],[1440,960]])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height});await page.goto('/member.html?section=reservation');await page.evaluate(theme=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:theme})),theme);await expect(page.locator('html')).toHaveAttribute('data-theme',theme);await expect(page.locator('[data-reservation-payment-link]')).toBeVisible();
   await waitForScreenshotContent(page,{label:`pixel-${width}-${theme}`});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await expect(page.locator('[data-reservation-car-save]')).toBeHidden();
+  await page.locator('[data-registration-car-action]').click();
+  await expect(page.locator('[data-reservation-car-save]')).toBeVisible();
   const inset=await page.locator('[data-reservation-car-save]').evaluate(button=>button.closest('[data-reservation-summary]>div').getBoundingClientRect().right-button.getBoundingClientRect().right);expect(inset).toBeGreaterThanOrEqual(8);
   await page.screenshot({path:resolve(shots,`reservation-${width}-${theme}-${testInfo.project.name}.png`),fullPage:true,animations:'disabled'});
  }

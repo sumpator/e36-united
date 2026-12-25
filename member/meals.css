@@ -1,0 +1,80 @@
+/* Stravování v členském portálu */
+.member-page .meal-picker{
+  --blue:var(--appearance-action,#82c7ff);--soft:var(--appearance-selected,#17344d);
+  --text:var(--appearance-ink,#edf5ff);--muted:var(--appearance-muted,#afc3d7);
+  box-sizing:border-box;width:min(680px,calc(100% - 24px));max-width:none;max-height:92dvh;
+  margin:auto;padding:0;border:1px solid var(--portal-line);border-radius:18px;
+  color:var(--text);background:var(--portal-panel);font:500 15px/1.4 var(--portal-font);
+  box-shadow:0 24px 70px #020e2040;overscroll-behavior:contain
+}
+.meal-picker::backdrop{background:#031426a8;backdrop-filter:blur(4px)}
+body:has(.meal-picker[open]){overflow:hidden}
+.meal-picker :is(header,.meal-line,.meal-stepper,summary,[data-meal-summary]){display:flex;align-items:center}
+.meal-picker header{justify-content:space-between;gap:14px;padding:20px 24px 0}
+.meal-picker :is(h2,p,fieldset){margin:0}
+.meal-picker h2{color:inherit;font:800 26px/1.2 var(--portal-font);letter-spacing:-.03em}
+.meal-picker header p,.meal-picker small{display:block;color:var(--muted);font:500 13px/1.4 var(--portal-font)}
+.meal-picker header p{margin-top:5px}
+.meal-picker :is(button,input,summary,select){min-height:44px;margin:0;padding:0 12px;border:1px solid var(--portal-line);border-radius:10px;font:700 14px/1.3 var(--portal-font);color:inherit;background:var(--portal-panel);cursor:pointer}
+.meal-picker :is(button:not(:disabled),summary):hover{color:var(--blue);border-color:currentColor}
+.meal-picker :is(button,input,select,summary):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.meal-picker button:disabled{opacity:.5;cursor:default}
+.meal-picker svg{display:block;width:21px;height:21px;flex:none}
+.meal-picker [data-meal-close]{border-radius:50%;padding:0 11px;background:var(--portal-wash)}
+.meal-picker [data-meal-options]{padding:18px 24px 14px}
+.meal-picker select{margin:14px 24px 0;width:calc(100% - 48px)}
+.meal-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.meal-picker [data-plan]{
+  position:relative;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:start;gap:6px;
+  min-width:0;padding:15px;text-align:left;border-radius:14px;transition:background .15s,border-color .15s
+}
+.meal-picker [data-plan][aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--soft)}
+.meal-picker [data-plan][aria-pressed=true]::after{content:"✓";position:absolute;top:12px;right:12px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:var(--appearance-on-action,#081522)}
+.meal-picker [data-plan] i{display:grid;place-items:center;height:42px;width:42px;color:var(--blue);background:var(--soft);border-radius:12px;margin-bottom:3px}
+.meal-picker [data-plan] i svg{width:26px;height:26px}
+.meal-picker [data-plan][aria-pressed=true] i{background:var(--portal-panel)}
+.meal-picker [data-plan] b{color:var(--text);font-size:17px}
+.meal-picker [data-plan] strong{color:var(--blue);font-size:20px;margin-top:8px;white-space:nowrap;letter-spacing:-.025em}
+.meal-picker summary{gap:10px;padding:10px 14px;list-style:none;background:var(--portal-wash)}
+.meal-picker summary::-webkit-details-marker{display:none}
+.meal-picker summary::after{content:"";width:8px;height:8px;margin:0 4px 4px auto;transform:rotate(45deg);border-right:2px solid;border-bottom:2px solid}
+.meal-picker details[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}
+.meal-picker summary svg{color:var(--blue)}
+.meal-picker fieldset{border:0;min-width:0;padding:0;margin-top:16px}
+.meal-picker legend{padding:0 0 5px;text-transform:capitalize;color:var(--blue);font:750 15px/1.5 var(--portal-font)}
+.meal-picker .meal-line{justify-content:space-between;gap:8px;border-top:1px solid var(--portal-line);padding:8px 0}
+.meal-picker label{font-weight:700}
+.meal-picker .meal-stepper>*{min-width:0;width:44px;padding:0;text-align:center;border-radius:9px}
+.meal-stepper button{color:var(--blue);font-size:21px;background:var(--portal-wash)}
+.meal-picker .meal-stepper input{font-size:16px;appearance:textfield;cursor:text;border-color:transparent}
+.meal-stepper input::-webkit-inner-spin-button,.meal-stepper input::-webkit-outer-spin-button{appearance:none}
+.meal-picker .meal-fixed{font-size:13px;background:var(--portal-wash);padding:12px;margin-bottom:12px;border-radius:10px}
+.meal-picker [data-clear-meals]{display:block;border:0;margin:6px auto -8px;color:var(--muted);font-size:13px}
+.meal-picker [hidden]{display:none}
+.meal-picker footer{position:sticky;bottom:0;padding:14px 24px 20px;border-top:1px solid var(--portal-line);background:var(--portal-panel)}
+.meal-picker [role=status]:empty{display:none}
+.meal-picker [role=status]:not(:empty){margin-bottom:10px}
+.meal-picker [data-meal-summary]{justify-content:space-between;gap:8px;color:var(--muted);font-size:13px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.meal-picker [data-meal-summary] b{display:block;color:var(--text);font-size:17px}
+.meal-picker [data-meal-summary] span:first-child b{color:var(--blue)}
+.meal-picker button[type=submit]{width:100%;margin-top:14px;min-height:48px;color:var(--appearance-on-action,#081522);background:var(--blue);border:0;font-size:15px}
+.meal-picker button[type=submit]:not(:disabled):hover{color:var(--appearance-on-action,#081522);filter:brightness(.92)}
+@media(max-width:620px){
+  .meal-picker :is(header,[data-meal-options],footer){padding-inline:14px}
+  .meal-picker select{margin-inline:14px;width:calc(100% - 28px)}
+  .meal-plans{grid-template-columns:1fr;gap:8px}
+  .meal-picker [data-plan]{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 10px;padding:12px;align-items:center}
+  .meal-picker [data-plan] i{grid-row:1/3;margin:0}
+  .meal-picker [data-plan][aria-pressed=true]::after{left:6px;top:5px;width:17px;height:17px;font-size:12px}
+  .meal-picker [data-plan] strong{grid-row:1/3;grid-column:3;margin:0;font-size:17px}
+  .meal-picker [data-plan] b{font-size:16px}
+  .meal-picker [data-plan] small{font-size:12px}
+  .meal-picker [data-meal-summary] b{font-size:15px}
+}
+@media(max-width:365px){
+  .meal-picker [data-plan]{padding:10px;column-gap:7px}
+  .meal-picker [data-plan] i{width:34px;height:36px}
+  .meal-picker [data-plan] :is(b,strong){font-size:15px}
+  .meal-picker .meal-stepper input{width:32px}
+}
+@media(max-height:520px){.meal-picker footer{position:static}}

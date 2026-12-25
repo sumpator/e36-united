@@ -23,7 +23,7 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.equal(db.prepare('SELECT email_verified FROM members WHERE id=?').get(auth.uid).email_verified,1);
   assert.equal(db.prepare('SELECT role FROM members WHERE id=?').get(auth.uid).role,'member');
   db.prepare("INSERT INTO cars(id,member_id,model) VALUES('driver-car',?,'BMW')").run(auth.uid);
-  db.exec(`UPDATE events SET registration_status='open' WHERE id='united-2027';
+  db.exec(`UPDATE events SET registration_status='open',payment_test_mode=0 WHERE id='united-2027';
    INSERT OR IGNORE INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,capacity_per_unit,units_total) VALUES('united-2027-brick','united-2027','Zděná chatka','cabin','limited',4,2)`);
   db.exec(read('tariffs'));
   const payload={eventId:event,arrival:'Pátek',departure:'Neděle',carId:'driver-car',crew:2,accommodation:'Chatka',accommodationOptionId:'united-2027-brick',accommodationUnits:2,showShine:'Ne',quotedTotalCzk:3432};
@@ -69,8 +69,13 @@ export async function exercise2027({env,db},auth,owner,verify,checkQr){
   assert.deepEqual(await sums(),[{day,kind,quantity:2,reservations:id}]);
   assert.equal(db.prepare("SELECT count(*) n FROM admin_actions WHERE action_type='reservation_meals' AND admin_member_id=?").get(owner).n,1);
   const outbox=db.prepare("SELECT * FROM email_outbox WHERE reservation_id=? AND template_key='reservation_approved'").get(id);
-  const mail=renderTransactionalEmail(outbox.template_key,await transactionalContent(env,outbox)).text.replace(/\u00a0/g,' ');
-  for(const value of ['3636363601/2010','2 932,00 Kč','United Classic Cars','Zbraslavice','2027-06-12','284'])assert.ok(mail.includes(value),value);
+  const rendered=renderTransactionalEmail(outbox.template_key,await transactionalContent(env,outbox));
+  assert.ok(rendered.subject.includes(payment.variableSymbol)&&!rendered.subject.includes(id));
+  assert.ok(rendered.html.includes('reservation='+id)&&!rendered.html.replace(/href="[^"]*"/g,'').includes(id));
+  assert.ok(rendered.html.includes('section=club')&&rendered.html.includes('section=photos'));
+  assert.ok(!rendered.text.includes('2027-06-'));
+  const mail=rendered.text.replace(/\u00a0/g,' ');
+  for(const value of ['3636363601/2010','2 932,00 Kč','United Classic Cars','Zbraslavice','11.–13. června 2027','12. června · Večeře','284','Rezervace: '+payment.variableSymbol])assert.ok(mail.includes(value),value);
   await pay(100);assert.equal((await current()).payment.remainingCzk,184);
   await pay(184);assert.equal((await current()).payment.spayd,null);
   db.prepare("UPDATE reservations SET status='cancelled' WHERE id=?").run(id);assert.deepEqual(await sums(),[]);

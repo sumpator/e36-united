@@ -74,7 +74,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       INSERT INTO cars(id,member_id,model) VALUES('car-001','n','E36');
       INSERT OR IGNORE INTO event_accommodation_options(id,event_id,name,kind,inventory_mode,units_total,capacity_per_unit,unit_price_czk,person_price_czk,bedding_fee_per_person_czk,city_tax_per_person_per_night_czk)
       VALUES('brick','e','Chatka zděná','cabin','limited',20,4,740,250,60,50)`);
-    await prepareE2ePage(page);
+    await prepareE2ePage(page,{cars:[{id:'car-alt',nickname:'Druhé auto',model:'320i',body:'Sedan',primary:false,photos:[]},{id:'car-001',nickname:'Estoril',model:'328i',body:'Coupé',primary:true,photos:[]}]});
     for(const path of ['events/current','reservations/current','preliminary-reservations/current']){
       await page.route('https://api.e36united.cz/api/'+path,async route=>{
         const q=route.request(),method=q.method();if(method==='OPTIONS')return route.fulfill({status:204,headers});
@@ -123,7 +123,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     const intro=page.locator('[data-onboarding-intro-modal]');
     await page.addLocatorHandler(intro,()=>intro.getByRole('button',{name:'Zavřít úvod',exact:true}).click());
     const modal=page.locator('[data-member-planner-modal]'),open=page.locator('[data-member-plan-open]');
-    async function checkForm(){await open.click();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
+    async function checkForm(){await open.click();await expect(modal.locator('[data-car-select]')).toHaveValue('car-001');await expect(modal.locator('[data-car-select-hint]')).toBeHidden();await expect(modal.locator('[name=departure]')).toHaveValue(entry.departure);await expect(modal.locator('[data-admission-summary]')).toContainText('Celkem: '+money(expected)+' Kč');}
     async function submit(path){const response=page.waitForResponse(x=>x.request().method()==='PUT'&&new URL(x.url()).pathname==='/api/'+path);await modal.locator('[data-reservation-submit]').click();const got=await response;expect(got.status(),await got.text()).toBe(200);return await got.json();}
     if(entry.at){
       const strip=page.locator('[data-reservation-admission]');
@@ -183,7 +183,14 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
     }
     const saved=(await submit('reservations/current')).reservation;
     expect(saved).toMatchObject({attendanceType:entry.type,departure:entry.departure,stayNights:entry.nights,amountDueCzk:expected,eventId});
-    if(entry.at)env.clock=()=>new Date('2027-02-02T12:00:00Z');
+    if(entry.at){
+      await expect(page.locator('[data-reservation-state-label]')).toContainText(/ČEKÁ/);
+      await expect(page.locator('[data-booked-services] a[href^="tel:"],[data-booked-services] [data-unit-allocation]')).toHaveCount(0);
+      await expect(page.locator('[data-overview-open=reservation]')).not.toHaveClass(/is-complete/);
+      await expect(page.locator('[data-reservation-car-select]')).toBeHidden();
+      await expect(page.locator('[data-registration-car-action]')).toBeVisible();
+      env.clock=()=>new Date('2027-02-02T12:00:00Z');
+    }
     const approved=await patchAdminReservation(request({status:'approved'},'PATCH'),env,admin,saved.id,origin);
     expect(approved.status,await approved.clone().text()).toBe(200);
     async function verify(expectedStay,total,template='reservation_approved'){
@@ -249,11 +256,20 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
         await route.fulfill({status:resp.status,headers,body:await resp.text()});
       });
       const manage=page.locator('[data-booked-services] button');
-      await expect(manage).toBeVisible();await manage.click();
+      await expect(manage).toBeVisible();await expect(manage).toHaveText('Přidat stravování');expect((await manage.boundingBox()).height).toBeGreaterThanOrEqual(44);await manage.click();
       const dialog=page.getByRole('dialog',{name:'Stravování'});
-      await dialog.getByRole('spinbutton').nth(2).fill('2');
+      await expect(dialog.getByRole('button',{name:'Uložit stravování'})).toBeDisabled();
+      await dialog.getByRole('button',{name:/Polopenze/}).click();
+      await expect(dialog).toContainText('Strava 584 Kč');
+      await dialog.getByRole('button',{name:/Plná penze/}).click();
+      await expect(dialog).toContainText('Strava 912 Kč');
+      await dialog.getByText('Vlastní výběr').click();
+      for(const field of await dialog.getByRole('spinbutton').all())await expect(field).toHaveValue('2');
+      await dialog.getByRole('spinbutton').nth(0).fill('0');
+      await dialog.getByRole('spinbutton').nth(1).fill('0');
       await expect(dialog).toContainText('Strava 284 Kč');
       await dialog.getByRole('button',{name:'Zavřít'}).click();await manage.click();
+      await dialog.getByText('Vlastní výběr').click();
       await expect(dialog.getByRole('spinbutton').nth(2)).toHaveValue('0');
       await dialog.getByRole('spinbutton').nth(2).fill('2');await dialog.getByRole('button',{name:'Uložit stravování'}).click();
       await expect(manage).toHaveText('Upravit stravování');
@@ -261,7 +277,7 @@ for(const entry of cases)test('public planner to approval and mail: '+entry.type
       await page.goto('/member.html?section=payments');
       await page.locator('[data-member-panel=payments] [data-member-meals]').click();
       await expect(dialog.getByRole('spinbutton').nth(2)).toHaveValue('2');
-      await expect(dialog).toContainText('Celkem 2326 Kč');
+      await expect(dialog).toContainText('Celkem 2 326 Kč');
       const drawer=adminPage.locator('[data-reservation-drawer] article[data-reservation-id="'+saved.id+'"]');
       await expect(drawer).toContainText('Nákup');
       await adminPage.route('https://api.e36united.cz/api/admin/reservations/'+saved.id+'/meals',async route=>{

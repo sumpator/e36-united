@@ -56,11 +56,16 @@ for(const width of [1440,390])test(`transactional Mailing history, safe failure 
 for(const width of [1440,390])for(const theme of ['light','dark'])test(`transactional email render and blocked images ${width} ${theme}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});await page.emulateMedia({colorScheme:theme});await images(page);
  await page.route('**/__transactional-preview/*',route=>{const kind=new URL(route.request().url()).pathname.split('/').at(-1);return route.fulfill({contentType:'text/html',body:renderTransactionalEmail(kind,transactionalExample(kind)).html})});
- for(const kind of ['reservation_payment','merch_confirmation','reservation_rejected']){
+ for(const kind of ['request_approved','reservation_approved','reservation_payment','merch_confirmation','reservation_rejected']){
   await page.goto('/__transactional-preview/'+kind);await expect(page.getByRole('heading',{level:1})).toHaveText(TRANSACTIONAL_TYPES[kind][1]);
   await expect.poll(()=>page.locator('img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
-  await page.screenshot({path:info.outputPath(kind+'.png'),fullPage:kind==='merch_confirmation',animations:'disabled'});
+  if(kind.endsWith('_approved')){
+    await expect(page.getByText('Doplň si historii')).toHaveAttribute('href','https://e36united.cz/member.html?section=club');
+    await expect(page.locator('body')).toContainText('11.–13. června 2027');
+    await expect(page.locator('body')).not.toContainText('2027-06-');
+  }
+  await page.screenshot({path:info.outputPath(kind+'.png'),fullPage:kind==='merch_confirmation'||kind.endsWith('_approved'),animations:'disabled'});
  }
  await page.route('**/*',route=>route.request().resourceType()==='image'?route.abort('blockedbyclient'):route.fallback());
  await page.goto('/__transactional-preview/merch_confirmation');await expect(page.getByRole('heading',{name:'Objednávku jsme přijali',exact:true})).toBeVisible();await expect(page.getByText('Celkem uhrazeno',{exact:true})).toBeVisible();

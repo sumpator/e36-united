@@ -10,6 +10,14 @@ const triggers={account_created:'Jen při založení účtu s již ověřeným e
 export function transactionalExample(kind){
  const merch=kind.startsWith('merch'),items=merch?Array.from({length:kind==='merch_confirmation'?6:1},(_,i)=>({name:i?'Tričko s dlouhým názvem kolekce E36 UNITED — zkušební rekapitulace':'Not Fast, Not Furious',color:'Tmavě šedá',size:'XL',quantity:1,unitPriceMinor:69000,imageUrl:'https://e36united.cz/assets/images/merch/not-fast-not-furious-dark-grey-card.webp'})):[];
  const total=merch?items.reduce((sum,item)=>sum+item.unitPriceMinor*item.quantity,0)/100:1380,paid=kind==='merch_confirmation'?0:merch?690:690;
+ if(/^(reservation_|request_)/.test(kind)){
+  const financial=['reservation_payment','reservation_approved','request_approved','reservation_changed'].includes(kind);
+  return {reference:'2027000123',url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation'),
+   facts:[['Ročník','United 2027'],['Termín','11.–13. června 2027'],['Místo','Zbraslavice'],['Rezervace','2027000123'],
+    ['Příjezd','Sobota 12. června'],['Odjezd','Neděle 13. června'],['Počet nocí účasti','1'],['Posádka','1'],['Ubytování','Zděná chatka'],
+    ...(financial?[['Vjezd za auto',czk(500)],['Cena ubytování',czk(1451)],['Celkem',czk(1951)],['Celkem uhrazeno',czk(paid)],['Zbývá',czk(1951-paid)],['Účet','19-2000145399/0800 · pouze ukázka'],['Variabilní symbol','2027000123'],['Splatnost','15. února 2027']]:[])],
+   next:'Ukázka šablony. Nic neplať.',reason:'Ukázka bez skutečné rezervace.'};
+ }
  const financial=merch||kind.includes('payment')||kind==='reservation_approved'||kind==='reservation_changed',remaining=total-paid;
  return {reference:kind.startsWith('merch')?'UM-0000123':'United 2026 · ukázka',url:portalLink(kind.startsWith('merch')?'merch':kind.includes('payment')?'payments':'reservation'),
   facts:[['Jméno','Eva Nováková'],['Ročník','United 2026'],...(kind.includes('payment')?[['Přijatá částka',czk(paid)]]:[]),...(financial?[['Celkem',czk(total)],['Celkem uhrazeno',czk(paid)],['Zbývá',czk(remaining)],...(remaining?[['Účet','19-2000145399/0800 · pouze ukázka'],['Variabilní symbol','2026000123']]:[])]:[])],

@@ -10,8 +10,14 @@ test('empty car choice recovers to one valid save and preserves the existing res
  r.db.exec("UPDATE reservations SET car_id='c' WHERE id='r'");
  const o=await prepareE2ePage(page,{authenticated:true,reservation,cars,member:{id:'m'},showProgramLive:false});let writes=0;
  await page.route('**/api/reservations/r/car',async route=>{writes++;const q=route.request(),res=await updateReservationCar(new Request(q.url(),{method:'PATCH',headers:{'Content-Type':'application/json'},body:q.postData()}),r.env,{uid:'m'},'r','http://127.0.0.1:4173');await route.fulfill({status:res.status,headers,json:await res.json()})});
- await page.goto('/member.html?section=reservation');const select=page.locator('[data-reservation-car-select]'),save=page.locator('[data-reservation-car-save]');await expect(select).toHaveValue('c');await select.selectOption('');await save.click();await expect(page.locator('[data-reservation-car-choice-error]')).toHaveText('Vyber skutečné auto z garáže.');expect(writes).toBe(0);expect(r.db.prepare("SELECT car_id FROM reservations WHERE id='r'").get().car_id).toBe('c');
- await select.selectOption('c2');await expect(page.locator('[data-reservation-car-choice-error]')).toBeHidden();await expect(save).toBeEnabled();await save.click();await expect.poll(()=>r.db.prepare("SELECT car_id FROM reservations WHERE id='r'").get().car_id).toBe('c2');await expect(save).toBeEnabled();expect(writes).toBe(1);expectNoUnexpectedClientErrors(o);
+ await page.goto('/member.html?section=reservation');const select=page.locator('[data-reservation-car-select]'),save=page.locator('[data-reservation-car-save]');const toggle=page.locator('[data-registration-car-action]');
+ await expect(toggle).toContainText('Změnit auto');await expect(select).toBeHidden();
+ await toggle.click();await expect(select).toBeFocused();await expect(select).toHaveValue('c');
+ await select.selectOption('c2');await page.locator('[data-reservation-car-cancel]').click();
+ await expect(toggle).toBeFocused();await expect(select).toBeHidden();expect(writes).toBe(0);
+ await toggle.click();await expect(select).toHaveValue('c');await select.press('Escape');
+ await expect(toggle).toBeFocused();await toggle.click();await select.selectOption('');await save.click();await expect(page.locator('[data-reservation-car-choice-error]')).toHaveText('Vyber skutečné auto z garáže.');expect(writes).toBe(0);expect(r.db.prepare("SELECT car_id FROM reservations WHERE id='r'").get().car_id).toBe('c');
+ await select.selectOption('c2');await expect(page.locator('[data-reservation-car-choice-error]')).toBeHidden();await expect(save).toBeEnabled();await save.click();await expect.poll(()=>r.db.prepare("SELECT car_id FROM reservations WHERE id='r'").get().car_id).toBe('c2');await expect(save).toBeEnabled();await expect(save).toBeHidden();await expect(toggle).toBeFocused();await expect(toggle).toContainText('Track');expect(writes).toBe(1);expectNoUnexpectedClientErrors(o);
  }finally{r.db.close()}
 });
 

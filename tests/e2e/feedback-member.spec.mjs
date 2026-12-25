@@ -199,6 +199,8 @@ test('approved reservation change supports sold-out inquiry, compact layouts and
   if(process.env.E36_REVIEW_SCREENSHOTS){const reviewImage=detailCard.locator('.member-saved-accommodation-visual img');await reviewImage.evaluate(image=>{image.src='assets/images/program/saturday.webp'});await expect.poll(()=>reviewImage.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true)}
   await page.screenshot({path:info.outputPath('reservation-detail-desktop.png'),fullPage:true});
   if(process.env.E36_REVIEW_SCREENSHOTS){await page.screenshot({path:'test-results/member-ux-final/approved-detail-1440.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'test-results/member-ux-final/approved-detail-390.png',fullPage:true});await detailCard.locator('[data-reservation-card]').screenshot({path:'test-results/member-ux-final/approved-summary-390.png'});await page.setViewportSize({width:1440,height:1000})}
+  await expect(page.locator('[data-reservation-car-select]')).toBeHidden();
+  await clickReady(page.locator('[data-registration-car-action]'));
   await page.locator('[data-reservation-car-select]').selectOption('car-002');await clickReady(page.locator('[data-reservation-car-save]'));
   await expect.poll(()=>observations.reservationCarWrites.length).toBe(1);expect(observations.reservationCarWrites[0]).toEqual({carId:'car-002'});await expect(page.locator('[data-reservation-summary]')).toContainText('Touring');
   const form=page.locator('[data-reservation-form]'),feedback=page.locator('[data-reservation-form-status]'),changeModal=page.locator('[data-reservation-change-modal]');await clickReady(page.locator('[data-request-change]'));await expect(changeModal).toBeVisible();await expect(form).toHaveClass(/is-editing/);await expect(form.locator('.reservation-form-row')).toHaveCount(3);await expect(page.locator('[data-reservation-summary]')).toContainText('Chatka Premium');await expect(form.locator('[name=accommodationOptionId]')).toBeEnabled();await expect(form.locator('[name=accommodationOptionId] option[value="cabin-standard"]')).toContainText('VYPRODÁNO — LZE POŽÁDAT INDIVIDUÁLNĚ');await form.locator('[name=accommodationOptionId]').selectOption('cabin-standard');await expect(page.locator('[data-accommodation-availability]')).toContainText('individuální žádost');await form.locator('[data-member-crew-plus]').click();await expect(form.locator('[name=crew]')).toHaveValue('3');
@@ -289,3 +291,82 @@ test('photo upload failure clears busy state and retry uses the same car and suc
   await submit.click();await expect(page.locator('[data-car-modal]')).toBeHidden();expect(uploads).toBe(2);
   expect(observations.requests).not.toContain('POST /api/cars');expectNoUnexpectedClientErrors(observations);
 });
+
+for(const [type,decision,width,theme] of [
+  ['change','approved',1440,'light'],['change','rejected',320,'dark'],
+  ['change','pending',390,'light'],['cancellation','approved',390,'dark'],
+  ['cancellation','rejected',1440,'dark'],['cancellation','pending',320,'light']
+])test(`reservation decision layout ${type} ${decision} ${width}`,async({page})=>{
+  const change=type==='change',decided=decision!=='pending';
+  const adminComment=decided?(width===1440?'Potvrzujeme ti změnu.':'Zpráva týmu\n'+'A'.repeat(220)):'';
+  const request={id:'decision',type,status:decision,adminComment,memberNote:'Poznámka pro tým.',proposed:change?{arrival:'Sobota',departure:'Neděle',crew:1,accommodation:'Zděná chatka',amountDueCzk:1951}:null};
+  const reservation={...paidReservation,status:!change&&decision==='approved'?'cancelled':'approved',request,memberComment:adminComment};
+  await page.setViewportSize({width,height:920});await page.addInitScript(t=>localStorage.setItem('e36UnitedAppearance',t),theme);
+  const observations=await prepareE2ePage(page,{authenticated:true,reservation,cars:reservationCars});
+  await page.goto('/member.html?section=reservation');
+  const box=page.locator('[data-reservation-request-status]'),message=box.locator('.reservation-admin-comment'),ack=box.locator('[data-reservation-request-acknowledge]');
+  await expect(box).toBeVisible();await expect(box).toHaveCSS('box-shadow','none');
+  await expect(box).toHaveAttribute('data-decision',decision);
+  await expect(page.locator('[data-reservation-member-comment]')).toBeHidden();
+  if(change)await expect(box.locator('dl')).toContainText('1 osoba');
+  else await expect(box.locator('dl')).toHaveCount(0);
+  if(decided)await expect(message).toContainText(adminComment);
+  await expect(ack).toHaveCount(change&&decided?1:0);
+  expect(await box.evaluate(node=>{
+    const rect=node.getBoundingClientRect();
+    return node.scrollWidth<=node.clientWidth+1&&rect.right<=innerWidth+1&&[...node.children].every(child=>child.getBoundingClientRect().left>=rect.left+10);
+  })).toBe(true);
+  if(change&&decided){
+    await ack.click();await expect(box).toBeHidden();expect(observations.reservationRequestAcknowledgements).toHaveLength(1);
+  }
+  expectNoUnexpectedClientErrors(observations);
+});
+
+for(const [width,theme,mode] of [[1440,'light','weekend'],[390,'dark','visit'],[320,'light','locked'],[390,'light','closed']]){
+  test(`meal picker ${mode} ${width}`,async({page})=>{
+    const sat='2027-06-12',sun='2027-06-13',locked=mode==='locked';
+    const menu=[{day:sat,kind:'breakfast',price:150},{day:sat,kind:'lunch',price:164},{day:sat,kind:'dinner',price:142},{day:sun,kind:'breakfast',price:150}];
+    const data={menu:mode==='closed'?[]:locked?menu.slice(1):menu,dayVisit:mode==='visit',crew:2,items:locked?[{...menu[0],quantity:1}]:[],mealTotal:locked?150:0,amountDue:locked?2150:2000,paid:2000,revision:7};
+    const reservation={...paidReservation,eventId:'united-2027',eventYear:2027,mealItems:data.items,mealTotalCzk:data.mealTotal};
+    await page.setViewportSize({width,height:844});await page.addInitScript(t=>localStorage.setItem('e36UnitedAppearance',t),theme);
+    const observations=await prepareE2ePage(page,{authenticated:true,reservation,cars:reservationCars});
+    const writes=[];
+    await page.route('**/api/reservations/*/meals',async route=>{
+      const req=route.request();
+      if(req.method()==='GET')return reply(route,data);
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS','Access-Control-Allow-Headers':'*'}});
+      writes.push(req.postDataJSON());return reply(route,{message:'Objednávka se mezitím změnila.'},409);
+    });
+    await page.goto('/member.html?section=reservation');
+    await page.locator('[data-booked-services] [data-member-meals]').click();
+    const modal=page.getByRole('dialog',{name:'Stravování'}),save=modal.getByRole('button',{name:'Uložit stravování'});
+    await expect(modal).toContainText('Celá posádka · 2 osoby');
+    if(mode==='closed'){
+      await expect(modal).toContainText('není otevřená nabídka');await expect(save).toBeHidden();
+    }else{
+      await expect(save).toBeDisabled();
+      const plan=modal.locator('[data-plan=full]');
+      await expect(plan).toContainText(mode==='weekend'?'1 212 Kč':locked?'1 062 Kč':'912 Kč');
+      await plan.click();await expect(plan).toHaveAttribute('aria-pressed','true');
+      if(mode==='visit'){
+        await modal.getByLabel('Den návštěvy').selectOption(sun);
+        await expect(plan).toHaveCount(0);await modal.locator('[data-plan=breakfast]').click();
+        await expect(modal).toContainText('Strava 300 Kč');
+      }
+      await modal.getByText('Vlastní výběr').click();
+      const fields=modal.getByRole('spinbutton');
+      await expect(fields).toHaveCount(mode==='visit'?1:data.menu.length);
+      for(const field of await fields.all())await expect(field).toHaveValue('2');
+      await modal.getByRole('button',{name:/Ubrat porci/}).first().click();
+      await expect(fields.first()).toHaveValue('1');
+      expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await save.click();
+      await expect(modal.getByRole('status')).toContainText('Objednávka se mezitím změnila.');
+      await expect(fields.first()).toHaveValue('1');
+      const quantities=mode==='visit'?[0,0,0,1]:locked?[1,2,2]:[1,2,2,2];
+      expect(writes).toEqual([{revision:7,total:mode==='visit'?150:locked?898:1062,items:data.menu.map((s,i)=>({...s,quantity:quantities[i]}))}]);
+    }
+    await modal.getByRole('button',{name:'Zavřít'}).click();await expect(modal).toHaveCount(0);
+    expect(observations.pageErrors).toEqual([]);
+  });
+}

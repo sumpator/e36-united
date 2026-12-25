@@ -1,7 +1,7 @@
 import {nextEventPresentation} from '../../public-event-presentation.js?v=20261213-date';
 import {navigationIcon} from '../../navigation-icons.js?v=20261030-history1';
 import { reservationStatusPresentation } from '../reservation-status.js?v=20261031-pixel1';
-import { deriveOverviewState } from '../../member-portal-state.js?v=20261221-united1';
+import { deriveOverviewState, selectPrimaryCar } from '../../member-portal-state.js?v=20261221-united1';
 import { $, esc } from '../ui.js?v=20260924-merch2';
 
 export function createMemberOverview({
@@ -19,13 +19,56 @@ export function createMemberOverview({
   let onboardingModalIdentity='';
   let onboardingModalRestoreFocus=null;
   let onboardingBound=false;
+  function overviewRow(id,title,value,action){
+    return `<div>
+      <i aria-hidden="true">${navigationIcon(id)}</i>
+      <small>${title}</small>
+      <strong data-overview-value="${id}">${esc(value)}</strong>
+      <button type="button" data-overview-open="${id}">
+        <svg class="overview-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+        <span>${action}&nbsp;→</span>
+      </button>
+    </div>`;
+  }
+
+  // Account, garage and Club updates can arrive after the reservation. Keep button focus.
+  function refreshOverviewRows(){
+    const rows=$('.portal-overview-rows');
+    if(!rows)return;
+    const {cars,profile,club,reservation}=getData();
+    const car=cars.find(item=>item.id===reservation?.carId)||selectPrimaryCar(cars);
+    const carLabel=car&&[car.nickname,car.model,car.body].filter(Boolean).join(' · ');
+    const profileReady=club?.profileCompletion?.requiredFields??Boolean(profile?.name&&profile.email&&profile.memberCode);
+    const reviewed=Boolean(club?.historyCompletedAt||club?.profileCompletion?.historyReviewed);
+    const approved=reservation?.status==='approved'&&!reservation.changePending&&!reservation.cancellationPending;
+    const states={
+      garage:cars.length>0&&'Auto je v garáži.',
+      reservation:approved&&'Rezervace je schválená.',
+      account:profileReady&&profile?.emailVerified&&'Údaje jsou vyplněné a e-mail je ověřený.',
+      club:reviewed&&'Minulé ročníky máš projité.',
+    };
+    for(const [id,description] of Object.entries(states)){
+      const button=$(`[data-overview-open="${id}"]`,rows);
+      button.classList.toggle('is-complete',Boolean(description));
+      if(description)button.setAttribute('aria-description',description);
+      else button.removeAttribute('aria-description');
+    }
+    const garage=$('[data-overview-open="garage"]',rows);
+    garage.toggleAttribute('data-overview-add-car',!cars.length);
+    $('span',garage).textContent=(cars.length?'Otevřít Garáž':'Přidat auto')+'\u00a0→';
+    $('[data-overview-value="garage"]',rows).textContent=carLabel||'Zatím nemáš přidané auto';
+    $('[data-overview-value="account"]',rows).textContent=profile?.name||'Doplň osobní údaje';
+    $('[data-overview-value="club"]',rows).textContent=states.club||'Ověřené účasti, body a ocenění';
+  }
+
   function renderMemberCard(){
+    refreshOverviewRows();
     const data=getData(),p=data.profile||{},nickname=p.nickname||p.name?.split(' ')[0]||'Driver';
     const nameEl=$('[data-card-name]');if(nameEl)nameEl.textContent=(p.name||'United Member').toUpperCase();const summaryName=$('[data-summary-name]');if(summaryName)summaryName.textContent=p.name||'United Member';
     const code=p.memberCode?String(p.memberCode).replace(/^EU-?/i,'').slice(-6):String((p.email||nickname).split('').reduce((total,character)=>total+character.charCodeAt(0),0)%900+100);
     const idEl=$('[data-card-id]');if(idEl)idEl.textContent=code;
     const summaryCode=$('[data-summary-member-code]');if(summaryCode)summaryCode.textContent=p.memberCode||`EU${code}`;
-    const car=data.cars.find(item=>item.primary)||data.cars[0];const carEl=$('[data-card-car]');if(carEl)carEl.textContent=car?`${car.body} · ${car.model}${car.nickname?' · '+car.nickname:''}`:'BMW E36 · Garáž čeká na první auto';
+    const car=selectPrimaryCar(data.cars);const carEl=$('[data-card-car]');if(carEl)carEl.textContent=car?`${car.body} · ${car.model}${car.nickname?' · '+car.nickname:''}`:'BMW E36 · Garáž čeká na první auto';
     const sinceEl=$('[data-member-since]'),attendanceEl=$('[data-attendance-count]');if(sinceEl)sinceEl.textContent=getMemberSince()||'—';if(attendanceEl)attendanceEl.textContent=getVerified();
   }
 
@@ -52,12 +95,17 @@ export function createMemberOverview({
     if(eventElement)eventElement.textContent=event?.title||`UNITED ${eventYear}`;
     const status=reservationStatusPresentation(reservation,{plan:plan?.status==='active',draft:plannerWaiting||plannerDraft,open:registrationOpen||planEnabled,error:plannerUnavailable});if(card)card.dataset.tone=status.tone;const symbol=$('[data-overview-state-symbol]');if(symbol)symbol.textContent=status.symbol;
     if(label)label.textContent=view.label;if(copy){copy.textContent=view.copy;copy.classList.toggle('is-payment-summary',view.target==='payments');copy.dataset.tone=status.paymentTone||'neutral'}if(action)action.hidden=!view.action;if(action)action.innerHTML=view.action?`${view.action} <b>→</b>`:'';
-    const summary=$('[data-portal-overview-summary]'),data=getData(),car=data.cars.find(item=>item.id===reservation?.carId)||(reservation?reservation.carSnapshot:null),primary=data.cars.find(item=>item.primary)||data.cars[0];
+    const summary=$('[data-portal-overview-summary]');
     if(summary){
-      const selected=car||primary,carLabel=selected?[selected.nickname,selected.model,selected.body].filter(Boolean).join(' · '):'Zatím nemáš přidané auto';
       const stay=reservation?`${reservation.arrival} · ${reservation.crew} ${reservation.crew===1?'osoba':reservation.crew>=2&&reservation.crew<=4?'osoby':'osob'} · ${reservation.sleep}`:plan?.preferences?`${plan.preferences.arrival} · ${plan.preferences.accommodation}`:plannerDraft?'Rozpracovaný plán najdeš v rezervaci.':'Zatím nemáš odeslanou rezervaci.';
       const admission=admissionStrip?`<div data-overview-admission>${admissionStrip}</div>`:'';
-      summary.innerHTML=`${admission}<div class="portal-overview-rows"><div><i aria-hidden="true">${navigationIcon('garage')}</i><small>Jakým autem přijedeš?</small><strong>${esc(carLabel)}</strong><button type="button" data-overview-open="garage"${data.cars.length?'':' data-overview-add-car'}>${data.cars.length?'Otevřít Garáž':'Přidat auto'} →</button></div><div><i aria-hidden="true">${navigationIcon('reservation')}</i><small>Účast na srazu a ubytování</small><strong>${esc(stay)}</strong><button type="button" data-overview-open="reservation">Otevřít rezervaci →</button></div><div><i aria-hidden="true">${navigationIcon('account')}</i><small>Profil</small><strong>${esc(data.profile?.name||'Doplň osobní údaje')}</strong><button type="button" data-overview-open="account">Upravit profil →</button></div><div><i aria-hidden="true">${navigationIcon('club')}</i><small>United Club</small><strong>Ověřené účasti, body a ocenění</strong><button type="button" data-overview-open="club">Můj Club →</button></div></div>`;
+      summary.innerHTML=`${admission}<div class="portal-overview-rows">
+        ${overviewRow('garage','Jakým autem přijedeš?','','Přidat auto')}
+        ${overviewRow('reservation','Účast na srazu a ubytování',stay,'Otevřít rezervaci')}
+        ${overviewRow('account','Profil','','Upravit profil')}
+        ${overviewRow('club','United Club','','Můj Club')}
+      </div>`;
+      refreshOverviewRows();
       summary.querySelectorAll('[data-overview-open]').forEach(button=>button.addEventListener('click',()=>{if(button.hasAttribute('data-overview-add-car'))onAddCar?.();else openSection(button.dataset.overviewOpen)}));
     }
     onboardingContext={reservation,registrationOpen,plan,planEnabled,event,draft:plannerDraft||plannerWaiting||plan?.status==='active'};renderOnboarding();
@@ -132,5 +180,5 @@ export function createMemberOverview({
     queueMicrotask(()=>showOnboardingIntro(state));
   }
 
-  return {refreshOnboarding:renderOnboarding,renderActionCenter,renderFeaturedAchievements,renderMemberCard,renderPoints,resetOnboarding:()=>closeOnboardingIntro({remember:false})};
+  return {refreshOnboarding:renderOnboarding,refreshOverviewRows,renderActionCenter,renderFeaturedAchievements,renderMemberCard,renderPoints,resetOnboarding:()=>closeOnboardingIntro({remember:false})};
 }

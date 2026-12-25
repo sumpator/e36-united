@@ -18,8 +18,21 @@ export async function transactionalTransportState(env){
   return {enabled,phase:!c.activated_at?'not_activated':enabled?'enabled':'paused',activatedAt:c.activated_at,revision:c.revision};
  }catch{return {enabled:false,phase:'unavailable',activatedAt:null,revision:null}}
 }
-const paymentNext=p=>!p.actionable?'Teď nemusíš nic dělat.':p.configurationReady?'Zbývající částku uhraď podle uvedených údajů. Aktuální platební QR najdeš bezpečně v portálu.':'Zbývá doplatek. Aktuální ověřené platební instrukce zkontroluj v portálu.';
-const paymentFacts=p=>[['Celkem',czk(p.amountDueCzk)],['Celkem uhrazeno',czk(p.amountPaidCzk)],['Zbývá',czk(p.remainingCzk)],...(p.overpaymentCzk?[['Přeplatek',czk(p.overpaymentCzk)]]:[]),...(p.actionable&&p.configurationReady?[['Účet',p.accountDisplay],['Variabilní symbol',p.variableSymbol],['Splatnost',p.deadline]]:[])];
+function dateLabel(value,year=true){
+ if(!value)return '';
+ const iso=String(value).slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return value;
+ const date=new Date(iso+'T12:00:00Z');
+ if(!Number.isFinite(date.getTime()))return value;
+ return date.toLocaleDateString('cs-CZ',{day:'numeric',month:'long',year:year?'numeric':undefined,timeZone:'UTC'});
+}
+function eventDates(start,end){
+ if(!start||!end||start===end)return dateLabel(start||end);
+ if(start.slice(0,7)===end.slice(0,7))return Number(start.slice(8,10))+'.–'+dateLabel(end);
+ return dateLabel(start,start.slice(0,4)!==end.slice(0,4))+' – '+dateLabel(end);
+}
+const paymentNext=p=>!p.actionable?'Teď nemusíš nic dělat.':p.testMode?'Testovací platba – neplať.':p.configurationReady?'Zbývající částku uhraď podle uvedených údajů. QR kód najdeš v účtu v sekci Platby.':'Zbývá doplatek. Aktuální ověřené platební instrukce zkontroluj v portálu.';
+const paymentFacts=p=>[['Celkem',czk(p.amountDueCzk)],['Celkem uhrazeno',czk(p.amountPaidCzk)],['Zbývá',czk(p.remainingCzk)],...(p.overpaymentCzk?[['Přeplatek',czk(p.overpaymentCzk)]]:[]),...(p.actionable&&p.configurationReady&&!p.testMode?[['Účet',p.accountDisplay],['Variabilní symbol',p.variableSymbol],['Splatnost',dateLabel(p.deadline)]]:[])];
 export async function transactionalContent(env,row){
  const payload=JSON.parse(row.payload_json||'{}'),kind=row.template_key;
  if(row.entity_type==='account'){
@@ -54,16 +67,33 @@ export async function transactionalContent(env,row){
   }
   if((kind==='reservation_submitted'&&r.status!=='pending')||(['reservation_approved','request_approved','reservation_changed'].includes(kind)&&r.status!=='approved')||(kind==='reservation_cancelled'&&r.status!=='cancelled')||(kind==='reservation_rejected'&&r.status!=='rejected'))return null;
   const p=reservationPayment(r),actionable=['reservation_approved','request_approved','reservation_changed','reservation_payment'].includes(kind)&&r.status==='approved';
-  const details={reference:r.id,facts:[['Ročník',r.title],['Rezervace',r.id],...stayFacts(storedStay(r.attendance_type),r.arrival),['Posádka',r.crew],['Ubytování',r.accommodation]],comment:request?.admin_comment||r.public_comment,url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation',{reservation:r.id,event:r.event_id})};
+  // The unique VS is already searchable in the admin. Keep the primary key only in the protected link.
+  const reference=/^\d{1,10}$/.test(p.variableSymbol||'')?p.variableSymbol:'';
+  const stay=storedStay(r.attendance_type);
+  const journey=stayFacts(stay,r.arrival);
+  const start=new Date(r.starts_on+'T12:00:00Z'),end=new Date(r.ends_on+'T12:00:00Z');
+  if(stay?.nights&&start.getUTCDay()===5&&end-start===2*86400000){
+    const saturday=new Date(start.getTime()+86400000).toISOString().slice(0,10);
+    const days={Pátek:r.starts_on,Sobota:saturday,Neděle:r.ends_on};
+    for(const fact of journey)if(days[fact[1]])fact[1]+=' '+dateLabel(days[fact[1]],false);
+  }
+  const details={reference,facts:[['Ročník',r.title],['Rezervace',reference],['Termín',eventDates(r.starts_on,r.ends_on)],['Místo',r.venue_name],...journey,['Posádka',r.crew],['Ubytování',r.accommodation]],comment:request?.admin_comment||r.public_comment,url:portalLink(kind.includes('payment')||kind==='reservation_changed'?'payments':'reservation',{reservation:r.id,event:r.event_id})};
+  if(actionable&&r.admission_czk!=null)details.facts.push(['Vjezd za auto',czk(r.admission_czk)]);
   const lodging=await one(env,'SELECT * FROM reservation_accommodation WHERE reservation_id=?',r.id);
-  if(lodging)details.facts.push(['Rozdělení hostů',allocationLabel(lodging.people_count,lodging.unit_count)],['Ubytování',czk(lodging.total_czk)],['Sazba za osobu',czk(lodging.person_price_czk)],['Lůžkoviny',czk(lodging.bedding_total_czk)],['Místní poplatek',czk(lodging.city_tax_total_czk)]);
+  if(lodging){
+    if(lodging.unit_count>1)details.facts.push(['Rozdělení hostů',allocationLabel(lodging.people_count,lodging.unit_count)]);
+    details.facts.push(['Cena ubytování',czk(lodging.total_czk)]);
+    const included=[];
+    if(lodging.bedding_total_czk)included.push('lůžkoviny '+czk(lodging.bedding_total_czk));
+    if(lodging.city_tax_total_czk)included.push('místní poplatek '+czk(lodging.city_tax_total_czk));
+    if(included.length)details.facts.push(['V ceně ubytování',included.join(' · ')]);
+  }
   if(r.event_id==='united-2027'){
-    details.facts.push(['Termín',[r.starts_on,r.ends_on].join(' – ')],['Místo',r.venue_name],['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
+    details.facts.push(['Pořadatel',organizer.name+' · IČO '+organizer.ico],...organizer.phones.map(phone=>['Telefon',phone]));
     if(r.accommodation==='Stan')details.facts.push(['Na místě v kempu',lodging?campCharge(r.accommodation_units,storedStay(r.attendance_type)?.nights||0):'Místo pro stan si domluvíš a zaplatíš přímo v kempu po příjezdu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.']);
-    for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([i.day+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
+    for(const i of JSON.parse(r.meal_items||'[]'))details.facts.push([dateLabel(i.day,false)+' · '+mealLabels[i.kind],i.quantity+' × '+czk(i.price)]);
     if(r.meal_total_czk)details.facts.push(['Stravování',czk(r.meal_total_czk)]);
   }
-  if(request)details.facts.push(['Žádost',request.id]);
   if(kind==='reservation_payment'){
    details.facts.push([payload.deltaCzk>=0?'Přijatá částka':'Oprava evidence úhrady',czk(payload.deltaCzk)]);
    if(payload.deltaCzk<0)details.title='Evidence platby byla opravena';
