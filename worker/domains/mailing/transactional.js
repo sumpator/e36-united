@@ -72,7 +72,7 @@ export async function transactionalContent(env,row){
   const stay=storedStay(r.attendance_type);
   const journey=stayFacts(stay,r.arrival);
   const start=new Date(r.starts_on+'T12:00:00Z'),end=new Date(r.ends_on+'T12:00:00Z');
-  if(stay?.nights&&start.getUTCDay()===5&&end-start===2*86400000){
+  if(stay?.nights&&start.getUTCDay()===5&&end.getTime()-start.getTime()===2*86400000){
     const saturday=new Date(start.getTime()+86400000).toISOString().slice(0,10);
     const days={Pátek:r.starts_on,Sobota:saturday,Neděle:r.ends_on};
     for(const fact of journey)if(days[fact[1]])fact[1]+=' '+reservationDateLabel(days[fact[1]],false);
