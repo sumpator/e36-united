@@ -1,6 +1,6 @@
 import { deriveMemberHeroState } from '../member-portal-state.js?v=20261225-flow1';
 import { initPortalNavigation } from '../portal-navigation.js?v=20260924-merch2';
-import { $, $$ } from './ui.js?v=20260924-merch2';
+import { $, $$, setButtonBusy } from './ui.js?v=20260924-merch2';
 import { accountAuthMode, memberSection, requestedMemberSection } from './deep-links.js?v=20261028-entry1';
 import { initMobileNavigation } from '../mobile-navigation.js?v=20261104-nav1';
 
@@ -40,14 +40,25 @@ export function createMemberShell({
     if(authView)authView.hidden=false;
     if(appView){appView.hidden=true;appView.inert=true;appView.setAttribute('aria-hidden','true')}
   }
-  function showAuthStatus({title='Ověřuji přihlášení.',copy='Počkám na potvrzený stav Firebase session.',retry=false}={}){
+  function showAuthStatus({title='Ověřuji přihlášení.',copy='Připravuji tvůj účet.',retry=false,switchAccount=false,reference=''}={}){
     document.body.classList.remove('member-authenticated');
     mobileNavigation?.reset();
     setMainMobileMemberNavigation(false);
     const authView=$('[data-auth-view]'),appView=$('[data-app-view]'),statusView=$('[data-auth-status-view]');
     if(authView)authView.hidden=true;
     if(appView){appView.hidden=true;appView.inert=true;appView.setAttribute('aria-hidden','true')}
-    if(statusView){statusView.hidden=false;$('[data-auth-status-title]',statusView).textContent=title;$('[data-auth-status-copy]',statusView).textContent=copy;const button=$('[data-auth-retry]',statusView);if(button)button.hidden=!retry}
+    if(statusView){
+      statusView.hidden=false;
+      $('[data-auth-status-title]',statusView).textContent=title;
+      $('[data-auth-status-copy]',statusView).textContent=copy;
+      $('.member-auth-spinner',statusView).hidden=retry;
+      $('[data-auth-recovery]',statusView).hidden=!retry;
+      $('[data-auth-retry]',statusView).hidden=!retry;
+      $('[data-auth-switch-account]',statusView).hidden=!retry||!switchAccount;
+      const code=$('[data-auth-reference]',statusView);
+      code.textContent=reference?'Kód pro tým United · '+reference:'';
+      code.hidden=!reference;
+    }
   }
   function showApp(){
     document.body.classList.add('member-authenticated');
@@ -64,7 +75,11 @@ export function createMemberShell({
     $$('[data-auth-form]').forEach(form=>form.classList.toggle('is-active',form.dataset.authForm===name));
   }
   function resetAuthForms(){
-    $$('[data-auth-form]').forEach(form=>form.reset());
+    $$('[data-auth-form]').forEach(form=>{
+      form.reset();
+      form.querySelectorAll('input[autocomplete$="-password"]').forEach(input=>{input.type='password';input.value=''});
+      setButtonBusy(form.querySelector('button[type=submit]'),false);
+    });
     activateAuthTab(accountAuthMode(''));
   }
   function setLiveMode(active){
@@ -102,7 +117,7 @@ export function createMemberShell({
     memberPortalNavigation?.sync(id,{scroll:false});
     if(changed)requestAnimationFrame(()=>{const panel=$(`[data-member-panel="${id}"]`);if(!panel)return;const title=$('[data-member-page-title]');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}if(wasInitialized)$('[data-member-page-title]').scrollIntoView({block:'start',behavior:'instant'})});return true;
   }
-  window.addEventListener('popstate',()=>{if(!history.state?.unitedMobileMenu&&!document.querySelector('.united-mobile-menu[open]'))openSection(requestedMemberSection(location.search),{fromHistory:true})});
+  window.addEventListener('popstate',()=>{if(isAuthenticated()&&!history.state?.unitedMobileMenu&&!document.querySelector('.united-mobile-menu[open]'))openSection(requestedMemberSection(location.search),{fromHistory:true})});
   function focusReservationEntry(){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{const modalTitle=$('[data-member-planner-modal]:not([hidden]) [data-member-planner-title]'),target=modalTitle||$('[data-reservation-section-entry]');if(!target)return;if(!modalTitle)target.scrollIntoView({behavior:'smooth',block:'start'});target.focus({preventScroll:true})}));
   }

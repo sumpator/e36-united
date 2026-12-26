@@ -1,3 +1,4 @@
+import {profileInput, recoveryProfile, confirmedMissingProfile, withProfileWriter, checkedProfile, entryFailure} from './member/profile-entry.js?v=20261226-auth2';
 import {authRecoveryCopy,authPersistenceNotice,authDiagnostic} from './united-auth.js?v=20261101-auth1';
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260924-merch2';
 import { renderAccountLinks } from './public-member-state.js?v=20261221-united1';
@@ -8,11 +9,11 @@ import { loadMemberSessionSnapshot } from './member/refresh.js?v=20260907-feedba
 import { apiError, authError, authOrApiError, createAccountAttempt, createMemberSession } from './member/session.js?v=20261218-signup1';
 import { createMemberData as defaultData, normalizeMember as normalizeMemberState } from './member/state.js?v=20261031-pixel1';
 import { $, $$, setButtonBusy, toast } from './member/ui.js?v=20260924-merch2';
-import { createMemberShell } from './member/shell.js?v=20261226-shop1';
+import { createMemberShell } from './member/shell.js?v=20261226-shopauth1';
 import { createMemberOverview } from './member/modules/overview.js?v=20261225-flow1';
-import { createMemberGarage } from './member/modules/garage.js?v=20261221-united1';
+import { createMemberGarage } from './member/modules/garage.js?v=20261226-auth2';
 import { createMemberPhotos } from './member/modules/photos.js?v=20261221-united1';
-import { createMemberPlanner } from './member/modules/planner/index.js?v=20261226-stay1';
+import { createMemberPlanner } from './member/modules/planner/index.js?v=20261226-shopauth1';
 import {verifyNewPasswordAccount} from './member/registration-verification.js?v=20261222-action1';
 import { formatCzk } from './member/modules/planner/payments.js?v=20261225-flow1';
 import { createMemberClub } from './member/modules/club/index.js?v=20261221-united1';
@@ -27,7 +28,7 @@ import { isAuthorizationFailure } from './member/refresh.js?v=20260907-feedback'
 
 const apiBaseUrl=(portalConfig.apiBaseUrl||'https://api.e36united.cz').replace(/\/$/,'');
 const memberSession=createMemberSession({config:firebaseConfig,onStateChange:handleUnitedAuthState});
-const {request:memberApiRequest,requestForm:apiRequestForm,requestBlob:apiRequestBlob}=createMemberApiClient({baseUrl:apiBaseUrl,getCurrentUser:()=>memberSession.currentUser});
+const {request:memberApiRequest,requestForm:apiRequestForm,requestBlob:apiRequestBlob}=createMemberApiClient({baseUrl:apiBaseUrl,getCurrentUser:currentActor});
 // Capture the current entry budget at request creation, including module-owned reads.
 function apiRequest(path,options={}){
   const deadlineAt=accountAttempt?.active&&(!options.method||options.method==='GET')?accountAttempt.deadlineAt:undefined;
@@ -47,6 +48,11 @@ function consumeEntryNavigation(revision){
   if(accountEntryIntent.returnTo)url.searchParams.set('returnTo',accountEntryIntent.returnTo);
   for(const [key,value] of Object.entries(accountEntryIntent.context||{}))url.searchParams.set(key,value);
   history.replaceState(history.state,'',url);
+  if(accountEntryIntent.interrupted){
+    const {id,section}=accountEntryIntent.interrupted;
+    delete accountEntryIntent.interrupted;
+    if(id===data.profile.id && id===currentActor()?.uid)accountEntryIntent.section=section;
+  }
   return accountEntryIntent;
 }
 
@@ -55,16 +61,33 @@ let memberPlanner=null,memberShell=null,memberLive=null;
 let startupErrors={},lastPlannerDraftResult=null;
 let optionalReadState={club:'pending',photos:'pending'};
 let sessionAttempt=0,accountAttempt=null,accountNeedsRetry=false,accountWritePending=false;
+let signingOut=false,authUnavailable=false;
+const pendingProfiles=new WeakMap();
+function currentActor(){
+  const user=memberSession.currentUser;
+  return user && memberSession.firebase?.auth.currentUser===user ? user : null;
+}
+function ownsAttempt(user,attempt){
+  return attempt===accountAttempt && attempt.active && user===memberSession.firebase?.auth.currentUser;
+}
 function beginAccountAttempt(startedAt=Date.now()){
   accountAttempt?.finish();accountNeedsRetry=false;
   const attempt=createAccountAttempt({startedAt,onSlow:()=>showAuthStatus({title:'Připojení trvá déle.',copy:'Stále ověřuji účet. Do chvíle nabídnu výsledek nebo nové načtení.'}),onTimeout:()=>{
-    accountNeedsRetry=true;sessionAttempt++;
+    accountNeedsRetry=true;sessionAttempt++;memberSession.authFlowActive=false;
     $$('[data-auth-form] button[type=submit]').forEach(button=>setButtonBusy(button,false));
-    showAuthStatus({title:'Účet se nepodařilo načíst včas.',copy:accountWritePending?'Požadavek na účet mohl proběhnout. Obnov načtení; nový účet znovu nezakládej.':'Zkontroluj připojení a obnov načtení. Uložené přihlášení jsme nezměnili.',retry:true});
+    showAuthStatus({title:'Účet se nepodařilo načíst včas.',copy:accountWritePending?'Požadavek na účet mohl proběhnout. Obnov načtení. Účet znovu nezakládej.':'Zkontroluj připojení a obnov načtení. Uložené přihlášení jsme nezměnili.',retry:true,switchAccount:Boolean(memberSession.firebase?.auth.currentUser),reference:'ČAS-'+(attempt.stage||'ÚČET')});
   }});accountAttempt=attempt;return attempt;
 }
 const trackOnboarding=stage=>apiRequest('/api/onboarding',{method:'POST',body:{stage}}).catch(error=>console.warn('Onboarding tracking unavailable',error));
-function resetMemberState(){optionalReadState={club:'pending',photos:'pending'};startupErrors={};lastPlannerDraftResult=null;resetGarage();resetMemberPhotos();memberClub.reset();memberPlanner.reset();memberLive?.reset();memberMerch.reset();memberAccount.reset();memberOverview?.resetOnboarding();data=defaultData();renderAll()}
+function resetMemberState({leaving=false}={}){
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  $('[data-toast]')?.classList.remove('is-visible');
+  optionalReadState={club:'pending',photos:'pending'};
+  startupErrors={};lastPlannerDraftResult=null;
+  resetGarage();resetMemberPhotos();memberClub.reset();memberPlanner.reset({leaving});
+  memberLive?.reset();memberMerch.reset();memberAccount.reset();memberOverview?.resetOnboarding();
+  data=defaultData();renderAll();
+}
 function normalizeMember(payload,user=memberSession.currentUser){return normalizeMemberState(payload,user)}
 function renderOptionalReadState(){
   const club=$('[data-member-panel="club"]'),clubPending=optionalReadState.club==='pending',clubReady=optionalReadState.club==='ready';
@@ -103,31 +126,57 @@ function renderMemorySessionNotice(){
 function renderMemberDomains(){renderMemberAvailability(startupErrors,retryMemberDomain,{hasHandoff:memberPlanner.hasActiveHandoff()});renderOptionalReadState()}
 
 
-async function ensureMemberProfile(user,attempt){
-  memberSession.currentUser=user;
-  let payload=await apiRequest('/api/me',{deadlineAt:attempt.deadlineAt});
-  if(payload?.profileExists===false){
-    const fallbackName=(user.displayName||user.email?.split('@')[0]||'United Member').trim();
-    payload=await apiRequest('/api/bootstrap',{
-      method:'POST',
-      deadlineAt:attempt.deadlineAt,body:{name:fallbackName,nickname:fallbackName.split(/\s+/)[0]||'Driver'}
+async function ensureMemberProfile(user,attempt,registration){
+  const options={deadlineAt:attempt.deadlineAt};
+  const check=()=>{
+    if(!ownsAttempt(user,attempt)||currentActor()!==user)throw new Error('api_auth_required');
+  };
+  const read=async()=>{
+    attempt.stage='PROFIL';
+    const result=await apiRequest('/api/me',options);
+    check();
+    return result;
+  };
+  const save=async body=>{
+    check();
+    attempt.stage='ZALOŽENÍ';
+    try{
+      return await apiRequest('/api/bootstrap',{...options,method:'POST',body});
+    }catch(error){
+      check();
+      // A lost response may follow a successful commit. Read before doing
+      // anything else. Never replay a write on a network or server error.
+      if(error.status && error.status<500)throw error;
+      const confirmed=await read();
+      if(confirmed?.profileExists!==true){attempt.stage='ZALOŽENÍ';throw error}
+      return confirmed;
+    }
+  };
+  check();
+  // bootstrap returns the same authoritative member as GET /api/me.
+  let payload=registration?await withProfileWriter(attempt.deadlineAt,()=>save(registration)):await read();
+  if(!registration && confirmedMissingProfile(payload,user)){
+    payload=await withProfileWriter(attempt.deadlineAt,async()=>{
+      check();
+      // The first GET may have crossed a successful signup in another tab.
+      // Never use that stale result to overwrite the submitted profile.
+      const latest=await read();
+      return confirmedMissingProfile(latest,user)?save(pendingProfiles.get(user)||recoveryProfile(user)):latest;
     });
   }
-  const member=normalizeMember(payload,user);
-  if(!member.id)throw new Error('member_profile_invalid');
-  if(member.id!==user.uid)throw new Error('member_identity_mismatch');
-  if(['inactive','blocked','suspended'].includes(String(member.status||'').toLowerCase()))throw new Error('member_inactive');
+  check();
+  const member=checkedProfile(payload,user,normalizeMember);
+  pendingProfiles.delete(user);
   return member;
 }
 
-async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSession.currentUser===user,attempt=accountAttempt}={}){
+async function openAuthenticatedSession(user,{quiet=false,isCurrent,attempt,registration}){
   const navigationRevision=entryRevision;
-  if(data.profile?.id&&data.profile.id!==user.uid)resetMemberState();
-  memberSession.currentUser=user;
-  void trackOnboarding('seen');
-  const member=await attempt.wait(ensureMemberProfile(user,attempt));
+  if(!registration)void trackOnboarding('seen');
+  const member=await attempt.wait(ensureMemberProfile(user,attempt,registration));
   if(!isCurrent())return;
   void trackOnboarding('profile');
+  attempt.stage='PORTÁL';
   const {cars,reservation,plannerDraftResult,club,errors}=await attempt.wait(loadMemberSessionSnapshot({
     loadCars:loadCarsFromApi,
     loadReservation:()=>memberPlanner.loadCurrentReservation(),
@@ -138,6 +187,7 @@ async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSe
     onGalleryError:error=>{console.warn('Gallery status unavailable',error);handleMemberGalleryLoadError()},
   }));
   if(!isCurrent())return;
+  attempt.stage='ZOBRAZENÍ';
   startupErrors=errors;lastPlannerDraftResult=plannerDraftResult;
   optionalReadState={club:'pending',photos:'pending'};
   data={...defaultData(),profile:member,cars,reservation,club:club||defaultData().club};
@@ -175,42 +225,63 @@ async function openAuthenticatedSession(user,{quiet=false,isCurrent=()=>memberSe
 }
 
 async function retryMemberDomain(key){
+  const user=currentActor(),revision=sessionAttempt;
+  if(!user)return;
+  const current=()=>user===currentActor()&&revision===sessionAttempt;
   try{
-    if(key==='garage')data.cars=await loadCarsFromApi();
-    if(key==='reservation')data.reservation=await memberPlanner.loadCurrentReservation();
-    if(key==='club'){data.club=await memberClub.load();optionalReadState.club='ready'}
-    if(key==='photos'){await loadMemberGallery();optionalReadState.photos='ready'}
+    if(key==='garage'){const cars=await loadCarsFromApi();if(!current())return;data.cars=cars}
+    if(key==='reservation'){const reservation=await memberPlanner.loadCurrentReservation();if(!current())return;data.reservation=reservation}
+    if(key==='club'){const club=await memberClub.load();if(!current())return;data.club=club;optionalReadState.club='ready'}
+    if(key==='photos'){await loadMemberGallery();if(!current())return;optionalReadState.photos='ready'}
     if(key==='planner'){
-      lastPlannerDraftResult=await memberPlanner.loadServerPlannerDraft();
+      const draft=await memberPlanner.loadServerPlannerDraft();if(!current())return;lastPlannerDraftResult=draft;
       if(!lastPlannerDraftResult.available)throw lastPlannerDraftResult.error;
     }
     delete startupErrors[key];
     renderAll();
-    if(['reservation','planner'].includes(key)&&!startupErrors.reservation)await memberPlanner.applyPlannerDraft(lastPlannerDraftResult);
+    if(['reservation','planner'].includes(key)&&!startupErrors.reservation)await memberPlanner.applyPlannerDraft(lastPlannerDraftResult,{isCurrent:current});
   }catch(error){
-    if(isAuthorizationFailure(error)){await restoreAuthenticatedSession(memberSession.currentUser);return}
+    if(!current())return;
+    if(isAuthorizationFailure(error)){await restoreAuthenticatedSession(user);return}
     startupErrors[key]=error;toast('Stále nedostupné. Zkus to prosím za chvíli.');
   }
   renderMemberDomains();
 }
 
-async function restoreAuthenticatedSession(user,{quiet=true,attempt=beginAccountAttempt()}={}){
+async function restoreAuthenticatedSession(user,{quiet=true,attempt=beginAccountAttempt(),registration}={}){
+  if(!ownsAttempt(user,attempt))return false;
   arrivalInvitationController?.abort();arrivalInvitationController=null;
   const attemptNumber=++sessionAttempt;
+  if(data.profile?.id&&data.profile.id!==user.uid)resetMemberState();
   memberSession.currentUser=user;
   renderMemberAccountLinks({status:'authenticated'});
-  const isCurrent=()=>attemptNumber===sessionAttempt&&memberSession.currentUser===user;
-  showAuthStatus({title:'Načítám tvůj United.',copy:'Session je potvrzená. Připravuji profil, garáž a aktuální stav srazu.'});
-  try{await openAuthenticatedSession(user,{quiet,isCurrent,attempt});return isCurrent()}
+  const isCurrent=()=>attemptNumber===sessionAttempt&&user===currentActor();
+  showAuthStatus({title:'Načítám tvůj United.',copy:'Připravuji profil, garáž a aktuální stav srazu.'});
+  try{await openAuthenticatedSession(user,{quiet,isCurrent,attempt,registration});return isCurrent()}
   catch(error){
     if(!isCurrent())return false;
     attempt.finish();
-    console.error('Unable to restore member session',error);
+    const failure=entryFailure(error,attempt.stage);
+    console.error('Unable to restore member session',failure.reference);
     resetMemberState();
     setMode('AUTH OK · PROFIL NEDOSTUPNÝ');
-    showAuthStatus({title:'Session zůstává aktivní.',copy:`${apiError(error)} Tvoje Firebase přihlášení jsme nezměnili.`,retry:true});
+    showAuthStatus({title:'Profil se nepodařilo otevřít.',...failure,retry:true,switchAccount:true});
     return false;
   }
+}
+
+function leaveAccount(){
+  accountAttempt?.finish();accountAttempt=null;accountNeedsRetry=false;
+  sessionAttempt++;memberSession.authFlowActive=false;accountWritePending=false;
+  invalidateEntryNavigation();
+  accountEntryIntent={kind:'member',section:'overview'};entryConsumed=false;
+  memberPortalNavigation?.close({restoreFocus:false});closeMainMenu();
+  memberSession.currentUser=null;
+  renderMemberAccountLinks({status:'anonymous'});
+  // Discard the previous account's deep links (including order, reservation
+  // and invitation identifiers) without touching unrelated browser storage.
+  history.replaceState(null,'',location.pathname+'?mode=login');
+  resetMemberState({leaving:true});resetAuthForms();activateAuthTab('login');showAuth();setMode('AUTH READY');
 }
 
 async function handleUnitedAuthState(state){
@@ -220,19 +291,45 @@ async function handleUnitedAuthState(state){
     showAuthStatus(state.slow?{title:'Připojení trvá déle.',copy:'Stále ověřuji účet. Do chvíle nabídnu výsledek nebo nové načtení.'}:undefined);setMode('AUTH LOADING');return;
   }
   if(state.status==='error'){
-    accountAttempt?.finish();
+    authUnavailable=true;accountAttempt?.finish();sessionAttempt++;
+    memberSession.authFlowActive=false;
     console.error('Firebase Auth initialization failed',authDiagnostic(state));
+    if(memberSession.currentUser){memberSession.currentUser=null;resetMemberState()}
     setMode('AUTH NEDOSTUPNÝ');
-    showAuthStatus({title:'Přihlášení se nepodařilo ověřit.',copy:authRecoveryCopy(state),retry:true});
+    showAuthStatus({title:'Přihlášení se nepodařilo ověřit.',copy:authRecoveryCopy(state),retry:true,reference:'ÚČET-'+(state.stage==='sdk'?'SDK':'OBNOVA')});
     return;
   }
-  if(memberSession.authFlowActive||accountNeedsRetry)return;
+  authUnavailable=false;
+  if(signingOut)return; // signOut completion reconciles the final SDK state.
   if(state.status==='anonymous'){
-    arrivalInvitationController?.abort();arrivalInvitationController=null;
+    if(memberSession.currentUser || memberSession.authFlowActive || accountNeedsRetry){
+      // Another tab signed out. Retain only the panel name for the same
+      // confirmed account. Explicit sign-out and switching still start fresh.
+      const id=data.profile?.id,section=document.body.dataset.memberSection;
+      const resume=id && id===memberSession.currentUser?.uid && section && section!=='live';
+      leaveAccount();
+      if(resume)accountEntryIntent.interrupted={id,section};
+      return;
+    }
     accountAttempt?.finish();sessionAttempt++;
-    memberSession.currentUser=null;resetMemberState();showAuth();setMode('AUTH READY');return;
+    resetMemberState();showAuth();setMode('AUTH READY');return;
   }
-  await restoreAuthenticatedSession(state.user,{attempt:accountAttempt?.active?accountAttempt:beginAccountAttempt()});
+  const user=state.user;
+  if(!user || user!==memberSession.firebase?.auth.currentUser)return;
+  // Suppress only the echo of our own operation. Logout and identity changes
+  // from another tab must invalidate in-flight reads even during registration.
+  if(memberSession.currentUser && memberSession.currentUser!==user){
+    leaveAccount();renderMemberAccountLinks(state);
+  }else if(memberSession.authFlowActive){
+    memberSession.currentUser=user;
+    return;
+  }else if(accountNeedsRetry){
+    memberSession.currentUser=user;
+    showAuthStatus({title:'Přihlášení je potvrzené.',copy:'Účet už máš. Pokračuj načtením profilu.',retry:true,switchAccount:true});
+    return;
+  }
+  if(currentActor()===user&&(accountAttempt?.active||data.profile?.id===user.uid))return;
+  await restoreAuthenticatedSession(user,{attempt:accountAttempt?.active?accountAttempt:beginAccountAttempt()});
 }
 
 async function initFirebase(){
@@ -248,6 +345,7 @@ $$('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=
 
 $('[data-auth-form="login"]')?.addEventListener('submit',async event=>{
   event.preventDefault();
+  if(memberSession.authFlowActive||accountAttempt?.active)return;
   const firebase=memberSession.firebase;
   if(!firebase)return toast('Přihlášení teď není dostupné.');
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);
@@ -259,82 +357,122 @@ $('[data-auth-form="login"]')?.addEventListener('submit',async event=>{
   try{
     credential=await attempt.wait(firebase.signInWithEmailAndPassword(firebase.auth,email,password));
   }catch(error){
-    console.error('Login failed',error);
-    if(attempt.active){attempt.finish();memberSession.currentUser=null;resetMemberState();showAuth();setMode('AUTH READY');toast(authOrApiError(error))}
+    if(attempt.active)console.warn('Login failed',authDiagnostic({error}).code);
+    if(accountAttempt===attempt&&attempt.active){attempt.finish();memberSession.currentUser=null;resetMemberState();showAuth();setMode('AUTH READY');toast(authOrApiError(error))}
   }
-  if(credential){
-    memberSession.currentUser=credential.user;
-    const restored=await restoreAuthenticatedSession(credential.user,{quiet:false,attempt});
-    if(!restored&&accountAttempt===attempt&&memberSession.currentUser===credential.user)toast('Přihlášení je aktivní, ale profil se teď nepodařilo načíst.');
+  if(credential&&ownsAttempt(credential.user,attempt)){
+    memberSession.currentUser=credential.user;form.reset();
+    await restoreAuthenticatedSession(credential.user,{quiet:false,attempt});
   }
   if(accountAttempt===attempt){memberSession.authFlowActive=false;setButtonBusy(button,false)}
 });
 
 $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
   event.preventDefault();
+  if(memberSession.authFlowActive||accountAttempt?.active)return;
   const firebase=memberSession.firebase;
   if(!firebase)return toast('Registrace teď není dostupná.');
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);
-  const email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||''),passwordConfirm=String(fd.get('passwordConfirm')||''),name=String(fd.get('name')||'').trim(),nickname=String(fd.get('nickname')||'').trim()||name.split(/\s+/)[0];
+  const email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||''),passwordConfirm=String(fd.get('passwordConfirm')||''),name=String(fd.get('name')||'').trim(),nickname=String(fd.get('nickname')||'').trim();
+  const profile=profileInput(name,nickname);
+  if(profile.field){form.elements[profile.field].focus();return toast(profile.message)}
   if(password!==passwordConfirm)return toast('Hesla se neshodují.');
   memberSession.authFlowActive=true;setButtonBusy(button,true,'Zakládám United ID…');
   const attempt=beginAccountAttempt();accountWritePending=true;showAuthStatus({title:'Zakládám tvůj účet.',copy:'Po vytvoření tě automaticky přihlásím.'});
   let createdUser=null;
   try{
     const cred=await attempt.wait(firebase.createUserWithEmailAndPassword(firebase.auth,email,password));
-    createdUser=cred.user;memberSession.currentUser=createdUser;
+    if(!ownsAttempt(cred.user,attempt))return;
+    createdUser=cred.user;memberSession.currentUser=createdUser;form.reset();
+    pendingProfiles.set(createdUser,profile.body);
     void trackOnboarding('seen');
-    try{await attempt.wait(firebase.updateProfile(createdUser,{displayName:name}))}catch(error){console.warn('Firebase display name update unavailable; D1 profile keeps the submitted name.',error)}
-    // A slow profile bootstrap must not prevent verification of a created Firebase account.
+    // A slow optional SDK display-name update must not consume the whole
+    // account budget. The member API receives the checked form values.
+    void firebase.updateProfile(createdUser,{displayName:name}).catch(()=>console.warn('Firebase display name update unavailable'));
+    if(currentActor()!==createdUser)return;
     const verification=verifyNewPasswordAccount(firebase,createdUser);
-    if(!attempt.active)return;
-    try{await attempt.wait(apiRequest('/api/bootstrap',{method:'POST',body:{name,nickname},deadlineAt:attempt.deadlineAt}))}catch(error){console.warn('Member bootstrap will be retried during restore',error)}
-    if(!attempt.active)return;
-    await restoreAuthenticatedSession(createdUser,{quiet:false,attempt});
+    if(!ownsAttempt(createdUser,attempt))return;
+    const restored=await restoreAuthenticatedSession(createdUser,{quiet:false,attempt,registration:profile.body});
     void verification.then(result=>{
-      if(!result.needed||memberSession.currentUser!==createdUser||data.profile.emailVerified)return;
+      if(!restored||!result.needed||currentActor()!==createdUser||data.profile.id!==createdUser.uid||data.profile.emailVerified)return;
       if(result.requested)memberAccount.watchVerification();
       toast(result.requested?'Účet máš. Ověř e-mail odkazem ve zprávě.':'Účet je založený. V nastavení účtu si vyžádej nový ověřovací e-mail.');
     });
   }catch(error){
-    console.error('Registration failed',error);if(attempt.active){attempt.finish();toast(authError(error))}return;
+    if(attempt.active){console.warn('Registration failed',authDiagnostic({error}).code);attempt.finish();toast(authError(error))}
+    return;
   }finally{
-    accountWritePending=false;
-    if(!createdUser&&!accountNeedsRetry){showAuth();activateAuthTab('register')}
-    if(accountAttempt===attempt){memberSession.authFlowActive=false;setButtonBusy(button,false)}
+    if(accountAttempt===attempt){
+      accountWritePending=false;
+      if(!createdUser&&!accountNeedsRetry){showAuth();activateAuthTab('register')}
+      memberSession.authFlowActive=false;setButtonBusy(button,false);
+    }
   }
 });
 
 $('[data-password-reset]')?.addEventListener('click',async()=>{
   const email=$('[data-auth-form="login"] input[name="email"]')?.value?.trim().toLowerCase();
   if(!email)return toast('Nejdřív vyplň e-mail.');
+  if(memberSession.authFlowActive||accountAttempt?.active)return;
   const firebase=memberSession.firebase;
   if(!firebase)return toast('Reset hesla teď není dostupný.');
   try{await firebase.sendPasswordResetEmail(firebase.auth,email);toast('Odkaz pro nové heslo byl odeslán.')}catch(error){toast(authError(error))}
 });
 
 $('[data-auth-retry]')?.addEventListener('click',async()=>{
-  const user=memberSession.firebase?.auth?.currentUser||memberSession.currentUser;
-  if(user)await restoreAuthenticatedSession(user);
-  else if(accountNeedsRetry&&memberSession.firebase){accountNeedsRetry=false;accountAttempt?.finish();showAuth();activateAuthTab('login');toast('Výsledek předchozího požadavku ověř přihlášením. Účet znovu nezakládej.')}
-  else await memberSession.retry();
+  if(memberSession.authFlowActive||signingOut||accountAttempt?.active)return;
+  const user=memberSession.firebase?.auth.currentUser;
+  if(authUnavailable||!memberSession.firebase){accountNeedsRetry=false;await memberSession.retry();return}
+  if(user){await restoreAuthenticatedSession(user);return}
+  // Never fall back to a cached member if Firebase has signed out.
+  leaveAccount();
+  toast('Výsledek předchozího požadavku ověř přihlášením. Účet znovu nezakládej.');
 });
 
 async function logoutMember(){
-  if(memberSession.authFlowActive)return false;
+  if(memberSession.authFlowActive||signingOut)return false;
   if(memberPlanner?.requestClose({restoreFocus:false,restoreScroll:false})===false)return false;
-  accountAttempt?.finish();accountAttempt=null;sessionAttempt++;
-  invalidateEntryNavigation();
-  memberSession.authFlowActive=true;
-  const signedOut=await performMemberLogout({
-    signOut:()=>{const firebase=memberSession.firebase;if(!firebase)throw new Error('firebase_unavailable');return firebase.signOut(firebase.auth)},
-    onSuccess:()=>{sessionAttempt++;accountEntryIntent={kind:'member',section:'overview'};entryConsumed=false;memberPortalNavigation?.close({restoreFocus:false});closeMainMenu();memberSession.currentUser=null;resetMemberState();resetAuthForms();showAuth();setMode('AUTH READY');toast('Odhlášeno.')},
-    onFailure:error=>{console.warn('Firebase logout failed',error);toast('Odhlášení se nepodařilo. Tvoje přihlášení zůstalo aktivní. Zkus to znovu.')},
-  });
-  memberSession.authFlowActive=false;
-  return signedOut;
+  const firebase=memberSession.firebase;
+  const recover=$('[data-auth-switch-account]');
+  signingOut=true;
+  const wasRecovering=!$('[data-auth-status-view]').hidden;
+  if(wasRecovering){setButtonBusy(recover,true,'Odhlašuji…');$('[data-auth-retry]').disabled=true}
+  let timer;
+  try{
+    const signedOut=await performMemberLogout({
+      signOut:()=>Promise.race([
+        firebase.signOut(firebase.auth),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('logout_timeout')),10000)})
+      ]),
+      onSuccess:()=>{leaveAccount();toast('Odhlášeno.')},
+      onFailure:()=>{
+        if(firebase&&!firebase.auth.currentUser){leaveAccount();return}
+        toast('Odhlášení se nepodařilo. Tvoje přihlášení zůstalo aktivní. Zkus to znovu.');
+      },
+    });
+    return signedOut;
+  }finally{
+    clearTimeout(timer);
+    signingOut=false;
+    if(wasRecovering){setButtonBusy(recover,false);$('[data-auth-retry]').disabled=false}
+    const user=firebase?.auth.currentUser;
+    if(user&&user!==memberSession.currentUser)void handleUnitedAuthState({status:'authenticated',user});
+  }
 }
 $$('[data-logout]').forEach(button=>button.addEventListener('click',logoutMember));
+$('[data-auth-switch-account]').addEventListener('click',logoutMember);
+
+// A frozen document can have missed a sign-out in another tab. Re-read
+// persistent auth before showing private data from the back/forward cache.
+let recheckOnReturn=false;
+window.addEventListener('pagehide',event=>{
+  if(!event.persisted || !memberSession.currentUser || memberSession.firebase?.persistence!=='local')return;
+  recheckOnReturn=true;
+  document.documentElement.style.visibility='hidden';
+});
+window.addEventListener('pageshow',event=>{
+  if(event.persisted && recheckOnReturn)location.reload();
+});
 
 const memberGarage=createMemberGarage({
   apiRequest,
@@ -392,7 +530,7 @@ memberShell=createMemberShell({
   getMemberSince:()=>memberClub.getMemberSince(),
   getAttended:()=>memberClub.getAttended(),
   getPrivateCarPhotoUrl,
-  isAuthenticated:()=>Boolean(memberSession.currentUser),
+  isAuthenticated:()=>Boolean(currentActor()&&data.profile.id===currentActor().uid),
   onGarageHeroAction:()=>{if(!data.cars.length){openCarModal();return}requestAnimationFrame(()=>$('[data-primary-car-card]')?.scrollIntoView({behavior:'smooth',block:'center'}))},
   beforePortalAction:()=>memberPlanner?.requestClose({restoreFocus:false,restoreScroll:false})??true,
   onLiveEntry:()=>memberLive?.requestEntry(),

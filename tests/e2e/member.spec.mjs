@@ -383,12 +383,12 @@ test.describe('desktop member portal', () => {
     const observations = await prepareE2ePage(page, {
       authenticated: true,
       memberStatus: 'blocked',
-      ignoreConsoleError: entry => entry.text.includes('Unable to restore member session') && entry.text.includes('member_inactive'),
+      ignoreConsoleError: entry => entry.text.includes('Unable to restore member session') && entry.text.includes('PROFIL-STAV'),
     });
 
     await page.goto('/member.html');
     await expect(page.locator('[data-auth-status-view]')).toBeVisible();
-    await expect(page.locator('[data-auth-status-title]')).toHaveText('Session zůstává aktivní.');
+    await expect(page.locator('[data-auth-status-title]')).toHaveText('Profil se nepodařilo otevřít.');
     await expect(page.locator('[data-auth-status-copy]')).toContainText('Tento členský účet není aktivní.');
     await expect(page.locator('[data-auth-retry]')).toBeVisible();
     await expect(page.locator('[data-app-view]')).toBeHidden();

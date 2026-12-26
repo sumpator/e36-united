@@ -46,7 +46,10 @@ test('audit keyboard pauses program rotation',async({page})=>{
 
 test('audit member resends verification with cooldown and refreshes verified profile',async({page})=>{
  const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
- await page.clock.install();
+ // Only move the date used for the cooldown. Let WebKit run real browser
+ // timers and animation frames while the verification request completes.
+ const sentAt=Date.now();
+ await page.clock.setFixedTime(new Date(sentAt));
  let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
  const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified,issuedAt:verified?200:100});
  for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
@@ -61,10 +64,20 @@ test('audit member resends verification with cooldown and refreshes verified pro
  await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
  await page.reload();await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
  await page.locator('[data-verification-refresh]').click();await expect(status).toContainText('zatím není ověřená');
- await page.clock.fastForward(61000);await expect(send).toBeEnabled();
+ await page.clock.setFixedTime(new Date(sentAt+59000));
+ await expect(send).toHaveText('Poslat znovu za 1 s');await expect(send).toBeDisabled();
+ await page.clock.setFixedTime(new Date(sentAt+61000));await expect(send).toBeEnabled();
  await send.click();await expect(send).toBeDisabled();expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ await expect(status).toContainText('Žádost o odeslání byla přijata');
+ const refresh=page.locator('[data-verification-refresh]');
+ await expect(refresh).toBeEnabled();
  verified=true;await page.evaluate(()=>window.__emailVerified=true);
- await page.locator('[data-verification-refresh]').click();await expect(status).toHaveText('E-mail je ověřený.');
+ const confirmation=page.waitForResponse(response=>response.url().endsWith('/api/me')&&response.request().headers().authorization==='Bearer e2e-refreshed-token');
+ await refresh.click();
+ const confirmed=await confirmation;
+ expect(confirmed.status()).toBe(200);
+ expect((await confirmed.json()).member).toMatchObject({id:'n',emailVerified:true});
+ await expect(status).toHaveText('E-mail je ověřený.');
  await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');await expect(send).toBeHidden();
  expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(1);
  await page.reload();await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
@@ -115,7 +128,7 @@ test('returning from email verification syncs a fresh token without saving or ov
  await page.route('https://api.e36united.cz/api/me',async route=>{
   if(route.request().method()!=='GET')return route.fallback();
   reads.push(route.request().headers().authorization);
-  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{id:'n',email:'verification@example.invalid',emailVerified:verified,name:'Eva'}}});
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{status:'active',id:'n',email:'verification@example.invalid',emailVerified:verified,name:'Eva'}}});
  });
  await page.goto('/member.html?section=account');
  const check=page.locator('[data-verification-refresh]'),nickname=page.locator('[data-account-form] [name=nickname]');
@@ -144,7 +157,7 @@ async function openPendingAccount(page) {
  await page.route('https://api.e36united.cz/api/me',async route=>{
   if(route.request().method()!=='GET')return route.fallback();
   const fresh=route.request().headers().authorization==='Bearer e2e-refreshed-token';
-  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{...member,emailVerified:verified&&fresh}}});
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{status:'active',...member,emailVerified:verified&&fresh}}});
  });
  await page.clock.install();
  await page.goto('/member.html?section=account&mode=login');

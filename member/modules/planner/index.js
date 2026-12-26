@@ -164,7 +164,9 @@ export function createMemberPlanner({
   }
   function plannerEventMatches(draft){const event=reservationState.event;return !!draft&&!!event&&draft.eventId===event.id&&draft.eventYear===Number(event.year)}
 
-  function reset(){
+  function reset({leaving=false}={}){
+    // Retain a public plan through sign-in/retry, never pass it to the next user.
+    if(leaving){pendingPlannerHandoffId='';plannerHandoffMemory=null;plannerHandoffChoice='none';plannerHandoffApplied=false}
     reservationCarGeneration++;reservationCarSaving=false;editingCarFor=null;
     clearTimeout(draftTimer);++draftGeneration;draftPending=null;editorDraft=null;draftState='';
     if(changeModal&&!changeModal.hidden)closeChangePlanner({force:true,render:false});

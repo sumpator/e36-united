@@ -12,7 +12,7 @@
 <meta content="#f3f5f8" name="theme-color"/>
 <link href="styles.css?v=20261212-readability1" rel="stylesheet"/>
 <link href="accommodation-visual.css?v=20261226-stay1" rel="stylesheet"/>
-<link href="member.css?v=20261218-car1" rel="stylesheet"/>
+<link href="member.css?v=20261226-auth2" rel="stylesheet"/>
 <link href="merch/connected.css?v=20261226-shop1" rel="stylesheet"/>
 <link href="club-profile.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="member/reliability.css?v=20260923-theme2" rel="stylesheet"/>
@@ -46,7 +46,17 @@
 </header>
 <main class="member-main">
 <section aria-live="polite" class="member-auth-status" data-auth-status-view="">
-<div class="member-auth-status-card"><span aria-hidden="true" class="member-auth-spinner"></span><span class="member-kicker">UNITED ID</span><h1 data-auth-status-title="">Ověřuji přihlášení.</h1><p data-auth-status-copy="">Počkám na potvrzený stav Firebase session.</p><button class="member-secondary" data-auth-retry="" hidden="" type="button">Zkusit znovu</button></div>
+<div class="member-auth-status-card">
+<span aria-hidden="true" class="member-auth-spinner"></span><span class="member-kicker">UNITED ID</span>
+<h1 data-auth-status-title="">Ověřuji přihlášení.</h1>
+<p data-auth-status-copy="">Připravuji tvůj účet.</p>
+<div class="account-recovery" hidden data-auth-recovery>
+<button class="member-primary" data-auth-retry="" hidden="" type="button">Zkusit znovu</button>
+<button class="member-secondary" data-auth-switch-account hidden type="button">Odhlásit a změnit účet</button>
+<a href="index.html">Zpět na web</a>
+<small data-auth-reference hidden></small>
+</div>
+</div>
 </section>
 <section class="member-auth" data-auth-view="" hidden="">
 <div class="member-auth-media"><div class="member-auth-photo"></div><div class="member-auth-grid"></div><div class="member-auth-copy"><div class="auth-visual-kicker"><span class="member-kicker">UNITED MEMBER PORTAL</span><span>EST. 2007</span></div><h1>Jeden účet.<br/><em>Celý United.</em></h1><p><span class="auth-copy-desktop">Historie srazů, tvoje auta, registrace, body a Achievements na jednom místě.</span><span class="auth-copy-mobile">Tvůj profil, auta a srazy na jednom místě.</span></p><div class="auth-proof"><span>12 / 12 <small>UNITED POINTS</small></span><span>GARAGE <small>VÍCE AUT</small></span><span>ACHIEVEMENTS <small>TVŮJ PROFIL</small></span></div></div></div>
@@ -308,5 +318,5 @@
   </div>
 </dialog>
 <script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261226-stay1" type="module"></script>
+<script src="member.js?v=20261226-shopauth1" type="module"></script>
 </body></html>

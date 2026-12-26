@@ -58,7 +58,10 @@ test('main mobile menu adds unnumbered logout after its divider and reuses the s
   assert.doesNotMatch(mobile.slice(logout), /<span>\d{2}<\/span>/);
   assert.match(memberJs, /async function logoutMember\(\)/);
   assert.match(memberJs, /performMemberLogout/);
-  assert.match(memberJs, /onSuccess:\(\)=>\{sessionAttempt\+\+;accountEntryIntent=\{kind:\x27member\x27,section:\x27overview\x27\};entryConsumed=false;memberPortalNavigation\?\.close/);
+  assert.match(memberJs, /onSuccess:\(\)=>\{leaveAccount\(\);/);
+  const cleanup=memberJs.slice(memberJs.indexOf('function leaveAccount()'),memberJs.indexOf('async function handleUnitedAuthState'));
+  assert.match(cleanup, /sessionAttempt\+\+;[\s\S]*accountEntryIntent=\{kind:'member',section:'overview'\};entryConsumed=false;\s*memberPortalNavigation\?\.close/);
+  assert.match(cleanup, /memberSession\.currentUser=null;[\s\S]*resetMemberState\(\{leaving:true\}\);resetAuthForms\(\);activateAuthTab\('login'\);showAuth\(\)/);
   assert.match(memberJs, /Tvoje přihlášení zůstalo aktivní/);
   assert.match(memberJs, /\$\$\('\[data-logout\]'\)\.forEach\(button=>button\.addEventListener\('click',logoutMember\)\)/);
 });

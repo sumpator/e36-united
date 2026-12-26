@@ -163,5 +163,5 @@ export function createMemberGarage({
     });
   }
 
-  return {bind,getPrivateCarPhotoUrl,hasPrivateCarPhotoUrl,loadCarsFromApi,openCarModal,renderGarage,reset(){carSelectionTarget=null;clearCarPhotoObjectUrls()}};
+  return {bind,getPrivateCarPhotoUrl,hasPrivateCarPhotoUrl,loadCarsFromApi,openCarModal,renderGarage,reset(){carSelectionTarget=null;closeCarModal();setButtonBusy($('[data-car-submit]'),false);clearCarPhotoObjectUrls()}};
 }
