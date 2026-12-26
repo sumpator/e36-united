@@ -94,7 +94,10 @@ test('Merch cart count spans the public site and opens from member orders',async
   for(const path of ['/index.html','/galerie.html','/o-nas.html','/member.html?section=merch']){
    await page.goto(path);
    await expect(page.locator('.nav-links [data-merch-count]')).toHaveText('(1)');
-   await expect(page.locator('.nav-links a[href="merch.html"]')).toHaveCount(1);
+   const merch=page.locator('.nav-links a[href="merch.html"]');
+   await expect(merch).toHaveCount(1);
+   await expect(merch).toHaveAccessibleName('United Merch');
+   await expect(merch).toHaveAccessibleDescription('Počet kusů v košíku: 1');
   }
   await page.locator('[data-member-cart]').click();
   await expect(page.locator('[data-cart-dialog]')).toBeVisible();

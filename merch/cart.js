@@ -43,13 +43,15 @@ export function writeCart(storage,cart){try{storage.setItem(CART_KEY,JSON.string
 export function bindCartNavigation(){
  const nav=document.querySelector('.nav-links a[href="merch.html"]');
  if(!nav||document.querySelector('[data-cart-dialog]'))return;
- const count=document.createElement('span');count.dataset.merchCount='';
+ const count=document.createElement('span');count.dataset.merchCount='';count.setAttribute('aria-hidden','true');
  nav.append(count);
  const resume=document.querySelector('[data-member-cart]');
  const sync=()=>{
   let lines=[];try{lines=readCart(localStorage)}catch{}
   const n=lines.reduce((total,row)=>total+row.quantity,0);
   count.hidden=n===0;count.textContent=n?' ('+n+')':'';
+  if(n)nav.setAttribute('aria-description','Počet kusů v košíku: '+n);
+  else nav.removeAttribute('aria-description');
   if(resume){resume.hidden=!n;resume.textContent='Zpět do košíku ('+n+') →'}
  };
  sync();window.addEventListener('pageshow',sync);
