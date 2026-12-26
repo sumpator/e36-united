@@ -413,3 +413,22 @@ test('successful signup survives a brief token outage after the profile was save
     expectNoUnexpectedClientErrors(c.obs);
   }finally{await c.close()}
 });
+
+for(const same of [true,false])test('external sign-in resumes only the same member panel, same='+same,async({page})=>{
+  const c=await profiles(page);
+  try{
+    await page.setViewportSize({width:390,height:740});
+    await page.goto('/member?section=payments&payment=old&order=old');
+    await expect(page.locator('[data-member-panel=payments]')).toBeVisible();
+    await page.evaluate(async url=>{const m=await import(url);await m.signOut(m.getAuth())},sdk);
+    await expect(form(page,'login')).toBeVisible();
+    expect(new URL(page.url()).search).toBe('?mode=login');
+    if(!same)await c.use(second);
+    await page.evaluate(async url=>{const m=await import(url);await m.signInWithEmailAndPassword(m.getAuth())},sdk);
+    const section=same?'payments':'overview';
+    await expect(page.locator('[data-member-panel='+section+']')).toBeVisible();
+    expect(new URL(page.url()).search).toBe('?section='+section);
+    await expect(page.locator('[data-member-nickname]')).toHaveText(same?'First':'Druhý');
+    expectNoUnexpectedClientErrors(c.obs);
+  }finally{await c.close()}
+});

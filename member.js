@@ -48,6 +48,11 @@ function consumeEntryNavigation(revision){
   if(accountEntryIntent.returnTo)url.searchParams.set('returnTo',accountEntryIntent.returnTo);
   for(const [key,value] of Object.entries(accountEntryIntent.context||{}))url.searchParams.set(key,value);
   history.replaceState(history.state,'',url);
+  if(accountEntryIntent.interrupted){
+    const {id,section}=accountEntryIntent.interrupted;
+    delete accountEntryIntent.interrupted;
+    if(id===data.profile.id && id===currentActor()?.uid)accountEntryIntent.section=section;
+  }
   return accountEntryIntent;
 }
 
@@ -297,7 +302,15 @@ async function handleUnitedAuthState(state){
   authUnavailable=false;
   if(signingOut)return; // signOut completion reconciles the final SDK state.
   if(state.status==='anonymous'){
-    if(memberSession.currentUser || memberSession.authFlowActive || accountNeedsRetry){leaveAccount();return}
+    if(memberSession.currentUser || memberSession.authFlowActive || accountNeedsRetry){
+      // Another tab signed out. Retain only the panel name for the same
+      // confirmed account. Explicit sign-out and switching still start fresh.
+      const id=data.profile?.id,section=document.body.dataset.memberSection;
+      const resume=id && id===memberSession.currentUser?.uid && section && section!=='live';
+      leaveAccount();
+      if(resume)accountEntryIntent.interrupted={id,section};
+      return;
+    }
     accountAttempt?.finish();sessionAttempt++;
     resetMemberState();showAuth();setMode('AUTH READY');return;
   }
