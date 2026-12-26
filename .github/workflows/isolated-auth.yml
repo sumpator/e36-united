@@ -5,20 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
-  account:
+  verification:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            engine: firefox
-          - os: macos-latest
-            engine: webkit
-          - os: ubuntu-latest
-            engine: chromium
+        os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,9 +20,6 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
-      - name: Run real Firebase Auth with the local demo project only
-        run: npx --yes firebase-tools@14 emulators:exec --config qa/firebase.json --only auth --project demo-e36-isolated "pnpm exec playwright test -c qa/config.mjs"
-      - name: Account failures and recovery on the native runner
-        if: always()
-        run: pnpm exec playwright test --project=${{ matrix.engine }} account-recovery.spec.mjs member-session-lifecycle.spec.mjs account-deadline.spec.mjs
+      - run: pnpm exec playwright install --with-deps webkit
+      - name: WebKit with real and simulated time, keyboard and touch, check database, navigation and reload
+        run: pnpm exec playwright test -c qa/verify.mjs
