@@ -12,7 +12,7 @@ for(const failProfile of [false,true])test(`registration signs in and preserves 
  });
  await page.goto('/member.html?mode=register&section=garage');const form=page.locator('[data-auth-form=register]');
  await expect(form).toBeVisible();await form.locator('[name=name]').fill('Test Driver');await form.locator('[name=nickname]').fill('Driver');await form.locator('[name=email]').fill('driver@example.test');await form.locator('[name=password]').fill('isolated-password');await form.locator('[name=passwordConfirm]').fill('isolated-password');await form.getByRole('checkbox').check();await form.locator('[type=submit]').click();
- if(failProfile){await expect(page.locator('[data-auth-retry]')).toBeVisible();await expect(page.locator('[data-auth-status-title]')).toHaveText('Session zůstává aktivní.');await expect(page.locator('[data-auth-view]')).toBeHidden();failing=false;await page.locator('[data-auth-retry]').click()}
+ if(failProfile){await expect(page.locator('[data-auth-retry]')).toBeVisible();await expect(page.locator('[data-auth-status-title]')).toHaveText('Profil se nepodařilo otevřít.');await expect(page.locator('[data-auth-view]')).toBeHidden();failing=false;await page.locator('[data-auth-retry]').click()}
  await expect(page.locator('[data-app-view]')).toBeVisible();await expect(page.locator('[data-member-panel=garage]')).toBeVisible();expect(bootstrapCalls).toBe(1);
  await page.reload();await expect(page.locator('[data-member-panel=garage]')).toBeVisible();expect(bootstrapCalls).toBe(1);
  expectNoUnexpectedClientErrors({...observations,consoleErrors:observations.consoleErrors.filter(e=>!(failProfile&&((/500/.test(e.text)&&/\/api\/(me|bootstrap)$/.test(e.url))||e.text.startsWith('Unable to restore member session'))))});

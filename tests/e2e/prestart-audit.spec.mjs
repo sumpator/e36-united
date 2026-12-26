@@ -115,7 +115,7 @@ test('returning from email verification syncs a fresh token without saving or ov
  await page.route('https://api.e36united.cz/api/me',async route=>{
   if(route.request().method()!=='GET')return route.fallback();
   reads.push(route.request().headers().authorization);
-  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{id:'n',email:'verification@example.invalid',emailVerified:verified,name:'Eva'}}});
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{status:'active',id:'n',email:'verification@example.invalid',emailVerified:verified,name:'Eva'}}});
  });
  await page.goto('/member.html?section=account');
  const check=page.locator('[data-verification-refresh]'),nickname=page.locator('[data-account-form] [name=nickname]');
@@ -144,7 +144,7 @@ async function openPendingAccount(page) {
  await page.route('https://api.e36united.cz/api/me',async route=>{
   if(route.request().method()!=='GET')return route.fallback();
   const fresh=route.request().headers().authorization==='Bearer e2e-refreshed-token';
-  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{...member,emailVerified:verified&&fresh}}});
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{profileExists:true,member:{status:'active',...member,emailVerified:verified&&fresh}}});
  });
  await page.clock.install();
  await page.goto('/member.html?section=account&mode=login');
