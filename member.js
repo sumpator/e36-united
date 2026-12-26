@@ -1,4 +1,4 @@
-import {profileInput, recoveryProfile, checkedProfile, entryFailure} from './member/profile-entry.js?v=20261226-auth2';
+import {profileInput, recoveryProfile, confirmedMissingProfile, withProfileWriter, checkedProfile, entryFailure} from './member/profile-entry.js?v=20261226-auth2';
 import {authRecoveryCopy,authPersistenceNotice,authDiagnostic} from './united-auth.js?v=20261101-auth1';
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260924-merch2';
 import { renderAccountLinks } from './public-member-state.js?v=20261221-united1';
@@ -149,10 +149,15 @@ async function ensureMemberProfile(user,attempt,registration){
   };
   check();
   // bootstrap returns the same authoritative member as GET /api/me.
-  let payload=registration?await save(registration):await read();
-  if(!registration && payload?.ok===true && payload.authenticated===true &&
-     payload.profileExists===false && !payload.member && payload.firebase?.uid===user.uid){
-    payload=await save(pendingProfiles.get(user)||recoveryProfile(user));
+  let payload=registration?await withProfileWriter(attempt.deadlineAt,()=>save(registration)):await read();
+  if(!registration && confirmedMissingProfile(payload,user)){
+    payload=await withProfileWriter(attempt.deadlineAt,async()=>{
+      check();
+      // The first GET may have crossed a successful signup in another tab.
+      // Never use that stale result to overwrite the submitted profile.
+      const latest=await read();
+      return confirmedMissingProfile(latest,user)?save(pendingProfiles.get(user)||recoveryProfile(user)):latest;
+    });
   }
   check();
   const member=checkedProfile(payload,user,normalizeMember);

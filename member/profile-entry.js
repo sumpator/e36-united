@@ -20,6 +20,34 @@ export function recoveryProfile(user) {
   return validName(name) ? profileInput(name).body : {name:'United Member', nickname:'Driver'};
 }
 
+export function confirmedMissingProfile(payload,user) {
+  return payload?.ok===true && payload.authenticated===true &&
+    payload.profileExists===false && !payload.member && payload.firebase?.uid===user.uid;
+}
+
+// Firebase may notify other tabs before the registration tab has written
+// the chosen name. Serialize creation with recovery in this browser. Normal
+// sign-in to an existing profile needs neither a lock nor another request.
+export async function withProfileWriter(deadlineAt, work) {
+  let entered=false, timer;
+  const controller=new AbortController();
+  try {
+    const locks=globalThis.navigator?.locks;
+    if(locks?.request){
+      timer=setTimeout(()=>controller.abort(),Math.max(0,deadlineAt-Date.now()));
+      return await locks.request('united-create-profile',{signal:controller.signal},()=>{
+        entered=true;
+        clearTimeout(timer);
+        return work();
+      });
+    }
+  } catch(error) {
+    // Some private browsing modes deny locks. Never retry work that started.
+    if(entered || controller.signal.aborted || !['SecurityError','NotAllowedError','NotSupportedError'].includes(error?.name))throw error;
+  } finally {clearTimeout(timer)}
+  return work();
+}
+
 export function checkedProfile(payload, user, normalize) {
   // normalizeMember can fill absent fields from Firebase for display. It
   // must never manufacture proof of membership from an empty 200 response.

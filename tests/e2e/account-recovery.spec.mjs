@@ -343,3 +343,73 @@ test.describe('touch device',()=>{
     expectControlledFailure(obs,'PROFIL-DATA');
   });
 });
+
+for(const blocked of [false,true])test('late missing profile in another tab preserves signup nickname, locks denied='+blocked,async({page,context})=>{
+  const r=memberRuntime({seed:false}),writes=[];
+  const other=await context.newPage();
+  const readStarted=Promise.withResolvers(),saved=Promise.withResolvers();
+  const auth={uid:second.id,email:second.email,emailVerified:false};
+  try{
+    for(const tab of [page,other]){
+      if(blocked)await tab.addInitScript(()=>Object.defineProperty(navigator,'locks',{get(){throw new DOMException('Denied','SecurityError')}}));
+      await prepareE2ePage(tab,{authenticated:false,member:second,cars:[]});
+      await tab.route(/https:\/\/api\.e36united\.cz\/api\/(me|bootstrap)$/,async route=>{
+        const q=route.request(),url=new URL(q.url());
+        if(q.method()==='OPTIONS')return route.fulfill({status:204,headers});
+        let response;
+        if(q.method()==='GET'){
+          response=await getMember(r.env,auth,url.origin);
+          if(tab===other){readStarted.resolve();await saved.promise}
+        }else{
+          if(tab===page)await readStarted.promise;
+          writes.push({tab:tab===page?'signup':'other',...q.postDataJSON()});
+          response=await bootstrapMember(new Request(q.url(),{method:'POST',body:q.postDataBuffer()}),r.env,auth,url.origin);
+          if(tab===page)saved.resolve();
+        }
+        return route.fulfill({status:response.status,headers,json:await response.json()});
+      });
+      await tab.goto('/member?mode=register');await expect(form(tab,'register')).toBeVisible();
+    }
+    await submit(page,'register');
+    for(const tab of [page,other])await expect(app(tab)).toBeVisible();
+    expect(writes).toEqual([{tab:'signup',name:second.name,nickname:'Nový'}]);
+    expect(r.db.prepare('select nickname from members').get().nickname).toBe('Nový');
+    for(const tab of [page,other])await expect(tab.locator('[data-member-nickname]')).toHaveText('Nový');
+  }finally{readStarted.resolve();saved.resolve();await other.close();await page.close();r.db.close()}
+});
+
+test('successful signup survives a brief token outage after the profile was saved',async({page})=>{
+  const c=await profiles(page,{authenticated:false,initial:second});
+  try{
+    await page.route(sdk,route=>route.fulfill(sdkStub(`
+      user.uid='new-b';
+      user.getIdToken=async()=>{
+        if(window.remainingFailures>0){
+          window.remainingFailures--;
+          throw Object.assign(new Error('isolated outage'),{code:'auth/network-request-failed'});
+        }
+        return 'isolated';
+      };
+      export async function createUserWithEmailAndPassword(){auth.currentUser=user;notify(user);return {user}}
+      export async function updateProfile(){}
+    `)));
+    await page.addInitScript(()=>{
+      const request=window.fetch;
+      window.fetch=async (url,options)=>{
+        const result=await request(url,options);
+        if(String(url).endsWith('/api/bootstrap')&&result.ok)window.remainingFailures=2;
+        return result;
+      };
+    });
+    let redundantReads=0;
+    page.on('request',req=>{if(req.url()===api+'me'&&req.method()==='GET')redundantReads++});
+    await page.goto('/member?mode=register');
+    await submit(page,'register');
+    await expect(page.locator('[data-member-panel=overview]')).toBeVisible();
+    await expect(page.locator('[data-member-nickname]')).toHaveText('Nový');
+    expect(await page.evaluate(()=>window.remainingFailures)).toBe(0);
+    expect(redundantReads).toBe(0);
+    expect(c.writes).toEqual([{uid:second.id,name:second.name,nickname:'Nový'}]);
+    expectNoUnexpectedClientErrors(c.obs);
+  }finally{await c.close()}
+});
