@@ -1,11 +1,11 @@
 import {admissionInfoMarkup,memberAdmissionMarkup} from '../../admission-info.js?v=20261224-entry4';
 import {allocationLabel} from '../../../accommodation-allocation.js?v=20261211-allocation1';
-import {mealLabel,openMealDialog} from './meals.js?v=20261225-check1';
+import {mealDailyRate,mealLabel,openMealDialog} from './meals.js?v=20261226-stay1';
 import {campCharge,mealLabels} from '../../../reservation-services.js?v=20261203-services1';
 import { selectPrimaryCar } from '../../../member-portal-state.js?v=20261225-flow1';
 import { resolveStay } from '../../../event-stay.js';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../../accommodation-visual.js?v=20260928-flow1';
-import { accommodationGalleryCue, accommodationPhotos, bindAccommodationGalleryTrigger } from '../../../accommodation-gallery.js?v=20260912-reservation-detail-ux-r1';
+import { accommodationGalleryCue, accommodationPhotos, bindAccommodationGalleryTrigger } from '../../../accommodation-gallery.js?v=20261226-stay1';
 import { MAX_RESERVATION_CREW, newerPlannerDraft, validatePlannerDraft, plannerBaseKey } from '../../../planner-state.js?v=20261125-stay1';
 import { $, esc, setButtonBusy, toast } from '../../ui.js?v=20260924-merch2';
 import { createReservationPayments, formatCzk } from './payments.js?v=20261225-flow1';
@@ -200,6 +200,11 @@ export function createMemberPlanner({
   }
   function renderPlanRecap(){
     if(!planRecap)return;planRecap.hidden=true;planRecap.replaceChildren();
+  }
+  function personalTitle(title,year){
+    const name=String(title||'').trim();
+    if(/^(?:E36 )?United(?: (?:20\d{2}|NEXT))?$/i.test(name)||!name)return 'Tvůj E36 United';
+    return 'Tvoje rezervace · '+(year&&name.endsWith(' '+year)?name.slice(0,-String(year).length-1):name);
   }
   function eventDisplayName(){return reservationState.event?.title||`E36 United ${reservationState.event?.year||'NEXT'}`}
   function preliminaryAccommodationName(preferences){
@@ -749,10 +754,12 @@ export function createMemberPlanner({
     const data=getData(),r=data.reservation,miniStatus=$('[data-reservation-status]'),year=$('[data-res-year]'),title=$('[data-res-title]'),car=$('[data-res-car]'),mailState=$('[data-reservation-mail-state]');
     const services=$('[data-booked-services]');
     if(services){
+      const rate=mealDailyRate(r?.mealItems||[],r?.crew);
       services.innerHTML=r?.eventId!=='united-2027'?'':
         (r.sleep==='Stan'&&!r.accommodationSnapshot?'<p>Místo pro stan si domluvíš a zaplatíš přímo v kempu. E36 United místa pro stany nespravuje ani negarantuje jejich dostupnost.</p>':'')
         +(r.accommodationSnapshot?.kind==='tent'?'<p>'+campCharge(r.accommodationSnapshot.peopleCount,r.accommodationSnapshot.nights)+'</p>':'')
         +(r.mealItems||[]).map(i=>`<p>${esc(i.day)} · ${esc(mealLabels[i.kind])} · ${numericValue(i.quantity)} × ${formatCzk(i.price)}</p>`).join('')
+        +(rate?`<small class="meal-rate">${esc(rate)}</small>`:'')
         +(mealLabel(r)?`<button type="button" data-member-meals="${esc(r.id)}">${mealLabel(r)}</button>`:'');
       services.hidden=!services.childElementCount;
     }
@@ -778,7 +785,7 @@ export function createMemberPlanner({
       const activePlan=preliminary?.status==='active',eventName=eventDisplayName();setReservationCardStatus(activePlan?'preliminary':null);
       if(miniStatus)miniStatus.textContent=activePlan?'Předběžná registrace':waiting?'Rozpracovaná registrace':'';if(year)year.textContent=eventYear;if(title)title.textContent=activePlan?'Předběžná registrace':waiting?'Rozpracovaná registrace':`United ${eventYear}`;if(car)car.textContent=activePlan?'Nezávazná · bez zajištěné kapacity.':'';
       const stateKicker=$('.reservation-state>small'),detailKicker=$('[data-reservation-detail-kicker]'),detailTitle=$('[data-reservation-detail-title]');if(stateKicker)stateKicker.textContent=activePlan?'PŘEDBĚŽNÁ REGISTRACE':'STAV REGISTRACE';if(detailKicker)detailKicker.textContent=activePlan?'PŘEDBĚŽNÁ REGISTRACE / UNITED':'REGISTRACE / UNITED';if(detailTitle)detailTitle.textContent=activePlan?'Tvoje předběžná registrace':'Tvoje registrace';
-      $('[data-reservation-state-symbol]').textContent=activePlan?'✓':open?'+':'—';$('[data-reservation-state-label]').textContent=activePlan?(open?'Předběžná registrace k potvrzení':'Předběžná registrace uložená'):(draftApplicable(editorDraft)||activePlannerHandoff)?'Registraci na United máš rozpracovanou':(open||preliminaryEnabled?'Zatím bez registrace':'Registrace jsou uzavřené');$('[data-reservation-year]').textContent=eventYear;$('[data-reservation-title]').textContent=eventName;
+      $('[data-reservation-state-symbol]').textContent=activePlan?'✓':open?'+':'—';$('[data-reservation-state-label]').textContent=activePlan?(open?'Předběžná registrace k potvrzení':'Předběžná registrace uložená'):(draftApplicable(editorDraft)||activePlannerHandoff)?'Registraci na United máš rozpracovanou':(open||preliminaryEnabled?'Zatím bez registrace':'Registrace jsou uzavřené');$('[data-reservation-year]').textContent=eventYear;$('[data-reservation-title]').textContent=personalTitle(eventName,eventYear);
       const windowCopy=`Registrace na ${eventName} nyní nejsou otevřené.`;
       $('[data-reservation-description]').textContent=activePlan?(open?'Registrace jsou otevřené.':'Až otevřeme registrace, dáme Ti vědět a registraci dokončíš.'):waiting?'':open?'':preliminaryEnabled?'Zatím přijímáme předběžné registrace.':windowCopy;
       if(mailState){mailState.classList.remove('is-confirmed');mailState.querySelector('span').textContent=open?'Po odeslání bude registrace čekat na schválení.':'Předběžná registrace neblokuje kapacitu.'}
@@ -793,7 +800,7 @@ export function createMemberPlanner({
     const statusText=reservationStatusNames[r.status]||r.status||'Čeká na schválení';
     if(reservationForm&&!approvedChangeMode)prefillApprovedReservation(r);
     if(miniStatus)miniStatus.textContent=statusText;if(year)year.textContent=r.year||'NEXT';if(title)title.textContent=r.title||'United registrace';if(car)car.textContent=r.carSnapshot?`${r.carSnapshot.nickname||r.carSnapshot.model} · ${r.carSnapshot.body}`:'Auto zatím není vybrané';
-    $('[data-reservation-state-symbol]').textContent=(r.cancellationPending||r.changePending)?'◷':reservationStatusSymbols[r.status]||'·';$('[data-reservation-state-label]').textContent=r.cancellationPending?'ZRUŠENÍ ČEKÁ NA SCHVÁLENÍ':r.changePending?'ZMĚNA ČEKÁ NA SCHVÁLENÍ':reservationStatusLoudNames[r.status]||String(r.status||'AKTUÁLNÍ').toUpperCase();$('[data-reservation-year]').textContent=r.year||'NEXT';$('[data-reservation-title]').textContent=r.title||'E36 United';
+    $('[data-reservation-state-symbol]').textContent=(r.cancellationPending||r.changePending)?'◷':reservationStatusSymbols[r.status]||'·';$('[data-reservation-state-label]').textContent=r.cancellationPending?'ZRUŠENÍ ČEKÁ NA SCHVÁLENÍ':r.changePending?'ZMĚNA ČEKÁ NA SCHVÁLENÍ':reservationStatusLoudNames[r.status]||String(r.status||'AKTUÁLNÍ').toUpperCase();$('[data-reservation-year]').textContent=r.year||'NEXT';$('[data-reservation-title]').textContent=personalTitle(r.title,r.year);
     const description=$('[data-reservation-description]');
     description.textContent=reservationDescription(r);
     if(['rejected','cancelled'].includes(r.status)){

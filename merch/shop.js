@@ -1,6 +1,6 @@
 import {imageSource,productImages,missingCommerce,money} from './catalog.js?v=20260924-merch2';
-import {CART_KEY,addToCart,priceCart,readCart,writeCart} from './cart.js?v=20260924-merch2';
-import {createCheckout} from './checkout.js?v=20261101-detail1';
+import {CART_KEY,addToCart,priceCart,readCart,writeCart} from './cart.js?v=20261226-shop1';
+import {createCheckout,documentLinks} from './checkout.js?v=20261226-shop1';
 import {createMemberApiClient} from '../member/api.js?v=20261028-flow2';
 import {portalConfig} from '../firebase-config.js?v=20260924-merch2';
 
@@ -21,7 +21,7 @@ export function initShop(){
  document.addEventListener('mousedown',event=>{if(completedAdd&&event.detail>1)event.preventDefault();else completedAdd=false},true);
  document.addEventListener('click',event=>{if(completedAdd&&event.detail>1){event.preventDefault();event.stopPropagation()}},true);
  document.addEventListener('keydown',()=>{completedAdd=false},true);
- const form=$('[data-checkout-form]');
+
  const choices=new Map(catalog.map(p=>[p.id,p.variants[0].id]));
  const toast=(message,{cartAction=false}={})=>{clearTimeout(toastTimer);const host=$('[data-shop-toast]');host.replaceChildren(document.createTextNode(message));if(cartAction){const button=document.createElement('button');button.type='button';button.textContent='Zobrazit košík';button.addEventListener('click',()=>{renderCart();show(basket)});host.append(button)}toastTimer=setTimeout(()=>{if(!host.contains(document.activeElement))host.replaceChildren()},4500)};
  const syncLock=()=>{
@@ -30,7 +30,7 @@ export function initShop(){
  };
  const show=d=>{if(!d.open)d.showModal();syncLock()};
  const hide=d=>{if(d.open)d.close();syncLock()};
- const checkout=createCheckout({basket,getCart:()=>cart,getIdentity:()=>identity,request,onCart:renderCart,clearCart:()=>{cart=[];writeCart(storage,cart);updateCount();}});
+ const checkout=createCheckout({basket,getSettings:()=>shopSettings,getCart:()=>cart,getIdentity:()=>identity,request,onCart:renderCart,clearCart:()=>{cart=[];writeCart(storage,cart);updateCount();}});
  const invalidateReview=()=>checkout.reset();
  function stage(value){
   for(const el of [$('[data-cart-body]'),$('.shop-cart-total'),$('[data-checkout-open]'),basket.querySelector(':scope > [data-cart-close]')])el.hidden=value!=='cart';
@@ -42,7 +42,8 @@ export function initShop(){
  const colorButton=(variant,current)=>`<button type="button" class="shop-swatch" data-variant="${escape(variant.id)}" aria-pressed="${current===variant.id}" aria-label="${escape(variant.color)}" title="${escape(variant.color)}"><i style="--swatch:${variant.swatch}"></i></button>`;
  function renderCatalog(){
   const products=catalog.filter(p=>(filter==='all'||p.category===filter)&&(gender==='all'||p.gender===gender||p.gender==='unisex'));
-  $('[data-product-count]').textContent=`${products.length} produktů`;
+  $('[data-product-count]').textContent=`${products.length} ${products.length===1?'produkt':products.length>=2&&products.length<=4?'produkty':'produktů'}`;
+  if(!catalog.length){$('[data-shop-grid]').textContent='Kolekci právě připravujeme.';return}
   $('[data-shop-grid]').innerHTML=products.map(p=>{
    const v=p.variants.find(v=>v.id===choices.get(p.id))||p.variants[0];
    return `<article class="shop-card" data-product="${p.id}"><a class="shop-card-link" href="${productURL(p,v)}" data-product-open="${p.id}" aria-label="${escape(p.name+' — '+p.type)}"><div class="shop-card-image"><img src="${imageSource(v)}" width="480" height="${v.image.startsWith('polo-')?692:480}" alt="${escape(p.name+' · '+v.color+' · '+p.type)}" loading="lazy"><span>Prohlédnout ↗</span></div><div class="shop-card-copy"><p>${escape(p.type)}</p><h2>${escape(p.name)}</h2><strong>${Number.isSafeInteger(v.priceMinor)&&v.priceMinor>0?money(v.priceMinor):'Cena bude doplněna'}</strong></div></a><div class="shop-card-options"><div class="shop-swatches" aria-label="Barvy">${p.variants.map(c=>colorButton(c,v.id)).join('')}</div><span data-card-color>${escape(v.color)}</span></div></article>`;
@@ -73,11 +74,11 @@ export function initShop(){
   $('[data-color-label]').textContent=selected.color;
   $('[data-product-variants]').innerHTML=active.variants.map(v=>`<button type="button" data-select-variant="${v.id}" aria-pressed="${v.id===selected.id}"><i style="--swatch:${v.swatch}"></i>${escape(v.color)}</button>`).join('');
   $('[data-product-sizes]').innerHTML=selected.sizes.map(s=>`<button type="button" data-size="${escape(s)}" aria-pressed="${size===s}">${escape(s)}</button>`).join('');
-  $('[data-size-notice]').textContent=selected.sizes.length?'Vyber velikost. Žádná není zvolená předem.':'Velikosti ještě nejsou potvrzené.';
-  $('[data-product-availability]').textContent=missing.length?`Zatím pouze náhled. Chybí potvrdit: ${missing.join(', ')}.`:'Varianta je dostupná k objednání.';
+  $('[data-size-notice]').textContent=selected.sizes.length?'Vyber velikost.':'Velikosti ještě nejsou potvrzené.';
+  $('[data-product-availability]').textContent=missing.length?`Zatím pouze náhled. Chybí potvrdit: ${missing.join(', ')}.`:catalogReady?'Varianta je dostupná k objednání.':'Náhled · objednávání zatím není aktivní.';
   $('[data-add-cart]').disabled=missing.length>0;
   $('[data-product-quantity]').disabled=missing.length>0;
-  $('[data-product-handover]').textContent='Osobní převzetí zdarma · doručení po ČR '+money(shopSettings.shippingMinor||12900)+'.';
+  $('[data-product-handover]').textContent=catalogReady?'Osobní převzetí zdarma · doručení po ČR '+money(shopSettings.shippingMinor)+'.':'';
   $('[data-product-error]').textContent='';$('[data-add-status]').textContent='';viewIndex=0;renderImages();
  }
  function readDetailURL(){
@@ -97,7 +98,7 @@ export function initShop(){
  detail.addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
  window.addEventListener('popstate',readDetailURL);
  $('[data-product-variants]').addEventListener('click',e=>{const b=e.target.closest('[data-select-variant]');if(!b)return;selected=active.variants.find(v=>v.id===b.dataset.selectVariant);size='';history.replaceState(history.state,'',productURL(active,selected));renderVariant();$(`[data-select-variant="${selected.id}"]`).focus({preventScroll:true})});
- $('[data-product-sizes]').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;size=b.dataset.size;$$('[data-size]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('[data-product-error]').textContent=''});
+ $('[data-product-sizes]').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(!b)return;size=b.dataset.size;$('[data-size-notice]').textContent='';$$('[data-size]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('[data-product-error]').textContent=''});
  $('[data-product-images]').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;viewIndex=Number(b.dataset.view);renderImages();$(`[data-view="${viewIndex}"]`).focus({preventScroll:true})});
  // Native touch scrolling of thumbnails; a horizontal swipe also advances views.
  let touchStart=null;
@@ -116,29 +117,61 @@ export function initShop(){
   }catch(error){adding=false;$('[data-product-error]').textContent=error.message;if(!size)$('[data-size]')?.focus()}
  });
  function renderCart(){
+  invalidateReview();stage('cart');basket.scrollTop=0;
+  $('[data-shop-steps]').hidden=!catalogReady||!cart.length;
   const priced=priceCart(cart,catalog);
   $('[data-cart-body]').innerHTML=priced.lines.length?priced.lines.map((l,i)=>`<article class="shop-cart-line">${l.image?`<img src="${imageSource(l)}" width="90" height="110" alt="${escape(l.name+' · '+l.color)}">`:''}<div><h3>${escape(l.name)}</h3><p>${escape(l.type)}<br>${escape(l.color)} · velikost ${escape(l.size)}</p><small>${l.unitPriceMinor===null?'Nedostupná varianta':money(l.unitPriceMinor)+' / kus'}</small><div class="shop-line-controls"><label>Ks <input type="number" min="1" max="99" step="1" value="${l.quantity}" data-line-quantity="${i}" aria-label="Počet ${escape(l.name+' '+l.size)}"></label><button type="button" class="shop-text-button" data-line-remove="${i}" aria-label="Odebrat ${escape(l.name+' '+l.size)}">Odebrat</button><strong>${l.totalMinor===null?'—':money(l.totalMinor)}</strong></div></div></article>`).join(''):'<div class="shop-empty"><span aria-hidden="true">↗</span><h3>Co budeš nosit ty?</h3><p>Košík je zatím prázdný. Prohlédni si barvy a střihy v kolekci.</p></div>';
   $('[data-cart-total]').textContent=priced.errors.length?'Nelze potvrdit':money(priced.totalMinor);
   $('[data-cart-error]').textContent=priced.errors.join(' ')||(priced.lines.length&&!catalogReady?'Objednávání zatím není aktivní.':'');
   $('[data-checkout-open]').disabled=!priced.lines.length||Boolean(priced.errors.length)||!catalogReady;
-  invalidateReview();stage('cart');
  }
  $$('[data-cart-open]').forEach(b=>b.addEventListener('click',()=>{renderCart();show(basket)}));
  $$('[data-cart-close]').forEach(b=>b.addEventListener('click',()=>hide(basket)));
  $('[data-cart-body]').addEventListener('click',e=>{const b=e.target.closest('[data-line-remove]');if(!b)return;cart.splice(Number(b.dataset.lineRemove),1);persist();renderCart();$('[data-cart-close]').focus({preventScroll:true})});
  $('[data-cart-body]').addEventListener('change',e=>{const input=e.target.closest('[data-line-quantity]');if(!input)return;const n=Number(input.value);if(!Number.isInteger(n)||n<1||n>99){input.value=cart[Number(input.dataset.lineQuantity)].quantity;$('[data-cart-error]').textContent='Počet musí být 1–99 kusů.';return;}cart[Number(input.dataset.lineQuantity)].quantity=n;persist();renderCart()});
  $('[data-checkout-open]').addEventListener('click',checkout.open);
- window.addEventListener('storage',e=>{if(e.key!==CART_KEY)return;cart=readCart(storage);updateCount();invalidateReview();if(basket.open)renderCart()});
+ window.addEventListener('pageshow',e=>{if(e.persisted){cart=readCart(storage);updateCount();if(basket.open)renderCart()}});
+ window.addEventListener('storage',e=>{if(e.key!==CART_KEY&&e.key!==null)return;cart=readCart(storage);updateCount();invalidateReview();if(basket.open)renderCart()});
  async function loadCatalog(){
- try{const response=await fetch(apiBase+'/api/merch/catalog',{cache:'no-store'});if(!response.ok)throw new Error('Katalog není dostupný.');const payload=await response.json();catalog=payload.products;shopSettings=payload.settings;catalogReady=payload.ready;for(const p of catalog)choices.set(p.id,p.variants[0].id);renderFilters();renderCatalog();readDetailURL();$('.shop-catalog-note').textContent=catalogReady?'Vyber si svůj United. Objednává přihlášený aktivní člen.':'Náhled kolekce · objednávání zatím není aktivní.';}
- catch(error){$('[data-shop-grid]').textContent=error.message;}
+  const note=$('.shop-catalog-note'),grid=$('[data-shop-grid]'),docs=$('[data-shop-documents]');
+  grid.replaceChildren();note.textContent='Načítám kolekci…';
+  try{
+   const response=await fetch(apiBase+'/api/merch/catalog',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw new Error();
+   const payload=await response.json();
+   catalog=payload.products.filter(p=>p.variants?.length);
+   shopSettings=payload.settings||{};catalogReady=payload.ready===true&&shopSettings.paused!==true&&catalog.length>0;
+   for(const p of catalog)choices.set(p.id,p.variants[0].id);
+   renderFilters();renderCatalog();
+   note.textContent=catalogReady?'Pro objednání se přihlas ke svému účtu United.':'Náhled kolekce · objednávání zatím není aktivní.';
+   note.hidden=catalogReady&&!!identity;
+   if(catalogReady&&shopSettings.seller){
+    const s=shopSettings.seller;
+    docs.innerHTML=`<h2>Nákup a předání</h2><p>${escape(shopSettings.pickupInstructions)}</p><p>${escape(shopSettings.deliveryInformation)}</p>
+     ${documentLinks(shopSettings.documents)}<p>${escape(s.name)} · IČO ${escape(s.ico)} · ${escape(s.street)}, ${escape(s.postalCode)} ${escape(s.city)} · <a href="mailto:${escape(s.email)}">${escape(s.email)}</a> · ${escape(s.phone)}</p>`;
+    docs.hidden=false;
+   }
+   const url=new URL(location.href),product=url.searchParams.get('product');
+   if(url.searchParams.get('cart')==='1'||basket.open){
+    for(const key of ['cart','product','variant'])url.searchParams.delete(key);
+    history.replaceState(history.state,'',url);renderCart();show(basket);
+   }else if(product&&!catalog.some(p=>p.id===product)){
+    url.searchParams.delete('product');url.searchParams.delete('variant');
+    history.replaceState(history.state,'',url);toast('Tento produkt už není v nabídce.');
+   }else readDetailURL();
+  }catch{
+   catalogReady=false;note.hidden=false;note.textContent='Katalog se nepodařilo načíst.';
+   grid.innerHTML='<button class="shop-button" type="button" data-retry-catalog>Zkusit znovu</button>';
+   grid.querySelector('button').onclick=loadCatalog;
+  }
  }
  void loadCatalog();updateCount();
  return {setIdentity(user){
-  // Contact data are deliberately not persisted. Account switching must not
-  // carry another member's personal note into a newly prepared email.
-  if(identity?.uid!==user?.uid){invalidateReview();stage('cart');}
+  const changed=identity?.uid!==user?.uid;
   identity=user||null;
+  $('[data-my-orders]').hidden=!identity;
+  $('.shop-catalog-note').hidden=catalogReady&&!!identity;
+  if(changed)renderCart();
 
 
  }};

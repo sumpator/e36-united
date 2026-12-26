@@ -1,5 +1,5 @@
 import { catalog as initialCatalog } from '../../../merch/catalog.js';
-import { MerchError,fail,text,key,integer,stamp,uid,encode,digest,address,configurationMissing,quoteLines,projectOrder } from './model.js';
+import { MerchError,fail,text,key,integer,stamp,uid,encode,digest,address,configurationMissing,availableForSale,quoteLines,projectOrder } from './model.js';
 
 const prepare=(env,sql,...values)=>env.DB.prepare(sql).bind(...values);
 export async function configRecord(env){return env.DB.prepare('SELECT * FROM merch_config WHERE id=1').first();}
@@ -8,7 +8,16 @@ export async function getCatalog(env,admin=false){
  const c=await configRecord(env),settings=JSON.parse(c.data),records=await catalogRecords(env);
  const products=records.map(r=>({...JSON.parse(r.data),revision:r.revision})).filter(p=>admin||p.status==='published').sort((a,b)=>a.position-b.position);
  if(admin){const used=(await env.DB.prepare("SELECT DISTINCT json_extract(line.value,'$.variantId') id,json_extract(line.value,'$.productId') productId FROM merch_orders,json_each(snapshot,'$.lines') line").all()).results;const ids=new Set(used.map(row=>row.id));for(const p of products){p.usedVariantIds=p.variants.filter(v=>ids.has(v.id)).map(v=>v.id);p.hasOrders=p.usedVariantIds.length>0||used.some(row=>row.productId===p.id)}}
- return {products,settings,revision:c.revision,missing:configurationMissing(settings),ready:!settings.paused&&!configurationMissing(settings).length};
+ const missing=configurationMissing(settings);
+ const available=products.reduce((n,p)=>n+p.variants.filter(v=>availableForSale(p,v)).length,0);
+ if(!available)missing.push('Dostupná varianta v katalogu');
+ const ready=settings.paused===false&&!missing.length;
+ if(admin)return {products,settings,revision:c.revision,missing,ready,available};
+ // The public catalogue never includes bank configuration or unfinished documents.
+ const {discountBasisPoints,rewardThreshold,shippingMinor,activeHours,seller,documents,deliveryInformation,pickupInstructions,termsVersion}=settings;
+ return {products,ready,settings:{paused:!ready,discountBasisPoints,rewardThreshold,shippingMinor,activeHours,
+  ...(ready?{seller,documents,deliveryInformation,pickupInstructions,termsVersion}:{})}};
+
 }
 export async function seedCatalog(env,actor){
  const rows=initialCatalog.map((p,i)=>{const product={...p,name:p.id==='united-u-polo'?'United U Polo':p.name==='E36 United'?'United Heritage':p.name,gender:p.id.includes('women')?'women':p.id.includes('men')?'men':'unisex',status:'published',position:i,
@@ -21,7 +30,7 @@ export async function quotation(env,member,input){
  if(!Array.isArray(input.lines))fail('Košík musí obsahovat položky.');
  if(['totalMinor','discountMinor','priceMinor','discountBasisPoints'].some(k=>Object.hasOwn(input,k))||input.lines?.some(l=>['priceMinor','unitPriceMinor','totalMinor','discountMinor'].some(k=>Object.hasOwn(l,k))))fail('Cenu a slevu určuje výhradně server.');
  const record=await configRecord(env),settings=JSON.parse(record.data),records=await catalogRecords(env),score=await points(env,member);
- if(settings.paused||configurationMissing(settings).length)fail('Objednávání zatím není aktivní. Prohlížení kolekce je dostupné.',409);
+ if(settings.paused!==false||configurationMissing(settings).length)fail('Objednávání zatím není aktivní. Prohlížení kolekce je dostupné.',409);
  const result=quoteLines(input.lines,records.map(r=>JSON.parse(r.data)),score,settings,input.shipping);
  const delivery=address(input.address,input.shipping);
  const quote={...result,address:delivery,seller:settings.seller,bank:settings.bank,termsVersion:settings.termsVersion,documents:settings.documents,deliveryInformation:settings.deliveryInformation,pickupInstructions:settings.pickupInstructions,activeHours:settings.activeHours};
@@ -169,6 +178,9 @@ export async function saveSettings(env,actor,input){
  let bank=JSON.parse(old.data).bank;
  if(input.bankEventId){const event=await prepare(env,'SELECT payment_recipient_name,payment_account_display,payment_iban,payment_test_mode FROM events WHERE id=?',key(input.bankEventId)).first();if(!event||Number(event.payment_test_mode)!==0||!event.payment_iban)fail('Vyber ověřený netestovací účet registrací.');bank={recipientName:event.payment_recipient_name,accountDisplay:event.payment_account_display,iban:event.payment_iban};}
  const config={seller,bank,paused:s.paused!==false,shippingMinor:integer(s.shippingMinor,0,100000),pickupInstructions:text(s.pickupInstructions,1000),deliveryInformation:text(s.deliveryInformation,2000),activeHours:integer(s.activeHours,1,720),rewardThreshold:12,discountBasisPoints:s.discountBasisPoints===null?null:integer(s.discountBasisPoints,0,10000),termsVersion:text(s.termsVersion,80),legalApproved:s.legalApproved===true,documents:Object.fromEntries(['terms','shipping','returns','privacy'].map(k=>[k,text(s.documents?.[k],20000)]))};
+ if(!config.paused&&!(await catalogRecords(env)).some(row=>{
+  const product=JSON.parse(row.data);return product.variants.some(v=>availableForSale(product,v));
+ }))fail('Zveřejni alespoň jednu dostupnou variantu s cenou, fotkou a velikostí.');
  if(!config.paused&&configurationMissing(config).length)fail('Nejdříve doplň všechna povinná provozní nastavení.');
  const result=await env.DB.batch([prepare(env,'UPDATE merch_config SET data=?,revision=revision+1 WHERE id=1 AND revision=?',encode(config),old.revision),prepare(env,'INSERT INTO merch_audit SELECT ?,?,?,?,?,? WHERE changes()=1',uid(),actor,'settings','settings',stamp(),encode({before:JSON.parse(old.data),after:config}))]);
  if(!result[0].meta.changes)fail('Nastavení se změnilo.',409);return getCatalog(env,true);

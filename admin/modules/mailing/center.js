@@ -2,9 +2,9 @@ import { refreshStoredMailingDelivery } from './delivery.js?v=20261225-review1';
 import { apiRequest } from '../../api.js?v=20260930-arrivals2';
 import { adminState } from '../../state.js?v=20260930-arrivals2';
 import { $, $$, numeric, toast } from '../../ui.js?v=20260924-merch2';
-import {loadMailingContacts,resetMailingContacts,setMailingContactSelection,getMailingContactSelection,eligibilityReason} from './contacts.js?v=20261225-review1';
-import { renderMailingCampaigns, campaignPage, initializeMailingCampaigns, loadMailingCampaigns, resetMailingCampaigns } from './drafts.js?v=20261225-review1';
-import { defaultMailingSegment,openMailingSelection,resetMailingSelection } from './segments.js?v=20261225-review1';
+import {loadMailingContacts,resetMailingContacts,setMailingContactSelection,getMailingContactSelection,eligibilityReason} from './contacts.js?v=20261226-shop1';
+import { renderMailingCampaigns, campaignPage, initializeMailingCampaigns, loadMailingCampaigns, resetMailingCampaigns } from './drafts.js?v=20261226-shop1';
+import { defaultMailingSegment,openMailingSelection,resetMailingSelection } from './segments.js?v=20261226-shop1';
 import {initializeTransactionalEmails,loadTransactionalEmails,resetTransactionalEmails} from './transactional.js?v=20261225-flow1';
 
 let initialized=false,overviewLoaded=false,overviewPromise=null,lastSegment=defaultMailingSegment;

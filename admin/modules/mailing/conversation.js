@@ -1,7 +1,7 @@
 import {apiRequest} from '../../api.js?v=20260930-arrivals2';
 import {adminState} from '../../state.js?v=20260930-arrivals2';
 import {$} from '../../ui.js?v=20260924-merch2';
-import {loadMailingSelectionConfig,segmentSummary} from './segments.js?v=20261225-review1';
+import {loadMailingSelectionConfig,segmentSummary} from './segments.js?v=20261226-shop1';
 import {eventFacts,interpret,localCopy,localEdit,makeDraft,safeText,scopeCommand} from '../../../mailing-compose.js?v=20261225-chat1';
 import {fold} from '../../../mailing-intent.js?v=20261225-chat1';
 

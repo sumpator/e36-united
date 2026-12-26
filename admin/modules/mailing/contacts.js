@@ -1,4 +1,4 @@
-import {canonicalMemberLink} from '../../member-detail.js?v=20261222-admin1';
+import {canonicalMemberLink} from '../../member-detail.js?v=20261226-shop1';
 import {renderListPagination} from '../../lists.js?v=20261222-admin1';
 import {apiRequest} from '../../api.js?v=20260930-arrivals2';
 import {$,escapeHtml as esc,numeric} from '../../ui.js?v=20260924-merch2';

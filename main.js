@@ -32,7 +32,7 @@ publicMemberController=initPublicMemberState({config:firebaseConfig,apiBaseUrl:p
 const coreStyles = qs('link[href^="styles.css"]');
 if (coreStyles && !coreStyles.href.includes('v=20261102-admin1')) coreStyles.href = 'styles.css?v=20261102-admin1';
 if (!qs('link[href^="accommodation-visual.css"]')) {
-const accommodationStyles=document.createElement('link');accommodationStyles.rel='stylesheet';accommodationStyles.href='accommodation-visual.css?v=20260912-accommodation-gallery-r1';document.head.append(accommodationStyles);
+const accommodationStyles=document.createElement('link');accommodationStyles.rel='stylesheet';accommodationStyles.href='accommodation-visual.css?v=20261226-stay1';document.head.append(accommodationStyles);
 }
 
 /* Header + mobile nav */
@@ -782,7 +782,7 @@ const slug = (value, fallback) => value.normalize('NFD').replace(/[\u0300-\u036f
 const personLabel = count => count === 1 ? 'osoba' : (count >= 2 && count <= 4 ? 'osoby' : 'osob');
 const plannerMoney = new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK',maximumFractionDigits:0});
 const plannerEscapeHtml = value => String(value||'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
-void Promise.all([import('./accommodation-visual.js?v=20260928-flow1'),import('./accommodation-gallery.js?v=20260912-accommodation-gallery-r1')]).then(([visuals,gallery])=>{accommodationVisualTools=visuals;accommodationGalleryTools=gallery;updatePlanner()}).catch(error=>console.debug('Accommodation visuals unavailable.',error));
+void Promise.all([import('./accommodation-visual.js?v=20260928-flow1'),import('./accommodation-gallery.js?v=20261226-stay1')]).then(([visuals,gallery])=>{accommodationVisualTools=visuals;accommodationGalleryTools=gallery;updatePlanner()}).catch(error=>console.debug('Accommodation visuals unavailable.',error));
 const plannerAccommodationKind = () => plannerState.sleep === 'Apartmán' ? 'apartment' : plannerState.sleep === 'Chatka' ? 'cabin' : plannerState.sleep === 'Stan' ? 'tent' : null;
 const matchingPlannerAccommodation = () => plannerAccommodationOptions.filter(option => option.active && option.kind === plannerAccommodationKind()).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,'cs'));
 const selectedPlannerAccommodation = () => matchingPlannerAccommodation().find(option => option.id === plannerState.accommodationOptionId) || null;

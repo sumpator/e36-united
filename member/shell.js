@@ -82,6 +82,7 @@ export function createMemberShell({
     if(id==='live'&&!liveConfirmed){void onLiveEntry?.();return false}
     onSectionChange?.(id);
     const url=new URL(window.location.href);url.searchParams.set('section',id);url.searchParams.delete('panel');
+    if(id!=='merch')url.searchParams.delete('order');
     if(id!=='club'){url.searchParams.delete('profile');url.searchParams.delete('members');url.searchParams.delete('clubTab');if(['#points','#history','#achievements'].includes(url.hash))url.hash=''}
     const previousSection=currentSection,changed=currentSection!==id,wasInitialized=currentSection!==null;
     if(!fromHistory){if(changed&&wasInitialized)window.history.pushState(null,'',url);else window.history.replaceState(window.history.state,'',url)}

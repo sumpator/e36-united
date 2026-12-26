@@ -8,15 +8,15 @@
 <title>United Merch | E36 United</title>
 <meta name="description" content="United U, Stay United a E36 United. Prohlédni si střihy a barvy členského merche.">
 <meta name="theme-color" content="#f3f5f8"><link rel="canonical" href="https://www.e36united.cz/merch">
-<link rel="stylesheet" href="styles.css?v=20261102-admin1"><link rel="stylesheet" href="auth-states.css?v=20260923-theme2"><link rel="stylesheet" href="appearance.css?v=20261022-light1"><link rel="stylesheet" href="merch/shop.css?v=20261030-mobile1">
-<link rel="stylesheet" href="merch/connected.css?v=20260926-portal3"><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="public-headers.css?v=20261104-nav1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/></head><body class="merch-page united-shop merch-connected">
+<link rel="stylesheet" href="styles.css?v=20261102-admin1"><link rel="stylesheet" href="auth-states.css?v=20260923-theme2"><link rel="stylesheet" href="appearance.css?v=20261022-light1"><link rel="stylesheet" href="merch/shop.css?v=20261226-shop1">
+<link rel="stylesheet" href="merch/connected.css?v=20261226-shop1"><link rel="stylesheet" href="portal-next.css?v=20261031-polish1"/><link rel="stylesheet" href="public-headers.css?v=20261104-nav1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/></head><body class="merch-page united-shop merch-connected">
 <header class="site-header public-site-header"><div class="container nav">
  <a aria-label="E36 United – domů" class="brand" href="index.html"><span class="brand-mark"><img alt="" src="united-logo-blue.svg"></span><span>E36 UNITED</span></a>
  <nav aria-label="Hlavní navigace" class="nav-links"><a href="index.html#experience">Program</a><a href="index.html#show-shine">Show &amp; Shine</a><a href="index.html#planer">Další sraz</a><a href="o-nas.html">O nás</a><a href="galerie.html">Galerie</a><a class="active" aria-current="page" href="merch.html">United Merch</a><a class="nav-member" href="member.html">Účet</a></nav>
  <button type="button" class="shop-header-cart" data-cart-open aria-label="Otevřít košík, 0 kusů"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 3h3l3 13h11l3-9H6M9 21h.01M18 21h.01" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-cart-count>0</span></button><button aria-expanded="false" aria-label="Otevřít menu" class="menu-btn"><span></span><span></span><span></span></button>
 </div></header>
 <main>
-<section class="merch-hero"><div class="container merch-hero-grid"><div class="merch-hero-copy"><span class="eyebrow">United Goods / Shop Beta</span><h1>Wear<br><i>United.</i></h1><p>Merch pro sraz i každý den.</p></div><div class="merch-hero-art" aria-hidden="true"><div class="merch-orbit merch-orbit-a"></div><div class="merch-orbit merch-orbit-b"></div><div class="merch-hero-logo-shell"><img class="merch-hero-logo" src="united-logo-blue.svg" alt=""></div><small>DROP / 01</small></div></div></section>
+<section class="merch-hero"><div class="container merch-hero-grid"><div class="merch-hero-copy"><span class="eyebrow">United Goods</span><h1>Wear<br><i>United.</i></h1><p>Merch pro sraz i každý den.</p></div><div class="merch-hero-art" aria-hidden="true"><div class="merch-orbit merch-orbit-a"></div><div class="merch-orbit merch-orbit-b"></div><div class="merch-hero-logo-shell"><img class="merch-hero-logo" src="united-logo-blue.svg" alt=""></div><small>DROP / 01</small></div></div></section>
 <div id="shop-main" class="container">
  <section class="shop-benefit" aria-live="polite" data-benefit-state="loading" data-member-merch-benefit>
   <div class="shop-benefit-main"><span class="eyebrow">United Points</span><h2 data-merch-benefit-title>Členská výhoda</h2><p data-benefit-settings-status hidden role="status"></p><div class="shop-benefit-actions"><button type="button" data-points-guide-open>Jak získat body?</button><button type="button" data-points-benefit-open>Co za body získám?</button></div></div>
@@ -26,8 +26,8 @@
  </section>
  <section class="shop-catalog" aria-label="Katalog produktů" id="drop">
   <div class="shop-toolbar"><div data-catalog-filters></div><span data-product-count></span><button type="button" class="shop-button shop-cart-launch" data-cart-open>Košík <span data-cart-count>0</span> <span aria-hidden="true">↗</span></button></div>
-  <p class="shop-catalog-note">Náhled kolekce · ceny, velikosti a dostupnost připravujeme. Zatím nelze objednat.</p>
-  <div class="shop-grid" data-shop-grid></div><noscript>Pro výběr variant a košík je potřeba JavaScript. Kontakt: united@e36united.cz.</noscript>
+  <p class="shop-catalog-note" role="status">Načítám kolekci…</p><a class="shop-text-button" data-my-orders hidden href="member.html?section=merch">Moje objednávky →</a>
+  <div class="shop-grid" data-shop-grid></div><section class="shop-documents" data-shop-documents hidden></section><noscript>Pro výběr variant a košík je potřeba JavaScript. Kontakt: united@e36united.cz.</noscript>
  </section>
 
  <p class="shop-disclaimer">Obrázky jsou produktové vizualizace. Nejde o fotografie hotových výrobků.</p>
@@ -46,9 +46,9 @@
 </dialog>
 <dialog class="shop-dialog shop-zoom" data-image-dialog aria-label="Zvětšená vizualizace produktu"><button type="button" class="shop-icon" data-zoom-close aria-label="Zavřít zvětšení">×</button><img data-zoom-image alt=""><p data-zoom-caption></p></dialog>
 <dialog class="shop-dialog shop-cart" data-cart-dialog aria-labelledby="cart-title">
- <div class="shop-dialog-bar"><h2 id="cart-title">Tvůj košík</h2><button class="shop-icon" type="button" data-cart-close aria-label="Zavřít košík">×</button></div><div data-cart-body></div><p class="shop-error" role="alert" data-cart-error></p>
+ <div class="shop-dialog-bar"><h2 id="cart-title">Tvůj košík</h2><button class="shop-icon" type="button" data-cart-close aria-label="Zavřít košík">×</button></div><ol class="shop-steps" data-shop-steps hidden aria-label="Průběh objednávky"><li data-step="cart">Košík</li><li data-step="contact">Předání</li><li data-step="review">Kontrola</li></ol><div data-cart-body></div><p class="shop-error" role="alert" data-cart-error></p>
  <div class="shop-cart-total"><span>Celkem</span><strong data-cart-total></strong></div><button class="shop-button shop-primary" type="button" data-checkout-open>Pokračovat k objednávce →</button><button class="shop-text-button" type="button" data-cart-close>Pokračovat ve výběru</button>
  <div data-checkout hidden></div><section class="shop-review" data-order-review hidden></section>
 </dialog>
-<script src="main.js?v=20261221-united1" defer></script><script type="module" src="public-navigation.js?v=20261203-nav"></script><script src="merch.js?v=20261102-admin1" type="module"></script>
+<script src="main.js?v=20261226-stay1" defer></script><script type="module" src="public-navigation.js?v=20261226-shop1"></script><script src="merch.js?v=20261226-shop1" type="module"></script>
 </body></html>

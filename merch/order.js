@@ -1,4 +1,4 @@
-import {priceCart} from './cart.js?v=20260923-merch1';
+import {priceCart} from './cart.js?v=20261226-shop1';
 import {money} from './catalog.js?v=20260923-merch1';
 // A client-side draft, NOT a submitted order or a payment record.
 export function buildOrder(cart,catalog,contact,settings,memberId=null){
