@@ -68,8 +68,16 @@ test('audit member resends verification with cooldown and refreshes verified pro
  await expect(send).toHaveText('Poslat znovu za 1 s');await expect(send).toBeDisabled();
  await page.clock.setFixedTime(new Date(sentAt+61000));await expect(send).toBeEnabled();
  await send.click();await expect(send).toBeDisabled();expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
+ await expect(status).toContainText('Žádost o odeslání byla přijata');
+ const refresh=page.locator('[data-verification-refresh]');
+ await expect(refresh).toBeEnabled();
  verified=true;await page.evaluate(()=>window.__emailVerified=true);
- await page.locator('[data-verification-refresh]').click();await expect(status).toHaveText('E-mail je ověřený.');
+ const confirmation=page.waitForResponse(response=>response.url().endsWith('/api/me')&&response.request().headers().authorization==='Bearer e2e-refreshed-token');
+ await refresh.click();
+ const confirmed=await confirmation;
+ expect(confirmed.status()).toBe(200);
+ expect((await confirmed.json()).member).toMatchObject({id:'n',emailVerified:true});
+ await expect(status).toHaveText('E-mail je ověřený.');
  await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');await expect(send).toBeHidden();
  expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(1);
  await page.reload();await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
