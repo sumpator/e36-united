@@ -9,7 +9,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        include:
+          - os: ubuntu-latest
+            engine: webkit
+          - os: macos-latest
+            engine: webkit
+          - os: ubuntu-latest
+            engine: chromium
+          - os: windows-latest
+            engine: firefox
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -20,6 +28,9 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
+      - name: Check last second of cooldown with real engine timers
+        run: pnpm exec playwright test --project=${{ matrix.engine }} prestart-audit.spec.mjs -g "audit member resends verification"
       - name: WebKit with real and simulated time, keyboard and touch, check database, navigation and reload
+        if: always() && matrix.engine == 'webkit'
         run: pnpm exec playwright test -c qa/verify.mjs

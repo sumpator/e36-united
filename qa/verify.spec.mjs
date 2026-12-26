@@ -10,7 +10,7 @@ for(const mock of [false,true])test('verification survives navigation and reload
   new MutationObserver(()=>console.log('CHECK '+JSON.stringify({hidden:el.hidden,status:document.querySelector('[data-verification-status]').textContent}))).observe(el,{attributes:true});
  }));
  const obs=await prepareE2ePage(page,{authenticated:true,member:{id:'n',email:'verification@example.invalid',emailVerified:false},verificationHarness:true});
- if(mock)await page.clock.install();
+ const sentAt=Date.now();if(mock)await page.clock.setFixedTime(new Date(sentAt));
  let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
  const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified,issuedAt:verified?200:100});
  for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
@@ -25,7 +25,11 @@ for(const mock of [false,true])test('verification survives navigation and reload
  await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends)).toBe(1);
  await page.reload();await expect(send).toBeDisabled();await expect(send).toContainText('Poslat znovu za');expect(await page.evaluate(()=>window.__verificationSends||0)).toBe(0);
  await page.locator('[data-verification-refresh]').click();await expect(status).toContainText('zatím není ověřená');
- if(mock)await page.clock.fastForward(61000);
+ if(mock){
+  await page.clock.setFixedTime(new Date(sentAt+59000));
+  await expect(send).toHaveText('Poslat znovu za 1 s');await expect(send).toBeDisabled();
+  await page.clock.setFixedTime(new Date(sentAt+61000));
+ }
  else {
    await page.evaluate(()=>localStorage.setItem('e36VerificationAttempt:n',String(Date.now()-61000)));
    await page.reload();
