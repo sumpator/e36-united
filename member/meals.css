@@ -78,3 +78,8 @@ body:has(.meal-picker[open]){overflow:hidden}
   .meal-picker .meal-stepper input{width:32px}
 }
 @media(max-height:520px){.meal-picker footer{position:static}}
+
+.meal-rate{display:block;color:var(--appearance-muted,#75849a);font-size:13px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums}
+.meal-picker [data-meal-summary] .meal-rate{flex-basis:100%}
+[data-booked-services] .meal-rate{margin:.25rem 0 .7rem}
+@media(max-width:620px){.meal-picker [data-plan] .meal-rate{grid-row:3;grid-column:2/-1;margin-top:3px}}

@@ -1,4 +1,4 @@
-import { canonicalMemberLink } from '../member-detail.js?v=20261222-admin1';
+import { canonicalMemberLink } from '../member-detail.js?v=20261226-shop1';
 import {compactMemberIdentity,compactMemberPhoto,createCardMedia} from '../member-cards.js?v=20261222-admin1';
 const historyCardMedia=createCardMedia();
 export function releaseHistoryCardMedia(){historyCardMedia.clear()}

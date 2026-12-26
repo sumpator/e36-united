@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {merchRuntime} from './helpers/merch-runtime.mjs';
+import {getCatalog,quotation,saveSettings} from '../worker/domains/merch/service.js';
+import {publicMerch} from '../worker/domains/merch/index.js';
+import {addToCart,priceCart} from '../merch/cart.js';
+import {cartLogin} from '../merch/checkout.js';
+import {resolveAccountIntent} from '../member/deep-links.js';
+import {mealDailyRate} from '../member/modules/planner/meals.js';
+
+test('daily price averages portions over participating crew and distinct meal dates',()=>{
+ const breakfast={day:'2027-06-12',quantity:3,price:100};
+ assert.equal(mealDailyRate([breakfast,{...breakfast,price:200},{...breakfast,day:'2027-06-13'}],3),'Průměr 200 Kč / osoba / den');
+ assert.equal(mealDailyRate([{...breakfast,quantity:1},{...breakfast,quantity:0,day:'2027-06-13'}],3),'Průměr 33,33 Kč / osoba / den');
+ assert.equal(mealDailyRate([],3),'');
+ assert.equal(mealDailyRate([breakfast],0),'');
+});
+test('both account actions lead back to the same cart',()=>{
+ for(const mode of ['login','register']){
+  const url=new URL(cartLogin(mode),'https://e36united.cz/');
+  assert.equal(url.searchParams.get('mode'),mode);
+  assert.equal(resolveAccountIntent(url).destination,'https://e36united.cz/merch.html?cart=1#drop');
+ }
+});
+test('public catalogue excludes private settings and paused drafts, existing orders survive pause',async t=>{
+ const r=await merchRuntime();t.after(r.close);
+ const order=await r.order(),current=await getCatalog(r.env,true);
+ const catalog=async()=>{
+  const response=await publicMerch(r.env,new URL('https://api.e36united.cz/api/merch/catalog'),'https://e36united.cz');
+  assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
+  const data=await response.json();assert.equal('bank' in data.settings,false);assert.equal('missing' in data,false);return data;
+ };
+ const live=await catalog();assert.equal(live.ready,true);assert.equal(live.settings.documents.terms,current.settings.documents.terms);
+ current.settings.documents.terms='[DOPLNIT]';current.settings.paused=true;current.settings.legalApproved=false;
+ const paused=await saveSettings(r.env,'admin',current);
+ assert.equal(paused.available,10);assert.equal(paused.settings.documents.terms,'[DOPLNIT]');
+ const result=await catalog();assert.equal(result.ready,false);assert.equal(result.settings.documents,undefined);
+ assert.equal(result.settings.seller,undefined);assert.equal(result.products.length,6);
+ await assert.rejects(quotation(r.env,'member',r.input),/není aktivní/);
+ assert.equal(JSON.parse(r.db.prepare('select snapshot from merch_orders where id=?').get(order.id).snapshot).documents.terms,live.settings.documents.terms);
+});
+test('activation needs real fulfilment instructions, valid discount and a sellable product',async t=>{
+ const r=await merchRuntime();t.after(r.close);
+ const c=await getCatalog(r.env,true);
+ for(const invalid of [{pickupInstructions:''},{discountBasisPoints:10000},{seller:{...c.settings.seller,email:'bad'}}]){
+  await assert.rejects(saveSettings(r.env,'admin',{...c,settings:{...c.settings,...invalid}}),/povinná/);
+ }
+ r.db.exec("UPDATE merch_products SET data=json_set(data,'$.status','draft')");
+ assert.equal((await getCatalog(r.env)).ready,false);
+ await assert.rejects(saveSettings(r.env,'admin',c),/variantu/);
+});
+test('keep line limit consistent when restoring or extending a cart',async t=>{
+ const r=await merchRuntime();t.after(r.close);
+ const data=(await getCatalog(r.env)).products;
+ const lines=data.flatMap(p=>p.variants.flatMap(v=>v.sizes.map(size=>({variantId:v.id,size,quantity:1}))));
+ const basket=lines.slice(0,30),one=lines[0],extra=lines[30];
+ assert.equal(addToCart(basket,data,one.variantId,one.size,1)[0].quantity,2);
+ assert.throws(()=>addToCart(basket,data,extra.variantId,extra.size,1),/30/);
+ assert.match(priceCart([...basket,extra],data).errors.join(' '),/30/);
+});
+
+test('admin launch preflight is read-only and cannot enable a paused shop without transactional mail',async t=>{
+ const r=await merchRuntime();t.after(r.close);
+ const {routeMerch}=await import('../worker/domains/merch/index.js');
+ const c=await getCatalog(r.env,true);
+ c.settings.paused=true;
+ const paused=await saveSettings(r.env,'admin',c);
+ r.db.exec('UPDATE transactional_email_control SET enabled=0');
+ const call=(path,body,admin=true)=>{
+  const url=new URL('https://api.e36united.cz/api/'+(admin?'admin/':'')+'merch/'+path);
+  return routeMerch({env:r.env,url,auth:{uid:admin?'admin':'member'},origin:'https://e36united.cz',
+   request:new Request(url,body?{method:'PUT',body:JSON.stringify(body)}:{})},admin);
+ };
+ assert.equal((await (await call('launch-check')).json()).ready,false);
+ assert.equal((await call('launch-check',null,false)).status,404);
+ paused.settings.paused=false;
+ assert.equal((await call('settings',paused)).status,409);
+ assert.equal((await getCatalog(r.env,true)).settings.paused,true);
+ assert.equal(r.db.prepare('select count(*) n from merch_orders').get().n,0);
+ assert.equal(r.db.prepare('select count(*) n from merch_outbox').get().n,0);
+});

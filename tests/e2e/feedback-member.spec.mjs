@@ -406,3 +406,44 @@ test('return from admin refreshes a pending change without a reload or a new sub
   expect(observations.reservationWrites).toEqual([]);
   expectNoUnexpectedClientErrors(observations);
 });
+
+for(const width of [390,1440])test('RESERVATION DETAILS daily meal rates and compact gallery '+width,async({page},testInfo)=>{
+ const reservation={...paidReservation,eventId:'united-2027',eventYear:2027,title:'E36 United 2027',accommodationSnapshot:{...paidReservation.accommodationSnapshot,optionId:'cabin-standard',optionName:'Chatka Standard'}};
+ const cars=[{...reservationCars[0],photos:[{id:'sample-car'}]},reservationCars[1]];
+ const observations=await prepareE2ePage(page,{authenticated:true,reservation,cars});
+ const menu=['2027-06-12','2027-06-13'].flatMap(day=>['breakfast','lunch','dinner'].map((kind,i)=>({day,kind,price:(i+1)*100})));
+ await page.route('**/api/events/*/accommodation/cabin-standard/gallery/**',route=>route.fulfill({path:'cabin-zbraslavice-user.webp',headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route('**/api/cars/media/sample-car',route=>route.fulfill({path:'invitations/assets/bmw-e36-coupe-blue.webp',headers:{'Access-Control-Allow-Origin':'*'}}));
+ await page.route('**/api/reservations/*/meals',route=>reply(route,{items:[],menu,crew:2,amountDue:1940,mealTotal:0,paid:1940}));
+ await page.setViewportSize({width,height:844});await page.goto('/member.html?section=reservation');
+ await expect(page.locator('[data-reservation-title]')).toHaveText('Tvůj E36 United');
+ await expect(page.locator('[data-reservation-year]')).toHaveText('2027');
+ await expect(page.locator('.car-cover-photo:visible img')).toBeVisible();
+ async function capture(name){
+  if(!process.env.MERCH_SCREENSHOTS)return;
+  for(const theme of ['light','dark']){
+   await page.evaluate(t=>window.dispatchEvent(new StorageEvent('storage',{key:'e36UnitedAppearance',newValue:t})),theme);
+   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+   await page.screenshot({path:process.env.MERCH_SCREENSHOTS+'/'+name+'-'+width+'-'+theme+'.png',animations:'disabled'});
+  }
+ }
+ await page.locator('[data-reservation-title]').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await capture('car');
+ await page.locator('[data-member-meals]:visible').click();
+ await expect(page.locator('.meal-picker [data-plan="half"] .meal-rate')).toHaveText('Průměr 400 Kč / osoba / den');
+ await page.locator('.meal-picker [data-plan="full"]').click();
+ await expect(page.locator('[data-meal-summary] .meal-rate')).toHaveText('Průměr 600 Kč / osoba / den');
+ await capture('meals');await page.keyboard.press('Escape');
+ const trigger=page.locator('.reservation-unified-card [data-member-accommodation-gallery]:visible');
+ await trigger.click();
+ const gallery=page.locator('.accommodation-gallery-dialog');
+ await expect(gallery).toBeVisible();
+ expect((await gallery.boundingBox()).width).toBeLessThanOrEqual(Math.min(width-12,762));
+ await gallery.locator('[data-accommodation-gallery-dot="3"]').click();
+ await expect(gallery.locator('figcaption>span')).toHaveText('4 / 5');
+ await page.keyboard.press('ArrowLeft');await expect(gallery.locator('figcaption>span')).toHaveText('3 / 5');
+ await expect(gallery.locator('[data-accommodation-gallery-dot="2"]')).toHaveAttribute('aria-current','true');
+ await gallery.locator('img').evaluate(image=>image.decode());
+ expect((await gallery.boundingBox()).height).toBeLessThanOrEqual((await gallery.locator('.stay-gallery-frame').boundingBox()).height+140);
+ await capture('gallery');await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
+ expectNoUnexpectedClientErrors(observations);
+});

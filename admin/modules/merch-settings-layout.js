@@ -1,14 +1,27 @@
-import {esc} from '../../merch/order-view.js?v=20261101-detail1';
+import {esc} from '../../merch/order-view.js?v=20261226-shop1';
 const sellerLabels={name:'Název prodávajícího',street:'Ulice',city:'Obec',postalCode:'PSČ',ico:'IČO',taxStatus:'Daňový status',email:'Kontaktní e-mail',phone:'Telefon'};
 const docs={terms:'Obchodní podmínky',shipping:'Doprava a platba',returns:'Reklamace a odstoupení',privacy:'Osobní údaje'};
 export function layoutMerchSettings(form,catalog){
  const intro=form.previousElementSibling;intro.replaceChildren();intro.className='portal-settings-missing';
- for(const missing of catalog.missing){
+ const status=intro.previousElementSibling;
+ const published=catalog.products.filter(p=>p.status==='published');
+ const available=catalog.available??published.flatMap(p=>p.variants).filter(v=>v.image&&v.sizes.length&&v.priceMinor>0&&v.availability==='available').length;
+ const issues=[...catalog.missing];
+ if(!available&&!issues.includes('Dostupná varianta v katalogu'))issues.push('Dostupná varianta v katalogu');
+ status.className='portal-card';status.dataset.launchSummary='';
+ status.innerHTML=`<strong>${catalog.ready?'Prodej je aktivní':issues.length?'Prodej pozastaven · zbývá doplnit '+issues.length:'Katalog a údaje kompletní · prodej pozastaven'}</strong>
+  <span>Produktů v nabídce ${published.length} · Dostupných variant ${available} · Ruční kontrola plateb</span>
+  <button type="button" class="shop-button" data-verify-transport>Ověřit provozní e-maily</button>
+  <a class="shop-button" href="merch.html#drop"  target="_blank" rel="noopener">Otevřít obchod ↗</a><small role="status" data-transport-status></small>`;
+ for(const missing of issues){
   let field,label=missing;
-  if(missing.startsWith('Prodávající: ')){const key=missing.slice(13);field='seller-'+key;label=sellerLabels[key]||'Údaje prodávajícího';}
+  if(missing.startsWith('Prodávající: ')){const key=missing.slice('Prodávající: '.length);field='seller-'+key;label=sellerLabels[key]||'Údaje prodávajícího';}
   else if(missing.startsWith('Dokument: ')){const key=missing.slice(10);field='doc-'+key;label=docs[key]||'Dokument';}
-  else field={'Informace o dodání':'delivery','Ověřený účet registrací':'bankEventId','Potvrzené pravidlo členské slevy':'discount','Schválená verze obchodních podmínek':'legalApproved','Nedoplněný návrh obchodních dokumentů':'doc-terms'}[missing];
-  const link=document.createElement('button');link.type='button';link.className='shop-button';link.textContent=label;link.onclick=()=>{const input=form.elements.namedItem(field);if(!input)return;const detail=input.closest('details');if(detail){detail.open=true;detail.querySelector('.portal-tabs button')?.click();}input.focus();input.scrollIntoView({block:'center'});};intro.append(link);
+  else field={'Osobní převzetí':'pickup','Informace o dodání':'delivery','Ověřený účet registrací':'bankEventId','Potvrzené pravidlo členské slevy':'discount','Schválená verze obchodních podmínek':catalog.settings.termsVersion?'legalApproved':'termsVersion','Nedoplněný návrh obchodních dokumentů':'doc-terms'}[missing];
+  const link=document.createElement('button');link.type='button';link.className='shop-button';link.textContent=label;link.onclick=()=>{
+   if(missing==='Dostupná varianta v katalogu'){document.querySelector('[data-merch-admin-tab="products"]').click();return}
+   if(missing==='Nedoplněný návrh obchodních dokumentů')field=Array.from(form.elements).find(el=>el.name?.startsWith('doc-')&&el.value.includes('[DOPLNIT]'))?.name||'doc-terms';
+   const input=form.elements.namedItem(field);if(!input)return;const detail=input.closest('details');if(detail){detail.open=true;detail.querySelector('.portal-tabs button')?.click();}input.focus();input.scrollIntoView({block:'center'});};intro.append(link);
  }
  const groups=[['Stav objednávání',['paused']],['Prodávající a kontakty',Object.keys(sellerLabels).map(key=>'seller-'+key)],['Doprava a předání',['shipping','pickup','delivery','hours']],['Platby a členské výhody',['discount','bankEventId']],['Dokumenty',['termsVersion','legalApproved']]];
  const grid=document.createElement('div');grid.className='portal-settings-grid';

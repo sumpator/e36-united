@@ -1,4 +1,4 @@
-import {mountConversation} from './conversation.js?v=20261225-review1';
+import {mountConversation} from './conversation.js?v=20261226-shop1';
 let assistant;
 import {adminState} from '../../state.js?v=20260930-arrivals2';
 import {renderListPagination} from '../../lists.js?v=20261222-admin1';
@@ -6,7 +6,7 @@ import { apiRequest } from '../../api.js?v=20260930-arrivals2';
 import { $, escapeHtml, formatDate, numeric, toast } from '../../ui.js?v=20260924-merch2';
 import { allowMailingLeave, markMailingEditorDirty, activeMailingCampaignId, initializeMailingEditor, markMailingEditorSaved, openMailingEditorDraft, resetMailingEditor } from './editor.js?v=20261102-mailing2';
 import { initializeMailingDelivery, openMailingDelivery, resetMailingDelivery } from './delivery.js?v=20261225-review1';
-import {defaultMailingSegment,openMailingSelection,segmentSummary,loadMailingSelectionConfig} from './segments.js?v=20261225-review1';
+import {defaultMailingSegment,openMailingSelection,segmentSummary,loadMailingSelectionConfig} from './segments.js?v=20261226-shop1';
 
 const statusLabels={draft:'Koncept',prepared:'Připravená',sent:'Odeslaná',archived:'Archiv'};
 export let campaignPage=1;

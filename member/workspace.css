@@ -725,12 +725,13 @@ html:has(body.member-page){scrollbar-gutter:stable}
 .reservation-car-menu[hidden],.car-cover-photo[hidden]{display:none!important}
 .car-cover-photo,.car-cover-photo::after,.car-cover-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .car-cover-photo{z-index:-1;pointer-events:none}
-.car-cover-photo::after{content:"";background:linear-gradient(90deg,rgba(5,16,29,.92),rgba(6,19,32,.69) 48%,rgba(4,16,24,.24)),linear-gradient(0deg,rgba(0,12,26,.34),transparent 80%)}
+.car-cover-photo img{filter:brightness(1.13) saturate(1.04)}
+.car-cover-photo::after{content:"";background:linear-gradient(90deg,rgba(4,14,26,.8),rgba(4,14,26,.54) 31%,rgba(4,14,26,.08) 67%,transparent)}
 .member-page[data-member-section] .reservation-summary .car-cover small{font-size:10px;font-weight:750;letter-spacing:.13em;color:var(--appearance-muted,#b7c8dc)}
 .member-page[data-member-section] .reservation-summary .car-cover b{max-width:100%;font-size:16px;font-weight:800;line-height:1.25;color:inherit;overflow-wrap:anywhere}
 .car-cover .car-cover-model{font-size:13px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
 .member-page[data-member-section] .reservation-summary .car-cover:has(.car-cover-photo:not([hidden])),
-.member-page[data-member-section] .reservation-summary .car-cover:has(.car-cover-photo:not([hidden])) small{color:white;text-shadow:0 1px 3px #031426}
+.member-page[data-member-section] .reservation-summary .car-cover:has(.car-cover-photo:not([hidden])) small{color:white;text-shadow:0 1px 3px #031426,0 0 8px #031426}
 .member-page[data-member-section] .reservation-summary .car-cover em{
   display:inline-flex;align-items:center;gap:9px;padding:6px 10px;margin-top:8px;
   color:var(--appearance-action,#82c7ff);background:var(--appearance-surface,#0e1a2a);border:1px solid var(--portal-line);

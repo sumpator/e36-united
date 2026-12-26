@@ -18,6 +18,15 @@ const plans=[
   {id:'full',title:'Plná penze',kinds:['breakfast','lunch','dinner']}
 ];
 
+// Average over dates with ordered meals. The crew may share only some portions.
+export function mealDailyRate(items,crew){
+  const meals=items.filter(i=>i.quantity>0);
+  const days=new Set(meals.map(i=>i.day)).size;
+  if(!days||!Number.isInteger(crew)||crew<1)return '';
+  const total=meals.reduce((sum,i)=>sum+i.price*i.quantity,0),denominator=days*crew;
+  const price=(total/denominator).toLocaleString('cs-CZ',{maximumFractionDigits:2});
+  return 'Průměr '+price+' Kč / osoba / den';
+}
 export function mealLabel(r){
   if(r.eventId!=='united-2027'||r.status!=='approved'||r.changePending||r.cancellationPending||r.request?.status==='pending')return '';
   return (r.mealItems?.length||r.mealTotalCzk?'Upravit':'Přidat')+' stravování';
@@ -74,12 +83,13 @@ export async function openMealDialog(api,path,onSaved){
     const packageCards=available.map(({id,title,kinds})=>{
       const meals=slots.filter(i=>kinds.includes(i.kind));
       const price=fixed+crew*meals.reduce((sum,i)=>sum+i.price,0);
+      const rate=mealDailyRate([...locked,...meals.map(i=>({...i,quantity:crew}))],crew);
       const contents=kinds.map(kind=>{
         const days=meals.filter(i=>i.kind===kind).map(i=>new Date(i.day+'T12:00:00Z').toLocaleDateString('cs-CZ',{weekday:'short',timeZone:'UTC'}));
         return mealLabels[kind].toLowerCase()+(days.length>1?' ('+days.join(' + ')+')':'');
       }).join(' · ');
       return `<button type="button" data-plan="${id}" aria-pressed="${chosen?.id===id}">
-        <i>${icon(id)}</i><b>${title}</b><small>${contents}</small><strong>${money(price)}</strong></button>`;
+        <i>${icon(id)}</i><b>${title}</b><small>${contents}</small><strong>${money(price)}</strong><small class="meal-rate">${rate}</small></button>`;
     }).join('');
     const dates=[...new Set(slots.map(i=>i.day))];
     const fields=dates.map(date=>`<fieldset><legend>${dayName(date)}</legend>
@@ -117,8 +127,9 @@ export async function openMealDialog(api,path,onSaved){
       });
       if(!valid){summary.textContent='Zadej 0 až '+crew+' porcí.';return}
       const meals=total(),due=data.amountDue-data.mealTotal+meals,balance=due-data.paid;
+      const rate=mealDailyRate([...locked,...order],crew);
       summary.innerHTML=`<span>Strava <b>${money(meals)}</b></span><span>Celkem <b>${money(due)}</b></span>
-        <span>${balance<0?'Přeplatek':'Zbývá'} <b>${money(Math.abs(balance))}</b></span>`;
+        <span>${balance<0?'Přeplatek':'Zbývá'} <b>${money(Math.abs(balance))}</b></span>${rate?`<small class="meal-rate">${rate}</small>`:''}`;
     }
     function choose(kinds){
       inputs.forEach((input,index)=>{
