@@ -2,7 +2,7 @@ import {profileInput, recoveryProfile, confirmedMissingProfile, withProfileWrite
 import {authRecoveryCopy,authPersistenceNotice,authDiagnostic} from './united-auth.js?v=20261101-auth1';
 import { firebaseConfig, portalConfig } from './firebase-config.js?v=20260924-merch2';
 import { renderAccountLinks } from './public-member-state.js?v=20261221-united1';
-import { showArrivalInvitation } from './member/arrival-invite.js?v=20261028-entry1';
+import { showArrivalInvitation } from './member/arrival-invite.js?v=20261227-reset1';
 import { performMemberLogout } from './member-logout.js?v=20260826-predeploy-fix';
 import { createMemberApiClient } from './member/api.js?v=20261028-flow2';
 import { loadMemberSessionSnapshot } from './member/refresh.js?v=20260907-feedback';
@@ -18,7 +18,7 @@ import {verifyNewPasswordAccount} from './member/registration-verification.js?v=
 import { formatCzk } from './member/modules/planner/payments.js?v=20261225-flow1';
 import { createMemberClub } from './member/modules/club/index.js?v=20261221-united1';
 import { achievementIcon, pictogram } from './member/modules/club/points.js?v=20261221-united1';
-import { createMemberAccount } from './member/modules/account.js?v=20261222-action1';
+import { createMemberAccount } from './member/modules/account.js?v=20261227-reset1';
 import { createMemberLive } from './member/modules/live.js?v=20261221-united1';
 import { createMemberMerch } from './member/modules/merch.js?v=20261225-flow1';
 import './member/club-tabs.js?v=20261030-refine1';
@@ -286,6 +286,7 @@ function leaveAccount(){
 
 async function handleUnitedAuthState(state){
   renderMemberAccountLinks(state);
+  if(state.status!=='anonymous'&&resetDialog.open)resetDialog.close();
   if(state.status==='loading'){
     if(!accountAttempt?.active)beginAccountAttempt(state.startedAt);
     showAuthStatus(state.slow?{title:'Připojení trvá déle.',copy:'Stále ověřuji účet. Do chvíle nabídnu výsledek nebo nové načtení.'}:undefined);setMode('AUTH LOADING');return;
@@ -341,13 +342,34 @@ async function initFirebase(){
 
 $$('[data-auth-switch]').forEach(btn=>btn.addEventListener('click',()=>activateAuthTab(btn.dataset.authSwitch)));
 $$('[data-auth-tab]').forEach(btn=>btn.addEventListener('click',()=>activateAuthTab(btn.dataset.authTab)));
-$$('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=>{const input=button.parentElement.querySelector('input');if(input)input.type=input.type==='password'?'text':'password'}));
+function formError(form,message,field){
+  const alert=$('[data-auth-error]',form);
+  alert.textContent=message;
+  (field||alert).focus();
+}
+function clearAuthFeedback(){
+  $$('[data-auth-error]').forEach(alert=>alert.textContent='');
+  $$('[data-toggle-password]').forEach(button=>{
+    button.parentElement.querySelector('input').type='password';
+    button.setAttribute('aria-label','Zobrazit heslo');
+  });
+}
+$$('[data-auth-form]').forEach(form=>{
+  form.addEventListener('input',()=>{$('[data-auth-error]',form).textContent=''});
+  form.addEventListener('reset',clearAuthFeedback);
+});
+$$('[data-auth-switch],[data-auth-tab]').forEach(btn=>btn.addEventListener('click',clearAuthFeedback));
+$$('[data-toggle-password]').forEach(button=>button.addEventListener('click',()=>{
+  const input=button.parentElement.querySelector('input');
+  input.type=input.type==='password'?'text':'password';
+  button.setAttribute('aria-label',input.type==='password'?'Zobrazit heslo':'Skrýt heslo');
+}));
 
 $('[data-auth-form="login"]')?.addEventListener('submit',async event=>{
   event.preventDefault();
   if(memberSession.authFlowActive||accountAttempt?.active)return;
   const firebase=memberSession.firebase;
-  if(!firebase)return toast('Přihlášení teď není dostupné.');
+  if(!firebase)return formError(event.currentTarget,'Přihlášení teď není dostupné.');
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);
   const email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||'');
   resetMemberState();showAuth();
@@ -358,7 +380,7 @@ $('[data-auth-form="login"]')?.addEventListener('submit',async event=>{
     credential=await attempt.wait(firebase.signInWithEmailAndPassword(firebase.auth,email,password));
   }catch(error){
     if(attempt.active)console.warn('Login failed',authDiagnostic({error}).code);
-    if(accountAttempt===attempt&&attempt.active){attempt.finish();memberSession.currentUser=null;resetMemberState();showAuth();setMode('AUTH READY');toast(authOrApiError(error))}
+    if(accountAttempt===attempt&&attempt.active){attempt.finish();memberSession.currentUser=null;resetMemberState();showAuth();setMode('AUTH READY');formError(form,authOrApiError(error))}
   }
   if(credential&&ownsAttempt(credential.user,attempt)){
     memberSession.currentUser=credential.user;form.reset();
@@ -371,12 +393,12 @@ $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
   event.preventDefault();
   if(memberSession.authFlowActive||accountAttempt?.active)return;
   const firebase=memberSession.firebase;
-  if(!firebase)return toast('Registrace teď není dostupná.');
+  if(!firebase)return formError(event.currentTarget,'Registrace teď není dostupná.');
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),fd=new FormData(form);
   const email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||''),passwordConfirm=String(fd.get('passwordConfirm')||''),name=String(fd.get('name')||'').trim(),nickname=String(fd.get('nickname')||'').trim();
   const profile=profileInput(name,nickname);
-  if(profile.field){form.elements[profile.field].focus();return toast(profile.message)}
-  if(password!==passwordConfirm)return toast('Hesla se neshodují.');
+  if(profile.field)return formError(form,profile.message,form.elements[profile.field]);
+  if(password!==passwordConfirm)return formError(form,'Hesla se neshodují.',form.elements.passwordConfirm);
   memberSession.authFlowActive=true;setButtonBusy(button,true,'Zakládám United ID…');
   const attempt=beginAccountAttempt();accountWritePending=true;showAuthStatus({title:'Zakládám tvůj účet.',copy:'Po vytvoření tě automaticky přihlásím.'});
   let createdUser=null;
@@ -396,27 +418,101 @@ $('[data-auth-form="register"]')?.addEventListener('submit',async event=>{
     void verification.then(result=>{
       if(!restored||!result.needed||currentActor()!==createdUser||data.profile.id!==createdUser.uid||data.profile.emailVerified)return;
       if(result.requested)memberAccount.watchVerification();
+      if(!$('[data-verification-status]').textContent)$('[data-verification-status]').textContent=result.requested
+        ?'Žádost o odeslání byla přijata. Zkontroluj i spam.'
+        :'Ověřovací zprávu se nepodařilo potvrdit. Můžeš si vyžádat novou.';
       toast(result.requested?'Účet máš. Ověř e-mail odkazem ve zprávě.':'Účet je založený. V nastavení účtu si vyžádej nový ověřovací e-mail.');
     });
   }catch(error){
-    if(attempt.active){console.warn('Registration failed',authDiagnostic({error}).code);attempt.finish();toast(authError(error))}
+    if(attempt.active){console.warn('Registration failed',authDiagnostic({error}).code);attempt.finish();formError(form,authError(error))}
     return;
   }finally{
     if(accountAttempt===attempt){
       accountWritePending=false;
-      if(!createdUser&&!accountNeedsRetry){showAuth();activateAuthTab('register')}
+      if(!createdUser&&!accountNeedsRetry){
+        showAuth();activateAuthTab('register');
+        const alert=$('[data-auth-error]',form);
+        if(alert.textContent)alert.focus();
+      }
       memberSession.authFlowActive=false;setButtonBusy(button,false);
     }
   }
 });
 
-$('[data-password-reset]')?.addEventListener('click',async()=>{
-  const email=$('[data-auth-form="login"] input[name="email"]')?.value?.trim().toLowerCase();
-  if(!email)return toast('Nejdřív vyplň e-mail.');
-  if(memberSession.authFlowActive||accountAttempt?.active)return;
+const resetDialog=$('#password-reset'),resetForm=$('[data-reset-form]'),resetEmail=resetForm.elements.email;
+const resetButton=resetForm.querySelector('button[type=submit]'),resetResult=$('[data-reset-result]');
+const resetError=$('[data-reset-error]'),resetDestination=$('[data-reset-address]');
+let resetRevision=0;
+const pendingResets=new Set();
+function clearResetError(){
+  resetError.textContent='';
+  resetEmail.removeAttribute('aria-invalid');
+}
+function resetScreen(done){
+  resetDialog.setAttribute('aria-labelledby',done?'reset-done':'reset-heading');
+  resetDialog.setAttribute('aria-describedby',done?'reset-destination':'reset-explanation');
+  resetForm.hidden=done;resetResult.hidden=!done;
+  if(!done){clearResetError();resetDestination.textContent=''}
+}
+function forgetReset(){
+  resetRevision++;
+  resetForm.reset();resetEmail.value='';resetEmail.readOnly=false;
+  setButtonBusy(resetButton,false);
+  resetScreen(false);
+}
+function startReset(){
+  if(memberSession.authFlowActive||accountAttempt?.active||resetDialog.open||$('[data-auth-view]').hidden)return;
+  forgetReset();
+  resetEmail.value=$('[data-auth-form="login"] input[name=email]').value.trim();
+  resetDialog.showModal();
+  resetEmail.focus();resetEmail.select();
+}
+$('[data-password-reset]').addEventListener('click',startReset);
+$$('[data-reset-close]').forEach(button=>button.addEventListener('click',()=>resetDialog.close()));
+resetDialog.addEventListener('close',()=>{if(!resetDialog.open)forgetReset()});
+$('[data-reset-edit]').addEventListener('click',()=>{
+  resetScreen(false);
+  resetEmail.focus();resetEmail.select();
+});
+resetEmail.addEventListener('input',clearResetError);
+resetForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!resetDialog.open||resetForm.hidden||resetButton.disabled)return;
+  const email=resetEmail.value.trim().toLowerCase();
+  if(!email||!resetEmail.validity.valid||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    resetError.textContent=email?'Zkontroluj formát e-mailu.':'Zadej e-mail svého účtu.';
+    resetEmail.setAttribute('aria-invalid','true');resetEmail.focus();return;
+  }
   const firebase=memberSession.firebase;
-  if(!firebase)return toast('Reset hesla teď není dostupný.');
-  try{await firebase.sendPasswordResetEmail(firebase.auth,email);toast('Odkaz pro nové heslo byl odeslán.')}catch(error){toast(authError(error))}
+  if(!firebase||memberSession.authFlowActive||accountAttempt?.active){
+    resetError.textContent='Obnova hesla teď není dostupná. Zkus to za chvíli.';return;
+  }
+  if(pendingResets.has(email)){
+    resetError.textContent='Žádost pro tuto adresu už zpracováváme.';return;
+  }
+  const revision=++resetRevision;
+  const active=()=>resetDialog.open&&revision===resetRevision&&!$('[data-auth-view]').hidden;
+  clearResetError();pendingResets.add(email);resetEmail.readOnly=true;
+  setButtonBusy(resetButton,true,'Odesílám žádost…');
+  try{
+    firebase.auth.languageCode='cs';
+    await firebase.sendPasswordResetEmail(firebase.auth,email);
+  }catch(error){
+    // Identical completion for unknown and existing addresses.
+    if(error?.code!=='auth/user-not-found'){
+      if(active())resetError.textContent=error?.code==='auth/too-many-requests'?'Příliš mnoho pokusů. Počkej prosím a zkus to později.'
+        :error?.code==='auth/invalid-email'?'Zkontroluj formát e-mailu.'
+        :'Přijetí žádosti se nepodařilo potvrdit. Zkontroluj připojení a svoji schránku.';
+      return;
+    }
+  }finally{
+    pendingResets.delete(email);
+    if(active()){setButtonBusy(resetButton,false);resetEmail.readOnly=false}
+  }
+  if(!active())return;
+  resetDestination.textContent=email;
+  resetScreen(true);
+  $('#reset-done').focus();
 });
 
 $('[data-auth-retry]')?.addEventListener('click',async()=>{

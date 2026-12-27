@@ -1,3 +1,4 @@
+import {accountMailHtml} from './united-header.js';
 import {firebaseConfig} from '../../../firebase-config.js';
 import {json} from '../../http/responses.js';
 import {createSmtp2goAdapter,senderConfig} from './provider/smtp2go.js';
@@ -15,27 +16,7 @@ export function verificationMessage(code) {
     subject:'Ověř svůj e-mail pro E36 United',
     text_body:'Můj United\n\nPotvrď, že tahle e-mailová adresa patří tobě.\n\nOvěřit e-mail\n'+link+
       '\n\nPokud sis o ověření neřekl, zprávu můžeš ignorovat.\nE36 United',
-    html_body:`<!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ověření e-mailu | E36 United</title></head>
-<body style="margin:0;padding:0;background:#edf3f9;font-family:Arial,Helvetica,sans-serif;color:#101c2c">
-<div style="display:none;max-height:0;overflow:hidden">Potvrď svou adresu pro přístup do Můj United.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#edf3f9">
-<tr><td align="center" style="padding:32px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:500px;background:#fff;border:1px solid #d5e0eb;border-radius:22px">
-<tr><td style="padding:22px 26px;border-bottom:1px solid #d5e0eb">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td width="56"><img src="https://e36united.cz/apple-touch-icon.png" width="44" height="44" style="display:block;border:0;border-radius:50%" alt=""></td>
-<td style="color:#101c2c;font-size:21px;font-weight:900;letter-spacing:-1px">E36 UNITED</td>
-</tr></table></td></tr>
-<tr><td style="padding:30px 26px 26px">
-<div style="color:#0667bd;font-size:12px;line-height:18px;font-weight:bold;letter-spacing:2px">MŮJ UNITED</div>
-<h1 style="font-size:32px;line-height:36px;color:#101c2c;letter-spacing:-1.3px;margin:12px 0">Ověř svůj e-mail</h1>
-<p style="font-size:16px;line-height:24px;color:#465769;margin:0 0 24px">Potvrď, že tahle adresa patří tobě.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#0667bd" align="center" style="border-radius:12px;mso-padding-alt:16px 14px">
-<a href="${link.replace('&','&amp;')}" data-no-track style="display:block;color:#ffffff;text-decoration:none;padding:16px 14px;font-size:17px;font-weight:bold;line-height:22px">Ověřit e-mail</a>
-</td></tr></table>
-<p style="margin:24px 0 0;color:#536578;font-size:14px;line-height:21px">Pokud sis o ověření neřekl, zprávu můžeš ignorovat.</p>
-</td></tr></table></td></tr></table></body></html>`
+    html_body:`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ověření e-mailu | E36 United</title></head><body style="margin:0;background:#edf3f8">${accountMailHtml('verifyEmail',link)}</body></html>`
   };
 }
 

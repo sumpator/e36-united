@@ -1,7 +1,7 @@
+import {unitedMailHeader} from './united-header.js';
 const TEMPLATE_VERSION = "e36-default-v1";
 const MAX_BLOCKS = 30;
 const E36_SITE_URL = "https://e36united.cz/";
-const E36_LOGO_URL = "https://e36united.cz/united-logo-blue-silver-transparent.png";
 const UNITED_2026_HERO_URL = "https://static.wixstatic.com/media/595239_2643001dd52f4fdea45f31f25d3f2cde~mv2.jpeg/v1/fill/w_1280%2Ch_760%2Cal_c%2Cq_88%2Cenc_avif%2Cquality_auto/595239_2643001dd52f4fdea45f31f25d3f2cde~mv2.jpeg";
 
 export const MAILING_TEMPLATE_VERSION = TEMPLATE_VERSION;
@@ -268,9 +268,7 @@ export function renderMailingTemplate({ subject = "", preheader = "", content })
   <!--[if mso]><v:background fill="t"><v:fill type="tile" color="#06080b"/></v:background><![endif]-->
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#06080b" style="width:100%;background-color:#06080b;"><tr><td align="center" style="padding:30px 10px;">
     <table class="e36-shell" role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" bgcolor="#090d12" style="width:640px;max-width:640px;background:#090d12;border:1px solid #26313d;">
-      <tr><td class="e36-header" style="padding:22px 38px;border-bottom:1px solid #26313d;background:#080b0f;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td><a href="${E36_SITE_URL}" style="text-decoration:none;"><img src="${E36_LOGO_URL}" width="52" alt="E36 United" style="display:inline-block;width:52px;height:auto;border:0;vertical-align:middle;"/> <span style="color:#ffffff;font:800 15px/1 Arial,sans-serif;letter-spacing:1.7px;vertical-align:middle;">E36 UNITED</span></a></td><td align="right" style="color:#69b5ff;font:700 10px/1.3 Arial,sans-serif;letter-spacing:1.4px;">UNITED MAIL</td></tr></table>
-      </td></tr>
+      ${unitedMailHeader({campaign:true})}
       ${blocks || padded(`<p style="margin:36px 0;color:#8794a1;font:700 13px/1.5 Arial,sans-serif;letter-spacing:1px;text-align:center;">PŘIDEJ PRVNÍ OBSAHOVÝ BLOK</p>`)}
       <tr><td class="e36-footer" style="padding:27px 38px;border-top:1px solid #26313d;background:#070a0e;color:#75818e;font:400 11px/1.65 Arial,sans-serif;">
         <strong style="display:block;margin-bottom:5px;color:#c7d4df;font-size:12px;letter-spacing:.6px;">E36 UNITED · STAY UNITED.</strong>

@@ -1,3 +1,4 @@
+import {unitedMailHeader} from '../worker/domains/mailing/united-header.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -16,6 +17,8 @@ function contentWith(...blocks){return{template:MAILING_TEMPLATE_VERSION,blocks}
 test('E36 renderer has a stable graphical shell with conservative email fallbacks',()=>{
   const preview=renderMailingTemplate(createMailingStarterDraft());
   assert.equal(preview.templateVersion,'e36-default-v1');
+  assert.ok(preview.html.includes(unitedMailHeader({campaign:true})));
+  assert.equal(preview.html.match(/class="e36-header"/g).length,1);
   assert.match(preview.html,/<!doctype html>/i);
   assert.match(preview.html,/role="presentation"/);
   assert.match(preview.html,/width="640"/);

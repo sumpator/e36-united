@@ -314,14 +314,73 @@ test('existing address, wrong password, reset and successful sign-in do not crea
     }
   `)));
   await page.goto('/member?mode=register');await submit(page,'register');
-  await expect(page.locator('[data-toast]')).toContainText('Tento e-mail už United ID má.');
+  await expect(form(page,'register').getByRole('alert')).toContainText('Tento e-mail už United ID má.');
   await submit(page,'login');
-  await expect(page.locator('[data-toast]')).toContainText('E-mail nebo heslo nesedí.');
+  await expect(form(page,'login').getByRole('alert')).toContainText('E-mail nebo heslo nesedí.');
   await page.locator('[data-password-reset]').click();
-  await expect(page.locator('[data-toast]')).toContainText('Odkaz pro nové heslo byl odeslán.');
+  const dialog=page.locator('#password-reset');
+  await expect(dialog.locator('input')).toHaveValue(second.email);
+  expect(await page.evaluate(()=>window.__resetAddress)).toBeUndefined();
+  await dialog.locator('[type=submit]').click();
+  await expect(dialog.locator('[data-reset-result]')).toContainText(second.email);
+  await dialog.getByRole('button',{name:'Zpět k přihlášení'}).click();
   expect(await page.evaluate(()=>window.__resetAddress)).toBe(second.email);
   const login=form(page,'login');await login.locator('[name=password]').fill('recovered-password');
   await login.locator('[type=submit]').click();await expect(app(page)).toBeVisible();
+  expect(obs.profileWrites).toEqual([]);expectNoUnexpectedClientErrors(obs);
+});
+
+for(const [width,theme] of [[1440,'light'],[375,'dark']])test('reset needs explicit confirmation, shows the address and accepts corrections '+width,async({page})=>{
+  await page.setViewportSize({width,height:720});
+  const obs=await prepareE2ePage(page);
+  await page.addInitScript(theme=>localStorage.setItem('e36UnitedAppearance',theme),theme);
+  await page.route(sdk,route=>route.fulfill(sdkStub(`
+    window.__resets=[];
+    export async function sendPasswordResetEmail(auth,email){
+      window.__resets.push([email,auth.languageCode]);
+      if(email.startsWith('missing'))throw {code:'auth/user-not-found'};
+      if(email.startsWith('error'))throw {code:'auth/network-request-failed'};
+      if(email.startsWith('wait'))return new Promise(resolve=>window.releaseReset=resolve);
+    }
+  `)));
+  await page.goto('/member?mode=login&section=garage');
+  const open=page.locator('[data-password-reset]'),dialog=page.locator('#password-reset');
+  const address=dialog.locator('input'),send=dialog.locator('[type=submit]'),result=dialog.locator('[data-reset-result]');
+  const requests=()=>page.evaluate(()=>window.__resets);
+  await open.click();
+  await expect(address).toBeFocused();await expect(address).toHaveValue('');
+  await send.click();await expect(dialog.getByRole('alert')).toContainText('Zadej');
+  await address.fill('bad@');await address.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('formát');
+  expect(await requests()).toEqual([]);
+  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(open).toBeFocused();
+  const login=form(page,'login');
+  await login.locator('[name=email]').fill(first.email);
+  await login.locator('[name=password]').fill(password);
+  await open.click();await expect(address).toHaveValue(first.email);
+  expect(await requests()).toEqual([]);
+  await address.fill('error@example.invalid');await send.click();
+  await expect(dialog.getByRole('alert')).toContainText('nepodařilo');
+  await expect(result).toBeHidden();await expect(send).toBeEnabled();
+  await address.fill('wait@example.invalid');await address.press('Enter');
+  await expect(send).toBeDisabled();await expect(address).not.toBeEditable();
+  await page.keyboard.press('Escape');await open.click();await expect(address).toHaveValue(first.email);
+  await page.evaluate(()=>window.releaseReset());
+  await expect(result).toBeHidden();
+  await address.fill('MISSING@example.invalid');await send.click();
+  await expect(result).toBeVisible();await expect(result).toContainText('Pokud účet existuje');
+  await expect(dialog.locator('strong')).toHaveText('missing@example.invalid');
+  await dialog.locator('[data-reset-edit]').click();
+  await expect(address).toBeFocused();await address.fill(second.email);await send.click();
+  await expect(result).toContainText(second.email);
+  await expect(dialog.locator('strong')).toHaveText(second.email);
+  expect(await requests()).toEqual(['error@example.invalid','wait@example.invalid','missing@example.invalid',second.email].map(e=>[e,'cs']));
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await result.getByRole('button',{name:'Zpět k přihlášení'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(login.locator('[name=email]')).toHaveValue(first.email);
+  await expect(login.locator('[name=password]')).toHaveValue(password);
+  await expect(page).toHaveURL(/section=garage/);
   expect(obs.profileWrites).toEqual([]);expectNoUnexpectedClientErrors(obs);
 });
 

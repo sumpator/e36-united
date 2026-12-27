@@ -117,7 +117,11 @@ export function createMemberAccount({
           sending=true;
           const result=await resendVerification(firebase,user);
           if(!current())return;
-          if(result.requested)status.textContent='Žádost o odeslání byla přijata. Zkontroluj i spam.';
+          if(result.requested)status.textContent='Žádost o odeslání byla přijata. Zkontroluj schránku '+(user.email||getData().profile.email||'svého účtu')+' i spam.';
+          if(!result.needed){
+            status.textContent='E-mail už je ověřený. Pokud se stav nezmění, zkus ověření zkontrolovat znovu.';
+            verificationQueued=true;
+          }
           if(result.retryAfter)status.textContent='Další zprávu si můžeš vyžádat po odpočtu.';
         }else if(action==='check'){
           status.textContent='Adresa zatím není ověřená. Otevři odkaz v posledním ověřovacím e-mailu.';

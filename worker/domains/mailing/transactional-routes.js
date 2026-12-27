@@ -1,3 +1,4 @@
+import {previewAccountMail} from './united-header.js';
 import {json} from '../../http/responses.js';
 import {readMailingBody} from './request.js';
 import {requireAdmin} from '../../auth/admin.js';
@@ -82,7 +83,8 @@ export async function routeTransactionalEmails({request,env,url,auth,origin}){
   return reply({ok:!!result[0].meta.changes,transport:await transactionalTransportState(env)},result[0].meta.changes?200:409,origin);
  }
  const template=url.pathname.match(/^\/api\/admin\/mailing\/transactional\/templates\/([a-z_]+)$/);
- if(template&&request.method==='GET')return Object.hasOwn(TRANSACTIONAL_TYPES,template[1])?reply({preview:renderTransactionalEmail(template[1],transactionalExample(template[1]))},200,origin):reply({error:'template_not_found'},404,origin);
+ if(template&&request.method==='GET')return Object.hasOwn(TRANSACTIONAL_TYPES,template[1])?reply({preview:['verify_email','reset_password'].includes(template[1])
+  ?previewAccountMail(template[1]):renderTransactionalEmail(template[1],transactionalExample(template[1]))},200,origin):reply({error:'template_not_found'},404,origin);
  if(url.pathname===base&&request.method==='GET'){
   const status=url.searchParams.get('status')||'',kind=url.searchParams.get('kind')||'',entity=url.searchParams.get('entity')||'',page=Math.max(1,Math.min(100000,Number.parseInt(url.searchParams.get('page'))||1));
   if(status&&!Object.hasOwn(EMAIL_STATUS_LABELS,status)||kind&&!Object.hasOwn(TRANSACTIONAL_TYPES,kind))return reply({error:'invalid_filter'},400,origin);

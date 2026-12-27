@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261224-entry1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261225-check1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
 <link rel="stylesheet" href="member/meals.css?v=20261225-check1"/>
 <link rel="stylesheet" href="member/account-settings.css?v=20261221-united1"/>
+<link rel="stylesheet" href="member/password-reset.css?v=20261227-reset1"/>
 </head>
 <body class="member-page">
 <header class="site-header scrolled member-header">
@@ -69,8 +70,9 @@
 <div class="auth-heading"><h2>Vítej zpátky.</h2><p>Přihlas se do svého United profilu.</p></div>
 <label><span>E-mail</span><input autocomplete="email" name="email" placeholder="ty@email.cz" required="" type="email"/></label>
 <label><span>Heslo</span><div class="password-field"><input autocomplete="current-password" minlength="6" name="password" placeholder="••••••••" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label>
+<p data-auth-error role="alert" tabindex="-1"></p>
 <button class="member-primary" type="submit">Přihlásit do Můj United <span>→</span></button>
-<button class="auth-link" data-password-reset="" type="button">Zapomněl jsem heslo</button><button class="auth-link" data-auth-switch="register" type="button">Nemáš účet? Založ si ho.</button>
+<button class="auth-link" data-password-reset="" aria-haspopup="dialog" aria-controls="password-reset" type="button">Zapomněl jsem heslo</button><button class="auth-link" data-auth-switch="register" type="button">Nemáš účet? Založ si ho.</button>
 <div class="demo-hint" data-demo-hint="">Přihlášení chrání Firebase Authentication a tvoje členské údaje zůstávají v Můj United.</div>
 </form>
 <form class="auth-form is-active" data-auth-form="register">
@@ -79,6 +81,7 @@
 <label><span>E-mail</span><input autocomplete="email" name="email" placeholder="ty@email.cz" required="" type="email"/></label>
 <label><span>Heslo</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="password" placeholder="Min. 6 znaků" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label><label><span>Heslo znovu</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="passwordConfirm" placeholder="Zopakuj heslo" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label>
 <label class="consent-line"><input required="" type="checkbox"/><span>Seznámil/a jsem se s <a href="privacy.html" data-registration-privacy aria-haspopup="dialog" aria-controls="registration-privacy">informacemi o zpracování údajů (návrh ke schválení)</a>.</span></label>
+<p data-auth-error role="alert" tabindex="-1"></p>
 <button class="member-primary" type="submit">Založit účet <span>→</span></button>
 <button class="auth-link" data-auth-switch="login" type="button">Už máš účet? Přihlas se.</button><small class="mail-preview-note">Po registraci tě rovnou přihlásíme do Můj United a zachováme tvůj rozpracovaný plán.</small>
 </form>
@@ -306,6 +309,31 @@
 <div class="member-gallery-lightbox" data-member-gallery-lightbox="" hidden=""><div class="member-gallery-lightbox-backdrop" data-member-gallery-close=""></div><div aria-label="Náhled fotografie" aria-modal="true" class="member-gallery-lightbox-dialog" role="dialog"><button aria-label="Zavřít náhled" class="member-gallery-lightbox-close" data-member-gallery-close="" type="button">×</button><button aria-label="Předchozí fotografie" class="member-gallery-lightbox-nav member-gallery-lightbox-prev" data-member-gallery-prev="" type="button">←</button><figure><img alt="" data-member-gallery-lightbox-image=""/><figcaption data-member-gallery-lightbox-caption=""></figcaption></figure><button aria-label="Další fotografie" class="member-gallery-lightbox-nav member-gallery-lightbox-next" data-member-gallery-next="" type="button">→</button></div></div>
 <div aria-live="polite" class="member-toast" data-toast="" role="status"></div>
 <script src="showshine-data.js?v=20260824"></script>
+<dialog id="password-reset" aria-labelledby="reset-heading" aria-describedby="reset-explanation">
+  <div class="reset-top">
+    <img alt="" src="/apple-touch-icon.png?v=20261218" width="32" height="32"> E36 UNITED
+    <button data-reset-close type="button" aria-label="Zavřít">×</button>
+  </div>
+  <div class="reset-body">
+    <form data-reset-form novalidate method="post">
+      <div class="reset-symbol" aria-hidden="true"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></div>
+      <h2 id="reset-heading">Zapomenuté heslo</h2>
+      <p id="reset-explanation">Zadej e-mail svého účtu Můj United. Pošleme ti odkaz pro nastavení nového hesla.</p>
+      <label>E-mail účtu<input type="email" name="email" required maxlength="254" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="ty@email.cz" aria-describedby="reset-error" autofocus></label>
+      <p id="reset-error" data-reset-error role="alert"></p>
+      <button class="reset-primary" type="submit">Poslat odkaz na e-mail</button>
+      <button class="reset-secondary" data-reset-close type="button">Zpět k přihlášení</button>
+    </form>
+    <div data-reset-result hidden>
+      <div class="reset-symbol" aria-hidden="true"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg></div>
+      <h2 id="reset-done" tabindex="-1">Zkontroluj e-mail</h2>
+      <p id="reset-destination">Pokud účet existuje, odkaz pro nové heslo přijde na adresu <strong data-reset-address></strong></p>
+      <p>Zpráva může dorazit za pár minut. Zkontroluj i spam.</p>
+      <button type="button" class="reset-primary" data-reset-close>Zpět k přihlášení</button>
+      <button type="button" class="reset-secondary" data-reset-edit>Zadat jiný e-mail</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="registration-privacy" aria-labelledby="registration-privacy-title">
   <div class="privacy-header">
     <h2 id="registration-privacy-title">Zpracování osobních údajů</h2>
@@ -318,5 +346,5 @@
   </div>
 </dialog>
 <script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261226-auth2" type="module"></script>
+<script src="member.js?v=20261227-reset1" type="module"></script>
 </body></html>

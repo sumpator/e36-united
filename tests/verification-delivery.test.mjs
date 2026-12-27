@@ -1,3 +1,4 @@
+import {accountMailHtml,unitedMailHeader} from '../worker/domains/mailing/united-header.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {memberRuntime} from './helpers/admin-member-runtime.mjs';
@@ -108,4 +109,23 @@ test('existing suppression is respected',async t=>{
  const {send,log,db}=setup(t);
  db.exec("INSERT INTO mailing_contacts(id,email,normalized_email,suppression_status) VALUES('blocked-1','new@example.invalid','new@example.invalid','manually_suppressed')");
  assert.equal((await send()).status,409);assert.equal(log.length,0);
+});
+
+test('security messages keep the shared United header and one link of the right kind',()=>{
+ const reset=accountMailHtml('resetPassword','%LINK%');
+ const verification=verificationMessage('fixture-only').html_body;
+ for(const html of [reset,verification]){
+  assert.ok(html.includes(unitedMailHeader()));
+  assert.equal(html.match(/<a /g).length,1);
+  assert.match(html,/data-no-track/);
+  assert.match(html,/info@e36united\.cz/);
+ }
+ assert.equal(reset.match(/%LINK%/g).length,1);
+ assert.match(reset,/href="%LINK%"/);
+ assert.match(reset,/%EMAIL%/);
+ assert.doesNotMatch(verification,/%LINK%|%EMAIL%/);
+ assert.throws(()=>accountMailHtml('resetPassword','https://e36united.cz/overeni#mode=verifyEmail&oobCode=fixture-only'));
+ assert.throws(()=>accountMailHtml('verifyEmail','%LINK%'));
+ assert.throws(()=>accountMailHtml('verifyEmail','https://example.invalid/'));
+ assert.throws(()=>accountMailHtml('verifyEmail','https://e36united.cz/overeni#mode=verifyEmail&oobCode=fixture" onclick="bad'));
 });

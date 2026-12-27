@@ -101,3 +101,28 @@ test('United acceptance and ambiguous delivery both prevent a duplicate Firebase
   expect(results).toEqual([true,'unknown',59,0]);
   expect(sends).toEqual(Array(2).fill(['POST','Bearer fixture',null]));
 });
+
+test('arrival invitation uses the same verification, with an explicit destination and no extra send',async({page})=>{
+  const sends=[];
+  await page.route('https://api.e36united.cz/api/me/verification-email',async r=>{
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization','Access-Control-Allow-Methods':'POST'};
+    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+    sends.push([r.request().method(),r.request().postData()]);
+    return r.fulfill({headers,json:{ok:true,delivery:'united'}});
+  });
+  await page.goto('/overeni');
+  await page.evaluate(async()=>{
+    const {showArrivalInvitation}=await import('/member/arrival-invite.js');
+    const user={email:'driver@example.invalid',emailVerified:false,uid:'invite',getIdToken:async()=>'fixture'};
+    history.replaceState(null,'','#arrival-invite=example-only');
+    await showArrivalInvitation({user,firebase:{auth:{currentUser:user}}});
+  });
+  const dialog=page.locator('[data-arrival-invite]');
+  await expect(dialog).toContainText('driver@example.invalid');
+  expect(sends).toHaveLength(0);
+  await dialog.locator('[data-invite-action]').click();
+  await expect(dialog.getByRole('status')).toContainText('driver@example.invalid');
+  await dialog.locator('[data-invite-action]').click();
+  await expect(dialog.getByRole('status')).toContainText('Další zprávu');
+  expect(sends).toEqual([['POST',null]]);
+});

@@ -153,6 +153,10 @@ test('all versioned templates provide escaped HTML/text, literal state and safe 
   const sample=transactionalExample(kind);if(sample.items)assert.equal(sample.facts.find(([label])=>label==='Celkem')[1],czk(sample.items.reduce((sum,item)=>sum+item.unitPriceMinor*item.quantity,0)/100));
   const message=renderTransactionalEmail(kind,{...transactionalExample(kind),comment:'<script>alert(1)</script>',facts:[['Jméno','<img src=x onerror=alert(1)>']],url:'javascript:alert(1)'});
   assert.ok(message.subject.length>10);assert.ok(message.text.includes('<script>'));assert.ok(message.html.includes('&lt;script&gt;'));assert.ok(message.html.includes('E36 UNITED'));assert.match(message.html,/font:16px/);assert.ok(!message.html.includes('href="javascript:'));assert.ok(!/<script\b|<link\b|display:grid|localStorage|@font-face/.test(message.html));
+  assert.equal(message.html.match(/class="e36-header"/g)?.length,1,kind);
+  assert.match(message.html,/united-logo-blue-silver-transparent\.png/);
+  assert.match(message.html,/UNITED MAIL/);
+  assert.doesNotMatch(message.html,/prefers-color-scheme:\s*dark|content="light dark"/);
   assert.ok(message.html.length<100000);assert.ok(message.text.includes('info@e36united.cz'));
  }
 });
@@ -368,4 +372,18 @@ for(const enabled of [false,true])test(`Worker webhook records delivery without 
   assert.equal(waits.length,0,'a provider callback must not schedule an outbox drain');
   assert.deepEqual({...r.db.prepare('SELECT status,attempts FROM email_outbox WHERE id=?').get(second.id)},{status:'queued',attempts:0});
  }finally{await Promise.all(waits);globalThis.fetch=previous}
+});
+
+test('admin security previews contain no live action, unrelated booking or token',async t=>{
+ const r=createMemberRuntime();t.after(()=>r.db.close());
+ for(const key of ['verify_email','reset_password']){
+  const path='/templates/'+key;
+  assert.equal((await api(r,path,'GET',{},member)).status,403);
+  const {preview}=await (await api(r,path)).json();
+  assert.match(preview.html,/Náhled návrhu/);
+  assert.match(preview.html,/class="e36-header"/);
+  assert.match(preview.html,key==='verify_email'?/Ověřit e-mail/:/Nastavit nové heslo/);
+  assert.doesNotMatch(JSON.stringify(preview),/href=|oobCode|%LINK%|%EMAIL%|Ročník|rezervace/i);
+  assert.equal(rows(r,key).length,0);
+ }
 });
