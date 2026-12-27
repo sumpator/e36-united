@@ -19,13 +19,44 @@ function setup(t){
   if(state.ambiguous)throw Error('fixture-only');
   return Response.json({request_id:'ok',data:[{email_id:'fixture'}]});
  }
- const send=async body=>{
-  const request=new Request('https://api.e36united.cz/api/me/verification-email',{method:'POST',headers:{Authorization:'Bearer example.invalid'},body});
+ const send=async (body,{query='',headers={}}={})=>{
+  const request=new Request('https://api.e36united.cz/api/me/verification-email'+query,{
+   method:'POST',headers:{Authorization:'Bearer example.invalid',...headers},body,duplex:'half'
+  });
   const response=await sendVerification(request,env,auth,'https://e36united.cz',{fetchImpl});
   return {status:response.status,...await response.json()};
  };
  return {auth,send,log,env,db,state};
 }
+
+test('a zero-byte POST reaches built-in delivery with or without a body stream',async t=>{
+ const {send,env,log}=setup(t);
+ delete env.FIREBASE_LINKS;
+ const expected={status:200,ok:true,delivery:'firebase'};
+ assert.deepEqual(await send(),expected);
+ assert.deepEqual(await send('',{headers:{'Content-Length':'0'}}),expected);
+ assert.deepEqual(await send(new ReadableStream({start(c){c.close()}})),expected);
+ assert.equal(log.length,0);
+});
+test('an empty stream on branded delivery still reserves one attempt and sends only once',async t=>{
+ const {send,log}=setup(t);
+ assert.deepEqual(await send(new Uint8Array(0)),{status:200,ok:true,delivery:'united'});
+ assert.equal((await send()).status,429);
+ assert.equal(log.length,3);
+});
+test('reject parameters, nonempty bodies and broken streams before any delivery attempt',async t=>{
+ const {send,log,db}=setup(t);
+ const invalid={status:400,ok:false,error:'unexpected_parameters'};
+ assert.deepEqual(await send('',{query:'?email=other@example.invalid'}),invalid);
+ assert.deepEqual(await send(' '),invalid);
+ assert.deepEqual(await send('x',{headers:{'Content-Length':'0'}}),invalid);
+ assert.deepEqual(await send(new ReadableStream({start(c){
+  c.enqueue(new Uint8Array(0));c.enqueue(new Uint8Array([0]));c.close();
+ }})),invalid);
+ assert.deepEqual(await send(new ReadableStream({start(c){c.error(new Error('interrupted'))}})),invalid);
+ assert.equal(log.length,0);
+ assert.equal(db.prepare('SELECT count(*) AS n FROM verification_mail_attempts').get().n,0);
+});
 
 test('two simultaneous sends deliver once to the authenticated address with only the branded link',async t=>{
  const {send,log,db}=setup(t);

@@ -64,11 +64,36 @@ async function reserve(env,uid,email,ip) {
 const post=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
   redirect:'error',signal:AbortSignal.timeout(8000)});
 
+// A POST can have a readable body even when zero bytes were sent. Check the
+// bytes without buffering a payload or trusting a zero Content-Length.
+async function emptyVerificationRequest(request) {
+  if(new URL(request.url).search || request.bodyUsed)return false;
+  const length=request.headers.get('Content-Length');
+  if(length!==null && length!=='0')return false;
+  if(request.body===null)return true;
+  if(request.body.locked)return false;
+  const reader=request.body.getReader();
+  try {
+    for(;;) {
+      const {done,value}=await reader.read();
+      if(done)return true;
+      if(value.byteLength) {
+        void reader.cancel().catch(()=>{});
+        return false;
+      }
+    }
+  } catch {
+    return false;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function sendVerification(request,env,auth,origin,{fetchImpl=fetch}={}) {
   const reply=delivery=>json({ok:true,delivery},200,origin);
   const reject=(error,status)=>json({ok:false,error},status,origin);
   // No caller-supplied recipient, URL or action type. Auth is from verifyFirebaseRequest.
-  if(request.body!==null||new URL(request.url).search)return reject('unexpected_parameters',400);
+  if(!await emptyVerificationRequest(request))return reject('unexpected_parameters',400);
   const email=auth.email?.toLowerCase();
   if(!auth.uid||!email||email.length>254||!/^[^\s<>,;:"@]+@[^\s<>,;:"@]+$/.test(email))return reject('invalid_identity',403);
   if(auth.emailVerified)return reply('verified');
