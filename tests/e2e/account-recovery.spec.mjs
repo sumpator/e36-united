@@ -347,6 +347,8 @@ for(const [width,theme] of [[1440,'light'],[375,'dark']])test('reset needs expli
   const open=page.locator('[data-password-reset]'),dialog=page.locator('#password-reset');
   const address=dialog.locator('input'),send=dialog.locator('[type=submit]'),result=dialog.locator('[data-reset-result]');
   const requests=()=>page.evaluate(()=>window.__resets);
+  // A pointer need not focus a button before activation. Escape must still return to it.
+  if(width===375)await open.evaluate(button=>button.addEventListener('mousedown',e=>e.preventDefault(),{once:true}));
   await open.click();
   await expect(address).toBeFocused();await expect(address).toHaveValue('');
   await send.click();await expect(dialog.getByRole('alert')).toContainText('Zadej');

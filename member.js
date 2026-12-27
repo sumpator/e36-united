@@ -460,10 +460,12 @@ function forgetReset(){
   setButtonBusy(resetButton,false);
   resetScreen(false);
 }
-function startReset(){
+function startReset(event){
   if(memberSession.authFlowActive||accountAttempt?.active||resetDialog.open||$('[data-auth-view]').hidden)return;
   forgetReset();
   resetEmail.value=$('[data-auth-form="login"] input[name=email]').value.trim();
+  // Some browsers leave a clicked button unfocused. Give the dialog a return target.
+  event.currentTarget.focus({preventScroll:true});
   resetDialog.showModal();
   resetEmail.focus();resetEmail.select();
 }
