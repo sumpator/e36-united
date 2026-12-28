@@ -123,7 +123,85 @@
 .member-page .united-onboarding-steps > [data-onboarding-reservation] [data-onboarding-reservation-state] {font-size:16px;line-height:1.35;font-weight:800;margin-top:6px;white-space:normal}
 .member-page .onboarding-optional-copy [data-onboarding-benefit]:not([hidden]) {display:block;margin-top:4px}
 .member-page .onboarding-optional-copy strong {color:inherit;font-weight:800;white-space:nowrap}
-.member-page .history-personal-note {display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px;border:1px solid var(--portal-line,#8c9aad);border-radius:14px;margin:12px 0}
-.member-page .history-personal-note small {flex:1 1 175px;line-height:1.45;font-size:13px}
-.member-page .history-personal-note button {min-height:44px;white-space:normal}
 :root[data-theme=dark] .member-page .united-onboarding-steps > [data-onboarding-profile].is-complete em {color:#77e3b2}
+
+/* Private history is distinct from a reviewed attendance or a pending claim. */
+.member-page .history-personal-note {
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0;
+  padding:14px;border:1px solid var(--portal-line);border-radius:14px;
+  background:var(--appearance-surface,#111c29)
+}
+.member-page .history-personal-note img {display:block;object-fit:contain}
+.member-page .history-personal-note>div {display:grid;gap:3px;flex:1 1 175px;min-width:0}
+.member-page .history-personal-note strong {font-size:15px;line-height:1.3}
+.member-page .history-personal-note small {line-height:1.4;font-size:13px;color:var(--appearance-muted,#c3d1de)}
+.member-page .history-personal-note button {
+  display:inline-flex;justify-content:center;align-items:center;gap:8px;
+  min-height:44px;padding:10px 14px;white-space:normal;
+  background:var(--appearance-selected,#133458);color:var(--appearance-action,#90ceff);
+  border:1px solid currentColor;border-radius:10px;font-size:14px;font-weight:700;line-height:1.3
+}
+.member-page .history-personal-note button svg {flex:none}
+.member-page .history-personal-note[data-marked=true] button {
+  color:var(--appearance-danger,#ffafbb);background:var(--appearance-danger-wash,#3f202b);
+  border-color:color-mix(in srgb,currentColor 36%,transparent)
+}
+.member-page .history-personal-note button:is(:hover,:focus-visible) {box-shadow:inset 0 0 0 1px currentColor}
+.member-page .history-personal-note[data-marked=true],
+.member-page .history-editor-year.is-personal,
+.member-page[data-member-section] .club-history button.history-year.is-personal {
+  background:var(--appearance-warning-wash,#31281a);border-color:var(--appearance-warning,#f8c46b)
+}
+.member-page .history-personal-note[data-marked=true] strong,
+.member-page .history-editor-year.is-personal span,
+.member-page[data-member-section] .club-history .history-year.is-personal :is(.history-year-number,.history-year-status b) {
+  color:var(--appearance-warning,#ffcd77)
+}
+.member-page[data-member-section] .club-history .history-year.is-personal .history-personal-logo {
+  position:absolute;inset:12px 14px auto auto;max-width:23%;height:auto;max-height:58px;
+  object-fit:contain;object-position:top right;pointer-events:none
+}
+.member-page[data-member-section] .club-history .history-year.is-personal .history-year-number {max-width:75%;min-height:54px}
+.member-page .history-editor-year.is-verified {
+  background:var(--appearance-success-wash,#103427);border-color:var(--appearance-success,#72daae);
+  color:var(--appearance-success,#85ebbc)
+}
+.member-page .history-editor-year.is-verified i,
+.member-page[data-member-section] .club-history .history-year.is-attended .history-check {
+  background:#08714d;color:white!important;border-color:transparent
+}
+.member-page .history-editor-year:is(.is-selected,:focus-visible),
+.member-page[data-member-section] .club-history button.history-year:focus-visible {
+  outline:2px solid var(--appearance-action,#7bc3ff);outline-offset:1px
+}
+.member-page .history-review-action {position:relative;display:grid;min-width:0;border-radius:9px}
+.member-page .history-review-action:focus-visible {outline:2px solid var(--appearance-action,#7bc3ff);outline-offset:2px}
+.member-page .history-review-action button[data-history-submit] {justify-content:center;white-space:normal;line-height:1.35;height:auto;min-height:44px}
+.member-page .history-review-action button[data-history-submit]:disabled {
+  pointer-events:none;opacity:1;filter:none;background:var(--appearance-subtle,#23303e);
+  border:1px solid var(--portal-line);color:var(--appearance-muted,#bbc9d7);box-shadow:none
+}
+.member-page .history-review-action:has(:disabled) {cursor:not-allowed}
+.member-page .history-review-action [role=tooltip] {
+  position:absolute;inset:auto 0 calc(100% + 6px);z-index:2;width:fit-content;max-width:100%;
+  margin:auto;padding:8px 13px;border-radius:8px;background:var(--appearance-ink,#edf4fc);
+  color:var(--appearance-surface,#0a1421);font-size:13px;line-height:1.4;
+  text-align:center;visibility:hidden;pointer-events:none
+}
+.member-page .history-review-action:is(:hover,:focus) [role=tooltip]:not([hidden]) {visibility:visible}
+.member-page [data-history-submit-hint] {text-align:center;line-height:1.45;font-size:13px;color:var(--appearance-muted,#c3d1de)}
+@media(max-width:600px){
+  .member-page .history-personal-note {padding:12px;gap:10px}
+  .member-page .history-personal-note button {flex-basis:100%}
+  .member-page .history-personal-note>div {flex-basis:calc(100% - 54px)}
+}
+@media(hover:none){
+  .member-page .history-review-action [role=tooltip]:not([hidden]) {position:static;background:none;color:var(--appearance-muted,#c3d1de);visibility:visible;padding:6px 0 0}
+}
+.member-page .history-editor-year span {font-size:9px;letter-spacing:.03em}
+.member-page .history-editor-card {scroll-margin-top:260px}
+.member-page .history-editor-years {padding-block:4px;padding-inline:4px}
+.member-page [data-history-evidence-preview]:empty {display:none}
+@media(hover:hover){
+  .member-page [data-history-submit-hint]:has(+ .history-review-action[tabindex]:is(:focus,:hover)) {opacity:0}
+}

@@ -1,4 +1,4 @@
-import {accountMailHtml,unitedMailHeader} from '../worker/domains/mailing/united-header.js';
+import {accountMailHtml,unitedMailHeader,firebasePasswordTemplate} from '../worker/domains/mailing/united-header.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {memberRuntime} from './helpers/admin-member-runtime.mjs';
@@ -69,6 +69,8 @@ test('two simultaneous sends deliver once to the authenticated address with only
   {email:'new@example.invalid',requestType:'VERIFY_EMAIL',returnOobLink:true}]);
  assert.equal(log[2][0],'https://eu-api.smtp2go.com/v3/email/batch');
  const [mail]=log[2][1].emails;
+ assert.equal(mail.subject,'Ověření e-mailu pro Váš E36 United účet');
+ assert.match(mail.text_body,/pro Váš E36 United účet[\s\S]*\nTým E36 United$/);
  assert.equal(mail.sender,'E36 United <info@e36united.cz>');
  assert.deepEqual(mail.to,['new@example.invalid']);
  assert.equal(mail.html_body.match(/<a /g).length,1);
@@ -112,10 +114,14 @@ test('existing suppression is respected',async t=>{
 });
 
 test('security messages keep the shared United header and one link of the right kind',()=>{
- const reset=accountMailHtml('resetPassword','%LINK%');
+ const {subject,html:reset}=firebasePasswordTemplate();
+ assert.equal(subject,'Obnovení hesla pro Váš E36 United účet');
  const verification=verificationMessage('fixture-only').html_body;
  for(const html of [reset,verification]){
   assert.ok(html.includes(unitedMailHeader()));
+  assert.match(html,/pro Váš E36 United účet/);
+  assert.equal(html.match(/Tým E36 United/g)?.length,1);
+  assert.doesNotMatch(html,/aplikac[ei]|e36-united|%APP_NAME%/i);
   assert.equal(html.match(/<a /g).length,1);
   assert.match(html,/data-no-track/);
   assert.match(html,/info@e36united\.cz/);

@@ -1,4 +1,4 @@
-import {accountMailHtml} from './united-header.js';
+import {verificationContent} from './united-header.js';
 import {firebaseConfig} from '../../../firebase-config.js';
 import {json} from '../../http/responses.js';
 import {createSmtp2goAdapter,senderConfig} from './provider/smtp2go.js';
@@ -11,12 +11,11 @@ const action='https://e36united.cz/overeni#mode=verifyEmail&oobCode=';
 
 export function verificationMessage(code) {
   if(typeof code!=='string'||!codePattern.test(code))throw new Error('invalid_verification_code');
-  const link=action+code;
+  const {subject,text,html}=verificationContent(action+code);
   return {
-    subject:'Ověř svůj e-mail pro E36 United',
-    text_body:'Můj United\n\nPotvrď, že tahle e-mailová adresa patří tobě.\n\nOvěřit e-mail\n'+link+
-      '\n\nPokud sis o ověření neřekl, zprávu můžeš ignorovat.\nE36 United',
-    html_body:`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ověření e-mailu | E36 United</title></head><body style="margin:0;background:#edf3f8">${accountMailHtml('verifyEmail',link)}</body></html>`
+    subject,
+    text_body:text,
+    html_body:`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ověření e-mailu | E36 United</title></head><body style="margin:0;background:#edf3f8">${html}</body></html>`
   };
 }
 

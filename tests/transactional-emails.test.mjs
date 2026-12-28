@@ -381,6 +381,11 @@ test('admin security previews contain no live action, unrelated booking or token
   assert.equal((await api(r,path,'GET',{},member)).status,403);
   const {preview}=await (await api(r,path)).json();
   assert.match(preview.html,/Náhled návrhu/);
+  assert.equal(preview.subject,key==='verify_email'?'Ověření e-mailu pro Váš E36 United účet':'Obnovení hesla pro Váš E36 United účet');
+  for(const body of [preview.html,preview.text]){
+   assert.match(body,/pro Váš E36 United účet/);
+   assert.equal(body.match(/Tým E36 United/g)?.length,1);
+  }
   assert.match(preview.html,/class="e36-header"/);
   assert.match(preview.html,key==='verify_email'?/Ověřit e-mail/:/Nastavit nové heslo/);
   assert.doesNotMatch(JSON.stringify(preview),/href=|oobCode|%LINK%|%EMAIL%|Ročník|rezervace/i);
