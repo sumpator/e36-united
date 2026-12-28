@@ -39,34 +39,146 @@ export async function openMealDialog(api,path,onSaved){
 
 export async function openMenuSettings(api,eventId){
   const path='/api/admin/events/'+encodeURIComponent(eventId);
-  const dialog=document.createElement('dialog'),title=document.createElement('h2'),content=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
-  dialog.className='reservation-meal-dialog';dialog.setAttribute('aria-label','Nabídka stravování');title.textContent='Nabídka stravování';close.textContent='Zavřít';close.onclick=()=>dialog.close();status.setAttribute('role','status');
-  dialog.append(title,content,status,close);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
-  try{
-    const [{menu},{rows}]=await Promise.all([api(path+'/menu'),api(path+'/kitchen')]);
-    for(const slot of menu){
-      const form=document.createElement('form'),legend=document.createElement('strong');
-      legend.textContent=slot.day+' · '+mealLabels[slot.kind];form.append(legend);
-      function field(label,type){
-        const el=document.createElement('label'),input=document.createElement('input');el.textContent=label;input.type=type;el.append(input);form.append(el);return input;
+  const el=(tag,cls='',text='')=>{
+    const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;
+  };
+  const button=(text,cls)=>{
+    const node=el('button',cls,text);node.type='button';return node;
+  };
+  const dialog=el('dialog','reservation-meal-dialog meal-settings');
+  dialog.setAttribute('aria-label','Nabídka stravování');
+  const head=el('header'),exit=button('×','meal-dismiss'),switcher=el('div','meal-switch');
+  exit.setAttribute('aria-label','Zavřít nabídku stravování');
+  head.append(el('h2','','Nabídka stravování'),exit);
+  const menu=el('section','meal-pane','Načítám nabídku…'),kitchen=el('section','meal-pane','Načítám porce…');
+  const foot=el('footer'),status=el('span'),close=button('Zavřít');
+  status.setAttribute('role','status');foot.append(status,close);
+  switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Stravování');
+  const views=[[menu,button('Nabídka')],[kitchen,button('Porce pro kuchyň')]];
+  for(const [pane,tab] of views){
+    switcher.append(tab);
+    tab.onclick=()=>{
+      for(const [target,control] of views){
+        target.hidden=target!==pane;control.setAttribute('aria-pressed',String(control===tab));
       }
-      const active=field(' Nabízet ','checkbox'),price=field(' Kč / porce ','number'),cutoff=field(' Uzávěrka (místní čas tohoto zařízení) ','datetime-local');
-      active.checked=!!slot.available;price.min=0;price.max=10000;price.required=true;price.value=slot.price_czk;
-      if(slot.closes_at){const d=new Date(slot.closes_at);cutoff.value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
-      const save=document.createElement('button');save.textContent='Uložit';form.append(save);content.append(form);
-      form.onsubmit=async e=>{
-        e.preventDefault();save.disabled=true;
-        const body={day:slot.day,kind:slot.kind,price:Number(price.value),available:active.checked,closesAt:cutoff.value?new Date(cutoff.value).toISOString():null,previous:{...slot}};
-        try{await api(path+'/menu',{method:'PUT',body});Object.assign(slot,{price_czk:body.price,available:Number(body.available),closes_at:body.closesAt});status.textContent='Nabídka uložena.'}
-        catch(error){status.textContent=error.message}finally{save.disabled=false}
-      };
+      updateStatus();
+    };
+  }
+  dialog.append(head,switcher,menu,kitchen,foot);
+  const dirty=new Set(),saving=new Set();
+  function updateStatus(){
+    const rows=menu.querySelectorAll('form');
+    status.textContent=saving.size?'Ukládám…':dirty.size?'Neuložené změny · '+dirty.size:
+      rows.length&&!menu.hidden?'V nabídce · '+menu.querySelectorAll('[data-available=true]').length+' z '+rows.length:'';
+  }
+  views[0][1].click();
+  function canLeave(){
+    return !saving.size&&(!dirty.size||confirm('Zahodit neuložené změny ve stravování?'));
+  }
+  function dismiss(){if(canLeave())dialog.close()}
+  kitchen.addEventListener('click',e=>{
+    if(e.target.closest('a')&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!canLeave())e.preventDefault();
+  });
+  exit.onclick=close.onclick=dismiss;
+  dialog.oncancel=e=>{e.preventDefault();dismiss()};
+  dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation()});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
+
+  const order=['breakfast','lunch','dinner'];
+  const date=new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+  function groups(pane,items,render){
+    const days=new Map();
+    for(const item of [...items].sort((a,b)=>a.day.localeCompare(b.day)||order.indexOf(a.kind)-order.indexOf(b.kind))){
+      if(!days.has(item.day)){
+        const day=el('section','meal-day'),label=date.format(new Date(item.day+'T00:00:00Z'));
+        day.append(el('h3','',label[0].toUpperCase()+label.slice(1)));pane.append(day);days.set(item.day,day);
+        if(pane===menu){
+          const columns=el('div','meal-columns');columns.setAttribute('aria-hidden','true');
+          for(const label of ['Jídlo','Nabízet','Kč / porce','Uzávěrka'])columns.append(el('span','',label));
+          day.append(columns);
+        }
+      }
+      days.get(item.day).append(render(item));
     }
-    const heading=document.createElement('h3');heading.textContent='Porce pro kuchyň';content.append(heading);
-    if(!rows.length)content.append('Žádné objednané porce.');
-    for(const row of rows){
-      const p=document.createElement('p');p.append(row.day+' · '+mealLabels[row.kind]+' × '+row.quantity+' ');
-      for(const id of row.reservations.split(',')){const link=document.createElement('a');link.textContent=id;link.href='admin.html?section=reservations&event='+encodeURIComponent(eventId)+'&reservation='+encodeURIComponent(id);p.append(link,' ')}
-      content.append(p);
+  }
+  function editor(slot){
+    const form=el('form'),name=el('strong','meal-kind',mealLabels[slot.kind]);
+    form.setAttribute('aria-label',slot.day+' · '+name.textContent);form.append(name);
+    function field(text,type,cls){
+      const label=el('label',cls),input=el('input');input.type=type;
+      label.append(el('span','',text),input);form.append(label);return input;
     }
-  }catch(error){status.textContent=error.message}
+    const active=field('Nabízet','checkbox','meal-offer'),price=field('Kč / porce','number','meal-price'),cutoff=field('Uzávěrka','datetime-local','meal-deadline');
+    active.checked=!!slot.available;price.min=0;price.max=10000;price.required=true;price.value=slot.price_czk;
+    if(slot.closes_at){
+      const d=new Date(slot.closes_at);
+      cutoff.value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    }
+    let initialCutoff=cutoff.value;
+    const save=el('button','meal-save','Uložit'),note=el('span','meal-note');
+    save.type='submit';note.setAttribute('role','status');form.append(save,note);
+    function sync(){
+      const changed=active.checked!==!!slot.available||price.valueAsNumber!==slot.price_czk||cutoff.value!==initialCutoff;
+      if(changed)dirty.add(form);else dirty.delete(form);
+      form.dataset.available=String(active.checked);
+      save.disabled=!changed||saving.has(form);
+      updateStatus();
+    }
+    form.oninput=()=>{note.textContent='';sync()};form.onchange=form.oninput;form.dataset.available=String(active.checked);save.disabled=true;
+    form.onsubmit=async e=>{
+      e.preventDefault();if(!dirty.has(form)||saving.has(form))return;
+      // Preserve the original precision and offset when only price or availability changes.
+      const closesAt=cutoff.value===initialCutoff?slot.closes_at:cutoff.value?new Date(cutoff.value).toISOString():null;
+      const body={day:slot.day,kind:slot.kind,price:price.valueAsNumber,available:active.checked,closesAt,previous:{...slot}};
+      saving.add(form);note.textContent='';save.textContent='Ukládám…';
+      for(const input of [active,price,cutoff])input.disabled=true;
+      sync();
+      try{
+        await api(path+'/menu',{method:'PUT',body});
+        Object.assign(slot,{price_czk:body.price,available:Number(body.available),closes_at:body.closesAt});
+        initialCutoff=cutoff.value;note.dataset.error='false';note.textContent='Uloženo';
+      }catch(error){note.dataset.error='true';note.textContent=error.message||'Uložení se nezdařilo.'}
+      finally{
+        saving.delete(form);save.textContent='Uložit';
+        for(const input of [active,price,cutoff])input.disabled=false;
+        sync();
+      }
+    };
+    return form;
+  }
+  function portions(row){
+    const item=el('div','meal-portions'),links=el('details');
+    links.append(el('summary','','Rezervace'));
+    for(const id of row.reservations.split(',')){
+      const link=el('a','',id);
+      link.href='admin.html?section=reservations&event='+encodeURIComponent(eventId)+'&reservation='+encodeURIComponent(id);
+      links.append(link);
+    }
+    item.append(el('strong','',mealLabels[row.kind]),el('b','',row.quantity+'×'),links);return item;
+  }
+  async function load(pane,endpoint,render){
+    try{
+      const data=await api(path+endpoint);
+      if(!dialog.open)return;
+      pane.replaceChildren();render(data);
+    }catch(error){
+      if(!dialog.open)return;
+      const retry=button('Načíst znovu');
+      retry.onclick=()=>{pane.textContent='Načítám…';void load(pane,endpoint,render)};
+      pane.replaceChildren(el('p','',error.message||'Načtení se nezdařilo.'),retry);
+    }
+  }
+  await Promise.all([
+    load(menu,'/menu',({menu:items})=>{
+      if(!items.length){menu.textContent='Pro tento ročník není připravená nabídka.';return}
+      menu.append(el('p','meal-hint','Uzávěrky jsou v místním čase zařízení. Každé jídlo se ukládá zvlášť.'));
+      groups(menu,items,editor);updateStatus();
+    }),
+    load(kitchen,'/kitchen',({rows})=>{
+      if(!rows.length){kitchen.textContent='Žádné objednané porce.';return}
+      kitchen.append(el('p','meal-hint','Celkem porcí ze schválených rezervací · '+rows.reduce((n,r)=>n+Number(r.quantity),0)));
+      groups(kitchen,rows,portions);
+    })
+  ]);
 }

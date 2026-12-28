@@ -1,5 +1,5 @@
 import {allocationLabel} from '../../accommodation-allocation.js?v=20261211-allocation1';
-import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261203-services1';
+import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261228-agenda1';
 import { canonicalMemberLink } from '../member-detail.js?v=20261222-admin1';
 import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20260930-arrivals2';
 import {listChanged,renderListPagination} from '../lists.js?v=20261222-admin1';

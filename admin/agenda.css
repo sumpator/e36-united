@@ -1,0 +1,223 @@
+/* Standard Command Center only. LIVE has its own controls and theme. */
+.admin-page:not(.admin-live-mode-active) :is(.admin-section-head,.admin-member-list-head,.gate-heading) :is(h1,h2),
+.admin-page [data-admin-panel=merch]>div>h2 {
+  margin:4px 0 0;font-size:clamp(26px,3vw,34px);line-height:1.15;letter-spacing:-.04em
+}
+.admin-page:not(.admin-live-mode-active) :is(.admin-section-head,.gate-heading){margin:0 0 16px}
+.admin-page .admin-workspace .admin-view-panel>.admin-section-head h2:focus:not(:focus-visible){outline:none}
+.admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav:not(:empty),[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-switch,[data-admin-panel=arrivals] .gate-actions) {
+  display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;padding:0;margin:0 0 18px;max-width:none;
+  background:transparent;border:0;border-bottom:1px solid var(--appearance-border);border-radius:0
+}
+.admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav,[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-switch,[data-admin-panel=arrivals] .gate-actions)>button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 1 auto;width:auto;min-width:0;min-height:45px;
+  padding:11px 17px;margin:0 0 -1px;line-height:1.35;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;
+  color:var(--appearance-muted);background:transparent;box-shadow:none;border:0;border-bottom:3px solid transparent;
+  border-radius:8px 8px 0 0;cursor:pointer
+}
+.admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav,[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-switch,[data-admin-panel=arrivals] .gate-actions)>button:is([aria-current=page],[aria-pressed=true]) {
+  color:var(--appearance-action);border-color:currentColor;background:var(--appearance-surface)
+}
+.admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-actions>button.gate-primary {
+  background:var(--appearance-action);border-color:transparent;color:var(--appearance-on-action)
+}
+.admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-actions>.gate-primary:hover {
+  background:color-mix(in srgb,var(--appearance-action) 85%,var(--appearance-ink))
+}
+.admin-page [data-admin-panel=arrivals] .gate-actions svg{pointer-events:none;flex:none}
+.admin-page [data-admin-panel=arrivals] .gate-heading small{
+  color:var(--appearance-action);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:750
+}
+.admin-page [data-admin-panel=arrivals] .gate-counts strong{font-variant-numeric:tabular-nums;font-size:22px}
+.admin-page [data-admin-panel=arrivals] .gate-counts span:first-child strong{color:var(--appearance-action)}
+.admin-page [data-admin-panel=arrivals] .gate-counts span:nth-child(2) strong{color:var(--appearance-success)}
+.admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] details.gate-more{
+  max-width:none;background:var(--appearance-surface);border-radius:12px;padding:10px 16px
+}
+.admin-page [data-admin-panel=arrivals] details.gate-more>summary{font-size:14px;font-weight:700;cursor:pointer}
+.admin-page [data-admin-panel=accommodation] [data-event-meal-settings]{
+  background:var(--appearance-selected);border:1px solid var(--appearance-border);color:var(--appearance-action);
+  border-radius:10px;display:inline-flex;align-items:center;gap:9px;margin:0 0 15px;padding:10px 15px;min-height:44px
+}
+.admin-page [data-event-meal-settings]::before{
+  content:"";width:18px;height:18px;background:currentColor;
+  mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 1-4 5-4 10h4M19 3v18'/%3E%3C/svg%3E")
+}
+.admin-page [data-admin-panel=accommodation] .admin-accommodation-grid{align-items:start}
+.admin-page [data-admin-panel=accommodation] .admin-accommodation-card details>summary{border-radius:8px;cursor:pointer}
+.admin-page:not(.admin-live-mode-active) :is([data-admin-secondary],.admin-view-panel,.meal-settings) :is(button,summary,input,select,a):focus-visible {
+  outline:3px solid var(--appearance-action);outline-offset:2px
+}
+@media (hover:hover) {
+  .admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav,[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-switch,[data-admin-panel=arrivals] .gate-actions)>button:where(:not(.gate-primary):not([aria-current=page]):not([aria-pressed=true])):hover{
+    color:var(--appearance-action);background:var(--appearance-selected)
+  }
+  .admin-page:not(.admin-live-mode-active) :is(.admin-accommodation-card,.u-box,.u-extra,.finance-card,.gate-more,.admin-mobile-filters)>summary:hover{color:var(--appearance-action)}
+  .admin-page:not(.admin-live-mode-active) .admin-workspace :is([data-event-meal-settings],.admin-view-switch button,.admin-member-view-switch button,.admin-reservation-tab,.gate-rows article,.gate-rows button,.gate-heading button,.u-stages button,.admin-preliminary-card,.admin-member-link):hover:not(:disabled) {
+    border-color:var(--appearance-action);box-shadow:0 3px 12px color-mix(in srgb,var(--appearance-action) 10%,transparent)
+  }
+  .admin-page .admin-view-panel .admin-data-table tr[data-reservation-open]:hover td{background:var(--appearance-selected)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .admin-page:not(.admin-live-mode-active) :is([data-admin-secondary],.meal-settings,.admin-view-panel:not(.admin-mailing)) :is(button,summary,.gate-rows article,tr[data-reservation-open] td){
+    transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s
+  }
+}
+
+/* Collection and the organizer's separate commitment stay in distinct cards. */
+.admin-page [data-admin-panel=payments] .booking-collapse-body{
+  grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;padding:0;min-width:0;font-variant-numeric:tabular-nums
+}
+.admin-page .finance-card,.admin-page [data-admin-panel=payments] .admin-payment-counts{
+  background:var(--appearance-surface);border:1px solid var(--appearance-border);border-radius:14px;
+  padding:18px 20px;min-width:0;color:var(--appearance-ink);font-size:14px;line-height:1.45
+}
+.admin-page .finance-card :is(header,.finance-line){
+  display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap
+}
+.admin-page .finance-card h3{margin:0;font-size:18px;letter-spacing:-.02em;color:inherit}
+.admin-page .finance-card :is(p,header span,summary,small){margin:3px 0;font-size:13px;color:var(--appearance-muted)}
+.admin-page .finance-card summary{color:var(--appearance-action);cursor:pointer;font-weight:650;margin-top:8px}
+.admin-page .finance-card [data-coverage-label]{
+  font-weight:750;padding:4px 11px;background:var(--appearance-selected);color:var(--appearance-action);border-radius:20px;margin:0
+}
+.admin-page .finance-card progress{
+  appearance:none;border:none;display:block;margin:16px 0 12px;width:100%;height:10px;overflow:hidden;
+  border-radius:10px;color:var(--appearance-action);background:var(--appearance-subtle)
+}
+.finance-card progress::-webkit-progress-bar{background:var(--appearance-subtle)}
+.finance-card progress::-webkit-progress-value{background:var(--appearance-action);border-radius:10px}
+.finance-card progress::-moz-progress-bar{background:var(--appearance-action);border-radius:10px}
+.admin-page .finance-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;color:var(--appearance-muted);font-size:13px}
+.admin-page .finance-stats b,.admin-page .finance-card>strong{display:block;color:var(--appearance-ink);font-size:clamp(18px,1.55vw,24px);letter-spacing:-.03em}
+.admin-page .finance-stats [data-payment-total-applied]{color:var(--appearance-action)}
+.admin-page .finance-stats [data-payment-total-remaining]{color:var(--appearance-warning)}
+.admin-page .finance-card>strong{margin:7px 0 10px}
+.admin-page .finance-line{border-top:1px solid var(--appearance-divider);padding:9px 0}
+.admin-page .finance-line>b{margin-left:auto}
+.admin-page [data-admin-panel=payments] .admin-payment-counts{
+  grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:12px 0;gap:0;margin:0
+}
+.admin-page [data-admin-panel=payments] .admin-payment-counts span{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:0;padding:2px 16px;
+  color:var(--appearance-muted);background:none;border:0;border-radius:0;font-size:13px;font-weight:550
+}
+.admin-page [data-admin-panel=payments] .admin-payment-counts span+span{border-left:1px solid var(--appearance-divider)}
+.admin-page [data-admin-panel=payments] .admin-payment-counts b{font-size:18px;color:var(--appearance-ink)}
+.admin-page [data-admin-panel=payments] b[data-payment-count-overdue]{color:var(--appearance-danger)}
+.admin-page [data-admin-panel=payments] b[data-payment-count-paid]{color:var(--appearance-success)}
+.admin-page [data-admin-panel=payments] [data-fio]{padding:4px 18px;margin:14px 0}
+.admin-page [data-admin-panel=payments] .admin-payment-workspace{margin-top:14px;gap:12px;min-width:0}
+.admin-page [data-admin-panel=payments] .admin-payment-workspace :is(.admin-agenda-toolbar,[data-payment-tabs]){margin:0}
+.admin-page [data-admin-panel=payments] .admin-table-scroll{border-radius:12px}
+.admin-page [data-admin-panel=payments] .booking-collapse-body>.admin-payment-overview{display:contents}
+.admin-page [data-admin-panel=payments] [data-admin-payment-test]{grid-column:1/-1;margin:0;border-radius:10px}
+@media(min-width:1051px){
+  .admin-page [data-admin-panel=payments] .admin-payment-workspace{display:flex;flex-flow:row wrap;align-items:end}
+  .admin-page [data-admin-panel=payments] .admin-agenda-toolbar{flex:1 1 232px;max-width:380px}
+  .admin-page [data-admin-panel=payments] .admin-search{min-width:0;width:100%}
+  .admin-page [data-admin-panel=payments] [data-payment-tabs]{flex:1 1 auto;gap:6px;max-width:100%}
+  .admin-page [data-admin-panel=payments] [data-payment-filter]{padding:7px 10px;min-height:44px;font-size:13px;border-radius:9px}
+  .admin-page [data-admin-panel=payments] :is(.admin-payment-list,[data-list-pagination]){flex:1 0 100%;max-width:100%}
+}
+.admin-page [data-admin-panel=payments] .admin-payment-table{font-variant-numeric:tabular-nums}
+.admin-page [data-admin-panel=payments] .admin-payment-table :is(td,th):is(:nth-child(3),:nth-child(4),:nth-child(5)){text-align:right}
+
+/* The scrollable area is always between the fixed controls, including on short screens. */
+.admin-page dialog.meal-settings{
+  margin:max(4dvh,50dvh - 450px) auto auto;width:min(820px,96vw);max-width:96vw;max-height:min(900px,92dvh);padding:0;
+  background:var(--appearance-surface);border:1px solid var(--appearance-border);border-radius:18px;
+  color:var(--appearance-ink);box-shadow:0 20px 70px #05111f40;overflow:hidden;font-size:14px
+}
+.admin-page dialog.meal-settings[open]{display:flex;flex-direction:column}
+.admin-page .meal-settings :is(header,footer){display:flex;gap:12px;align-items:center;justify-content:space-between;padding:15px 20px;flex:none}
+.admin-page .meal-settings h2{font-size:clamp(19px,4vw,25px);margin:0;letter-spacing:-.04em}
+.admin-page .meal-settings .meal-dismiss{font-size:26px;font-weight:450;border-radius:50%;padding:0}
+.admin-page:not(.admin-live-mode-active) dialog.meal-settings .meal-switch{padding:0 18px;margin:0;flex:none}
+.admin-page .meal-settings .meal-pane{overflow:auto;overscroll-behavior:contain;background:var(--appearance-raised);padding:14px 20px;min-height:0}
+.admin-page .meal-settings .meal-hint{margin:0;color:var(--appearance-muted);font-size:13px;line-height:1.55}
+.admin-page .meal-settings .meal-day{background:var(--appearance-surface);border:1px solid var(--appearance-border);border-radius:12px;margin:12px 0 0}
+.admin-page .meal-settings h3{margin:0;padding:10px 14px;font-size:15px;background:var(--appearance-selected);color:var(--appearance-action);border-radius:11px 11px 0 0}
+.admin-page dialog.meal-settings :where(form,.meal-columns){
+  display:grid;grid-template-columns:minmax(90px,1fr) 78px 104px minmax(218px,1.65fr) 100px;
+  gap:6px 12px;align-items:center;margin:0;padding:10px 14px;border:0
+}
+.admin-page dialog.meal-settings .meal-columns{
+  display:none;color:var(--appearance-muted);font-size:12px;font-weight:650;padding-bottom:0
+}
+@media(min-width:761px){
+  .admin-page dialog.meal-settings .meal-columns{display:grid}
+  .admin-page .meal-settings .meal-columns span:nth-child(2){text-align:center}
+  .admin-page dialog.meal-settings form{padding-block:7px}
+  .admin-page dialog.meal-settings label>span{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+}
+.admin-page .meal-settings :is(form+form,.meal-portions+.meal-portions){border-top:1px solid var(--appearance-divider)}
+.admin-page .meal-settings .meal-kind{font-size:15px;display:flex;gap:8px;align-items:center}
+.admin-page .meal-settings form[data-available=false] .meal-kind{color:var(--appearance-muted)}
+.admin-page .meal-settings label{margin:0;font:inherit;min-width:0;cursor:pointer}
+.admin-page .meal-settings label span{font-size:12px;font-weight:600;line-height:1.3;color:var(--appearance-muted)}
+.admin-page .meal-settings .meal-offer{justify-items:center}
+.admin-page .meal-settings .meal-offer input{
+  appearance:none;display:block;margin:7px 0;min-height:0;width:42px;height:24px;
+  padding:3px;background:var(--appearance-muted);border-radius:22px;border:0;cursor:pointer
+}
+.admin-page .meal-settings .meal-offer input::before{content:'';display:block;width:18px;height:18px;border-radius:100%;background:var(--appearance-surface)}
+.admin-page .meal-settings .meal-offer input:checked{background:var(--appearance-success)}
+.admin-page .meal-settings .meal-offer input:checked::before{transform:translateX(18px)}
+@media(forced-colors:active){
+  .admin-page .meal-settings .meal-offer input{appearance:auto}
+  .admin-page .meal-settings .meal-offer input::before{display:none}
+}
+.admin-page dialog.meal-settings input:not([type=checkbox]){
+  min-width:0;width:100%;border:1px solid var(--appearance-border);background:var(--appearance-raised);color:var(--appearance-ink);
+  padding:7px 9px;font:inherit;font-variant-numeric:tabular-nums;min-height:40px
+}
+.admin-page .meal-settings .meal-save{align-self:end;min-height:40px;background:var(--appearance-action);color:var(--appearance-on-action);border-color:transparent}
+.admin-page .meal-settings .meal-save:disabled{background:var(--appearance-subtle);color:var(--appearance-muted);cursor:default}
+.admin-page .meal-settings button:not(:disabled):hover{border-color:var(--appearance-action);box-shadow:0 0 0 2px var(--appearance-selected)}
+.admin-page .meal-settings .meal-note{grid-column:1/-1;color:var(--appearance-success);font-size:13px;font-weight:650}
+.admin-page .meal-settings .meal-note:empty{display:none}
+.admin-page .meal-settings .meal-note[data-error=true]{color:var(--appearance-danger);background:var(--appearance-danger-wash);padding:8px;border-radius:6px}
+.admin-page .meal-settings footer{border-top:1px solid var(--appearance-border);padding-block:10px;font-size:13px;color:var(--appearance-muted)}
+.admin-page .meal-portions{display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 16px}
+.admin-page .meal-portions b{color:var(--appearance-action);font-size:19px}
+.admin-page .meal-portions details{grid-column:1/-1;min-width:0;color:var(--appearance-muted);font-size:13px}
+.admin-page .meal-portions summary{cursor:pointer;padding:6px 0}
+.admin-page .meal-portions a{display:block;color:var(--appearance-action);padding:7px 0;overflow-wrap:anywhere}
+
+@media(max-width:1100px){
+  .admin-page [data-admin-panel=payments] .booking-collapse-body{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  .admin-page .meal-settings :is(header,footer){padding:8px 12px}
+  .admin-page [data-admin-panel=reservations] .u-stages{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  .admin-page [data-admin-panel=reservations] .u-stages button{padding:9px 7px;overflow-wrap:normal;font-size:13px}
+  .admin-page [data-admin-panel=reservations] .u-stages button:last-child:nth-child(odd){grid-column:1/-1}
+  .admin-page .meal-settings .meal-pane{padding:10px}
+  .admin-page dialog.meal-settings form{grid-template-columns:1fr 1fr;gap:8px 12px;padding:12px}
+  .admin-page .meal-settings .meal-day .meal-offer{justify-self:end;display:flex;align-items:center;justify-content:end;gap:8px}
+  .admin-page .meal-settings .meal-price{grid-row:2;grid-column:1}
+  .admin-page .meal-settings .meal-deadline{grid-row:3;grid-column:1/-1}
+  .admin-page .meal-settings .meal-save{grid-row:2;grid-column:2;width:100%;min-height:44px}
+  .admin-page dialog.meal-settings input:not([type=checkbox]){font-size:16px;min-height:44px}
+  .admin-page [data-admin-panel=payments] .admin-payment-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 0}
+  .admin-page [data-admin-panel=payments] .admin-payment-counts span:nth-child(odd){border:0}
+  .admin-page [data-admin-panel=payments] .admin-payment-counts span:last-child{grid-column:1/-1;border-top:1px solid var(--appearance-divider);padding-top:8px}
+  .admin-page .finance-card{padding:14px}
+  .admin-page .finance-stats{grid-template-columns:1fr;gap:6px}
+  .admin-page .finance-stats>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav:not(:empty),[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-settings .meal-switch,[data-admin-panel=arrivals] .gate-actions){gap:2px;padding:0}
+  .admin-page:not(.admin-live-mode-active) :is(.admin-secondary-nav,[data-admin-panel=payments]>.portal-tabs,[data-admin-panel=merch] .merch-actions.portal-tabs,.meal-settings .meal-switch,[data-admin-panel=arrivals] .gate-actions)>button{
+    padding:9px 5px;font-size:13px;white-space:normal;flex:1 1 0;overflow-wrap:normal;min-width:min-content
+  }
+  .admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-actions>button{flex-direction:column;gap:5px;font-size:12px}
+  .admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-counts>span:nth-child(odd){border:0}
+  .admin-page:not(.admin-live-mode-active) [data-admin-panel=arrivals] .gate-counts>span:last-child{grid-column:1/-1}
+}
+@media(max-height:500px){
+  .admin-page dialog.meal-settings{margin-top:1dvh;max-height:98dvh}
+  .admin-page .meal-settings :is(header,footer){padding-block:2px}
+}

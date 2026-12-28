@@ -1,4 +1,4 @@
-import {openMenuSettings} from './reservation-services.js?v=20261203-services1';
+import {openMenuSettings} from './reservation-services.js?v=20261228-agenda1';
 import {initializeFio,clearFio} from './admin/modules/fio.js?v=20261222-admin1';
 import {initializeDashboard,renderDashboard,receiveDashboardPreferences,dashboardWantsPlanner,dashboardWantsMailing,clearDashboard} from './admin/dashboard.js?v=20261222-admin1';
 import {initializeCommandShell} from './admin/command-shell.js?v=20261222-admin1';
@@ -16,18 +16,18 @@ import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, s
 import { apiRequest } from './admin/api.js?v=20260930-arrivals2';
 import { adminState, resetAdminDomainState, resetAdminFiltersForEvent, resetAdminFiltersForLogin } from './admin/state.js?v=20260930-arrivals2';
 import { initializeAdminShell, setAdminSectionCollapsed, setAdminView, setDenied, setLoading, setView } from './admin/shell.js?v=20261222-admin1';
-import { $, toast } from './admin/ui.js?v=20260924-merch2';
+import { $, toast, formatMoney } from './admin/ui.js?v=20260924-merch2';
 import { renderEventSelector, renderEventSettings, renderOverview, saveEventSettings } from './admin/modules/dashboard-events.js?v=20261222-admin1';
-import { moveAccommodationGalleryPhoto, previewAccommodationGalleryPhoto, previewAccommodationPhoto, removeAccommodationGalleryPhoto, resetAccommodationMedia, removeAccommodationPhoto, renderAccommodation, saveAccommodation, uploadAccommodationGalleryPhoto, uploadAccommodationPhoto } from './admin/modules/accommodation.js?v=20261222-admin1';
-import { clearReservationDetailFilters, closeReservationDrawer, openReservationDrawer, renderReservations, renderReservationDetail, reviewReservationRequest, saveReservationNotes, setPaymentFilter, setPaymentSearch, setReservationFilter, setReservationSearch, setReservationViewMode, toggleReservationDetailFilter, toggleReservationFilters, updateReservation, updateReservationPayment } from './admin/modules/reservations-payments.js?v=20261222-admin1';
+import { moveAccommodationGalleryPhoto, previewAccommodationGalleryPhoto, previewAccommodationPhoto, removeAccommodationGalleryPhoto, resetAccommodationMedia, removeAccommodationPhoto, renderAccommodation, saveAccommodation, uploadAccommodationGalleryPhoto, uploadAccommodationPhoto } from './admin/modules/accommodation.js?v=20261228-agenda1';
+import { clearReservationDetailFilters, closeReservationDrawer, openReservationDrawer, renderReservations, renderReservationDetail, reviewReservationRequest, saveReservationNotes, setPaymentFilter, setPaymentSearch, setReservationFilter, setReservationSearch, setReservationViewMode, toggleReservationDetailFilter, toggleReservationFilters, updateReservation, updateReservationPayment } from './admin/modules/reservations-payments.js?v=20261228-agenda1';
 import { changeHistoryPage, clearHistoryFilters, closeGalleryLightbox, closeHistoryEvidence, historyRequestPath, hydrateOpenHistoryCard, openGalleryLightbox, openHistoryEvidence, releaseGalleryMedia, releaseHistoryEvidence, renderGallery, renderHistoryClaims, reviewHistoryClaim, setGalleryFilter, setGalleryMode, setHistoryClaimType, setHistoryFilter, setHistorySearch, setHistoryYear, updateGallery } from './admin/modules/moderation.js?v=20261222-admin1';
 import { initializeMailingCenter, resetMailingCenter, refreshMailingCenter } from './admin/modules/mailing/center.js?v=20261225-review1';
 import { renderAdminFunnel } from './admin/modules/funnel.js?v=20260930-arrivals2';
 import {releaseHistoryCardMedia} from './admin/modules/moderation.js?v=20261222-admin1';
 import { refreshHistoryAttention } from './admin/modules/dashboard-events.js?v=20261222-admin1';
 import {initializePreliminary,clearPreliminary,preliminaryContext,preliminaryTasks} from './admin/modules/preliminary.js?v=20260930-arrivals2';
-import {initializeAdminLive} from './admin/modules/live.js?v=20261222-admin1';
-import { initializeArrivals } from './admin/modules/arrivals.js?v=20261222-admin1';
+import {initializeAdminLive} from './admin/modules/live.js?v=20261228-agenda1';
+import { initializeArrivals } from './admin/modules/arrivals.js?v=20261228-agenda1';
 import {initializeMerch} from './admin/modules/merch.js?v=20261102-admin1';
 
 const app=initializeApp(firebaseConfig);
@@ -40,12 +40,30 @@ function scopedPath(path){return `${path}?eventId=${encodeURIComponent(adminStat
 
 const resourceCache=new Map(),resourceData=new Map(),resourceFreshness=new Map();
 let startupGeneration=0,displayEvent=null,eventsReady=false;
+// Only money applied to active registrations covers the corresponding amount due.
+function renderPaymentCoverage(payments){
+  const meter=$('[data-coverage]'),label=$('[data-coverage-label]'),total=$('[data-payment-total-applied]');
+  const due=payments?.amountDueCzk,applied=payments?.appliedToActiveCzk;
+  const valid=Number.isFinite(due)&&Number.isFinite(applied)&&applied>=0&&applied<=due;
+  meter.hidden=!valid||!due;
+  meter.value=meter.hidden?0:100*applied/due;
+  total.textContent=valid?formatMoney(applied):'—';
+  if(!valid||!due){label.textContent=valid?'Bez předpisu':'—';return}
+  const share=applied/due;
+  // Rounding must not present a balance still due as fully paid.
+  const text=share>0&&share<0.001?'< 0,1 %':share<1&&share>0.999?'> 99,9 %':
+    new Intl.NumberFormat('cs-CZ',{style:'percent',maximumFractionDigits:1}).format(share);
+  label.textContent=text+' pokryto';
+}
 function beginEventContext(eventId){
   if(displayEvent===eventId)return;displayEvent=eventId;resourceCache.clear();
   clearPreliminary();
   $('[data-server-plans]').replaceChildren();$('[data-server-plans]').hidden=true;adminState.planPage=1;
   adminState.summary=null;adminState.dashboardAnalytics=null;adminState.reservationItems=[];adminState.reservationDetail=null;adminState.reservationCounts=null;adminState.reservationPagination=null;adminState.accommodationItems=[];
   for(const name of ['summary','dashboard-analytics','reservations','reservation-detail','accommodation','events'])delete adminState.resourceStates[name];
+  renderPaymentCoverage(null);
+  $('[data-payment-extra]').textContent='';
+  $('[data-event-meal-settings]')?.setAttribute('hidden','');
   $('[data-other-stays]').hidden=true;
   $('[data-server-plans]').hidden=true;$('[data-server-plans]').replaceChildren();
   for(const selector of ['[data-reservation-list]','[data-payment-list]','[data-accommodation-list]']){const node=$(selector);if(node)node.textContent='Data tohoto eventu zatím nejsou načtena.';}
@@ -79,6 +97,7 @@ async function refreshResources({context,signal,isCurrent,reason}){
   const tasks=[['summary',`/api/admin/summary${context.eventId?'?eventId='+encodeURIComponent(context.eventId):''}`,payload=>{
     if(payload.event){adminState.events=adminState.events.map(event=>event.id===payload.event.id?{...event,...payload.event}:event)}
     renderOverview(payload);
+    renderPaymentCoverage(payload.overview?.payments);
   }]];
   if(!adminState.memberId&&['reservations','payments'].includes(context.view))tasks.push(['reservations',reservationRequestPath(),renderReservations,ADMIN_REFRESH.heavyListMs]);
   if(!adminState.memberId&&context.view==='accommodation')tasks.push(['accommodation',scopedPath('/api/admin/accommodation'),renderAccommodation]);
@@ -167,6 +186,7 @@ async function loadAdminData(){
   finally{if(generation===startupGeneration)setLoading(false)}
 }
 function clearPrivateState(){
+  document.querySelector('dialog.meal-settings[open]')?.close();
   adminMerch?.clear();
   adminLive?.reset();
   clearPreliminary();

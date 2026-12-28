@@ -1,5 +1,5 @@
 import {allocateGuests} from '../../accommodation-allocation.js?v=20261211-allocation1';
-import {openMenuSettings} from '../../reservation-services.js?v=20261203-services1';
+import {openMenuSettings} from '../../reservation-services.js?v=20261228-agenda1';
 import { adminCommand, editorProtected, adminEditorDirty } from '../editors.js?v=20260930-arrivals2';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
 import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
@@ -93,7 +93,7 @@ export function renderAccommodation(payload){
   let menuButton=document.querySelector('[data-event-meal-settings]');
   if(!menuButton && listRoot){
     menuButton=document.createElement('button');menuButton.type='button';menuButton.dataset.eventMealSettings='';
-    menuButton.textContent='Stravování a součet pro kuchyň →';menuButton.className='admin-button';listRoot.after(menuButton);
+    menuButton.textContent='Stravování a součet pro kuchyň';menuButton.className='admin-button';listRoot.before(menuButton);
     menuButton.onclick=()=>openMenuSettings(apiRequest,adminState.selectedEventId);
   }
   if(menuButton)menuButton.hidden=adminState.selectedEventId!=='united-2027';

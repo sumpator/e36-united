@@ -175,21 +175,33 @@
           </section>
 
           <section class="booking-block admin-view-panel" data-admin-panel="payments" hidden>
-            <div class="admin-section-head booking-heading"><div><span class="admin-kicker">SRAZ</span><h2>Platby a závazky.</h2><p>Celková cena, skutečně uhrazená částka a aktuální doplatek nebo přeplatek každé registrace.</p></div><span class="admin-count" data-payment-count>0 plateb</span></div>
+            <div class="admin-section-head booking-heading"><div><span class="admin-kicker">SRAZ</span><h2>Platby a závazky.</h2><p>Přehled úhrad, nedoplatků a přeplatků za vybraný ročník.</p></div><span class="admin-count" data-payment-count>0 plateb</span></div>
             <div class="booking-collapse-body" id="admin-booking-content">
-              <div class="booking-primary"><small>Závazek United</small><strong data-booking-commitment>0 Kč</strong><span>Splatnost <b data-booking-due>—</b></span></div>
-              <div class="booking-grid">
-                <div><small>Kapacita</small><b data-booking-capacity>—</b></div>
-                <div><small>Rezervovaná místa</small><b data-booking-reserved>0</b></div>
-                <div><small>Vybrané peníze</small><b data-booking-collected>0 Kč</b></div>
-                <div><small>Booking paid</small><b data-booking-paid>0 Kč</b></div>
-              </div>
-              <div class="booking-gap"><span>Závazek mínus zaznamenané úhrady (orientačně)</span><strong data-booking-gap>0 Kč</strong></div>
               <div class="admin-payment-overview">
                 <div class="payment-test-warning" data-admin-payment-test hidden>TESTOVACÍ PLATBA – NEPLAŤTE</div>
-                <div class="admin-payment-totals"><span><small>PŘEDEPSÁNO · ČEKAJÍCÍ A SCHVÁLENÉ</small><b data-payment-total-due>0 Kč</b></span><span><small>ZAZNAMENANÉ ÚHRADY · VŠECHNY STAVY</small><b data-payment-total-paid>0 Kč</b></span><span><small>NEDOPLATKY · ČEKAJÍCÍ A SCHVÁLENÉ</small><b data-payment-total-remaining>0 Kč</b></span></div>
-                <p>Ručně zaznamenané částky nejsou bankovní párování. Přeplatky se neodečítají od cizích nedoplatků. <span data-payment-extra></span></p><div class="admin-payment-counts" aria-label="Platební stavy všech registrací vybraného eventu"><span>Nezaplaceno <b data-payment-count-unpaid>0</b></span><span>Částečně <b data-payment-count-underpaid>0</b></span><span>Zaplaceno <b data-payment-count-paid>0</b></span><span>Přeplatek <b data-payment-count-overpaid>0</b></span><span>Po splatnosti <b data-payment-count-overdue>0</b></span></div>
+                <section class="finance-card finance-collection">
+                  <header><h3>Úhrady registrací</h3><span data-coverage-label>—</span></header>
+                  <p>Čekající a schválené registrace</p>
+                  <progress data-coverage max="100" value="0" aria-label="Podíl pokrytých předpisů" hidden></progress>
+                  <div class="finance-stats">
+                    <div>Předepsáno<b data-payment-total-due>—</b></div>
+                    <div>Započteno<b data-payment-total-applied>—</b></div>
+                    <div>Zbývá uhradit<b data-payment-total-remaining>—</b></div>
+                  </div>
+                  <div class="finance-line"><span>Zaznamenané úhrady · všechny stavy</span><b data-payment-total-paid>—</b></div>
+                  <p data-payment-extra></p>
+                  <details><summary>Jak se částky počítají</summary><p>Úhradu započítáváme jen do výše předpisu dané registrace. Přeplatek jedné posádky nesnižuje dluh jiné. Ručně zadaná úhrada nepotvrzuje spárování s bankou.</p></details>
+                </section>
               </div>
+              <section class="finance-card finance-stay">
+                <header><h3>Závazek United</h3><span>Splatnost <b data-booking-due>—</b></span></header>
+                <strong data-booking-commitment>—</strong>
+                <div class="finance-line"><span>Uhrazeno za ubytování</span><b data-booking-paid>—</b></div>
+                <div class="finance-line"><span>Vybráno od účastníků</span><b data-booking-collected>—</b></div>
+                <div class="finance-line"><span>Závazek po odečtení vybraných úhrad <small>(orientačně)</small></span><b data-booking-gap>—</b></div>
+                <p>Rezervované jednotky <b data-booking-reserved>—</b> · Kapacita <b data-booking-capacity>—</b></p>
+              </section>
+              <div class="admin-payment-counts" aria-label="Platební stavy všech registrací vybraného eventu"><span>Nezaplaceno <b data-payment-count-unpaid>0</b></span><span>Částečně <b data-payment-count-underpaid>0</b></span><span>Zaplaceno <b data-payment-count-paid>0</b></span><span>Přeplatek <b data-payment-count-overpaid>0</b></span><span>Po splatnosti <b data-payment-count-overdue>0</b></span></div>
             </div>
             <details class="u-box" data-fio>
                 <summary>Fio · Párování plateb</summary>
@@ -432,6 +444,7 @@
     </aside>
   </div>
   <div aria-live="polite" class="admin-toast" data-toast role="status"></div>
-  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1"><script src="admin.js?v=20261225-review1" type="module"></script>
+  <link rel="stylesheet" href="admin/arrivals.css?v=20260930-picker1">
+  <link rel="stylesheet" href="admin/agenda.css?v=20261228-agenda1"><script src="admin.js?v=20261228-agenda1" type="module"></script>
 </body>
 </html>
