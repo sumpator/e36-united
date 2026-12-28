@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {captureLiveScreenshot} from './live-screenshot.mjs';
 import {commandFixture} from './command-fixture.mjs';
 import * as live from '../../worker/domains/live.js';
 import {readFileSync} from 'node:fs';
@@ -49,12 +50,7 @@ async function choose(page,qr=false){
 }
 async function start(page){await page.locator('[data-live-start]').click();await expect(page.locator('[data-live-judge-form]')).toBeVisible();await expect(page.locator('[data-live-rating-focus]')).toBeFocused();await expect(page.locator('[data-live-start],[data-live-car-select],[data-live-new-car]')).toHaveCount(0)}
 async function score(page){for(const [i,key] of keys.entries())await page.locator('[data-live-judge-criterion="'+key+'"][data-live-judge-score="'+(6+i)+'"]').click()}
-async function shot(page,name){
- await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
- await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))});
- await page.screenshot({path:'test-results/judge-workflow/'+name+'.png',fullPage:true});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth+1));
-}
+const shot=(page,name)=>captureLiveScreenshot(page,'judge-workflow/'+name,{fullPage:true});
 for(const width of [390,1440])for(const mode of ['light','dark'])test('judge phases and visuals '+width+' '+mode,async({page})=>{
  const c=await fixture(page);await page.setViewportSize({width,height:900});
  try{

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {captureLiveScreenshot} from './live-screenshot.mjs';
 import {prepareE2ePage} from './fixtures.mjs';
 import {memberRuntime} from '../helpers/admin-member-runtime.mjs';
 import {commandFixture} from './command-fixture.mjs';
@@ -55,12 +56,7 @@ async function choose(page,qr=false){
 }
 async function start(page){await page.locator('[data-live-start]').click();await expect(page.locator('[data-live-judge-form]')).toBeVisible();await expect(page.locator('[data-live-rating-focus]')).toBeFocused();await expect(page.locator('[data-live-start],[data-live-car-select],[data-live-new-car]')).toHaveCount(0)}
 async function score(page){for(const [i,key] of keys.entries())await page.locator('[data-live-judge-criterion="'+key+'"][data-live-judge-score="'+(6+i)+'"]').click()}
-async function shot(page,name){
- await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
- await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))});
- await page.screenshot({path:'test-results/live-next/'+name+'.png',fullPage:true});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth+1));
-}
+const shot=(page,name)=>captureLiveScreenshot(page,'live-next/'+name,{fullPage:true});
 
 async function theme(page,mode){await page.evaluate(mode=>{const s=document.querySelector('[data-appearance-select]');s.value=mode;s.dispatchEvent(new Event('change',{bubbles:true}))},mode);await expect(page.locator('html')).toHaveAttribute('data-theme',mode)}
 for(const width of [360,390,1024,1440])test('local Admin next workflow '+width,async({page})=>{

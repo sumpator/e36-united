@@ -1,16 +1,30 @@
 import { test, expect } from '@playwright/test';
 import { prepareE2ePage, prepareAdminE2ePage, expectNoUnexpectedClientErrors, accommodationOptions } from './fixtures.mjs';
 
+// Smooth scrolling can continue across breakpoints. Compare positions in one layout snapshot.
+function categoryBoxes(page){
+  return page.locator('.category-console').evaluate(root=>{
+    function box(selector){
+      const matches=root.querySelectorAll(selector);
+      if(matches.length!==1||!matches[0].getClientRects().length)throw new Error('Expected one rendered '+selector);
+      const {y,height}=matches[0].getBoundingClientRect();
+      return {y,height};
+    }
+    return {photo:box('.category-showcase-media'),rail:box('.category-selector'),copy:box('.category-showcase-copy')};
+  });
+}
+
 test('mobile homepage connects photo, selector and context; desktop/tablet retain stats and rules content',async({page})=>{
   const observations=await prepareE2ePage(page);
   await page.setViewportSize({width:390,height:844});await page.goto('/');
   await expect(page.locator('.stats-strip')).toBeHidden();
   await expect(page.locator('.showshine-winbar--link')).toHaveCount(0);
   await expect(page.locator('#showshine-rules-panel')).toHaveCount(1);
-  const photo=page.locator('.category-showcase-media'),rail=page.locator('.category-selector'),copy=page.locator('.category-showcase-copy');
+  const photo=page.locator('.category-showcase-media'),rail=page.locator('.category-selector');
   await photo.scrollIntoViewIfNeeded();
   await expect(page.locator('.category-rail .scroll-hint')).toHaveText('Posuň →');
-  const p=await photo.boundingBox(),r=await rail.boundingBox(),c=await copy.boundingBox();await expect(page.locator('.showshine-rule-copy')).toBeHidden();
+  const {photo:p,rail:r,copy:c}=await categoryBoxes(page);
+  await expect(page.locator('.showshine-rule-copy')).toBeHidden();
   expect(r.y).toBeGreaterThanOrEqual(p.y+p.height-1);expect(r.y-(p.y+p.height)).toBeLessThan(18);
   expect(c.y).toBeGreaterThan(r.y+r.height);
   await page.locator('[data-category="coupe"]').click();await expect(page.locator('[data-category-showcase-label]')).toContainText('COUPÉ');
@@ -18,7 +32,8 @@ test('mobile homepage connects photo, selector and context; desktop/tablet retai
   await expect(page.locator('.category-rail .scroll-hint')).toHaveText('← Posuň');
   await expect(page.locator('.category-rail')).not.toHaveClass(/scroll-more-after/);
   for(const width of [820,1440]){await page.setViewportSize({width,height:1000});await expect(page.locator('.stats-strip')).toBeVisible();}
-  await expect(page.locator('.showshine-rule-copy')).toBeVisible();const desktopPhoto=await photo.boundingBox(),desktopCopy=await copy.boundingBox(),desktopRail=await rail.boundingBox();
+  await expect(page.locator('.showshine-rule-copy')).toBeVisible();
+  const {photo:desktopPhoto,copy:desktopCopy,rail:desktopRail}=await categoryBoxes(page);
   expect(Math.abs(desktopCopy.y-desktopPhoto.y)).toBeLessThan(3);expect(desktopRail.y).toBeGreaterThan(desktopPhoto.y+desktopPhoto.height);
   expectNoUnexpectedClientErrors(observations);
 });

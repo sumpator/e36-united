@@ -59,7 +59,11 @@
   .admin-page .admin-view-panel .admin-data-table tr[data-reservation-open]:hover td{background:var(--appearance-selected)}
 }
 @media (prefers-reduced-motion:no-preference) {
-  .admin-page:not(.admin-live-mode-active) :is([data-admin-secondary],.meal-settings,.admin-view-panel:not(.admin-mailing)) :is(button,summary,.gate-rows article,tr[data-reservation-open] td){
+  /* Closed details can retain unfinished color transitions in Chromium. Keep their visible summary interactive. */
+  .admin-page:not(.admin-live-mode-active) :is([data-admin-secondary],.meal-settings,.admin-view-panel:not(.admin-mailing))
+  :is(button,summary,.gate-rows article,tr[data-reservation-open] td):where(:not(
+    details:not([open]) > :not(summary), details:not([open]) > :not(summary) *
+  )){
     transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s
   }
 }

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {captureLiveScreenshot} from './live-screenshot.mjs';
 import {prepareE2ePage} from './fixtures.mjs';
 import {commandFixture} from './command-fixture.mjs';
 import {memberRuntime} from '../helpers/admin-member-runtime.mjs';
@@ -9,7 +10,7 @@ import {readFileSync} from 'node:fs';
 const photo=readFileSync(new URL('../../assets/images/showshine/ss_sedan.webp',import.meta.url));
 const file=name=>({name,mimeType:'image/webp',buffer:photo});
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS'};
-async function shot(page,name){await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))});await page.screenshot({path:'test-results/local-flow/'+name+'.png'});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth+1));}
+const shot=(page,name)=>captureLiveScreenshot(page,'local-flow/'+name);
 async function theme(page,value){await page.evaluate(value=>{const select=document.querySelector('[data-appearance-select]');select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}))},value);await expect(page.locator('html')).toHaveAttribute('data-theme',value);}
 
 test('photo queue decodes, resizes, preserves EXIF orientation and blocks concurrent send',async({page})=>{
@@ -77,7 +78,36 @@ for(const width of [390,1440])test('Admin photos refresh while configuration rem
  const c=await commandFixture(page),objects=new Map();c.r.env.MEDIA.head=async key=>objects.get(key)||null;c.r.env.MEDIA.put=async(key,stream,meta)=>objects.set(key,{...meta,etag:crypto.randomUUID(),httpEtag:crypto.randomUUID(),size:(await new Response(stream).arrayBuffer()).byteLength});c.r.env.MEDIA.delete=async key=>objects.delete(key);
  await page.route('https://api.e36united.cz/api/accommodation/media/**',route=>route.fulfill({headers,contentType:'image/webp',body:photo}));
  await page.route('https://api.e36united.cz/api/admin/accommodation/*/photos',async route=>{const q=route.request();if(q.method()==='OPTIONS')return route.fulfill({status:204,headers});const req=new Request(q.url(),{method:q.method(),headers:q.headers(),body:q.postDataBuffer()});const response=await stays.postAdminAccommodationGalleryPhoto(req,c.r.env,{uid:'a'},'cab','https://e36united.cz');return route.fulfill({headers,status:response.status,body:await response.text()});});
- try{await page.setViewportSize({width,height:900});await page.goto('/admin.html?section=accommodation&event=e');const card=page.locator('[data-accommodation-id=cab]');await card.locator('[data-accommodation-disclosure=configuration] summary').click();await card.locator('[name=name]').fill('Local unsaved edit');await card.locator('[data-accommodation-disclosure=photos] summary').click();await card.locator('[data-accommodation-gallery-input]').setInputFiles([file('one.webp'),file('two.webp')]);await card.locator('[data-accommodation-gallery-upload]').click();await expect(card.locator('[data-accommodation-gallery-photo]')).toHaveCount(2);await expect(card.locator('[name=name]')).toHaveValue('Local unsaved edit');for(const mode of ['light','dark']){await theme(page,mode);await shot(page,'admin-media-'+width+'-'+mode)}}finally{await page.close();c.r.db.close()}
+ try{
+  const savedName=()=>c.r.db.prepare("SELECT name FROM event_accommodation_options WHERE id='cab'").get().name;
+  const original=savedName();
+  await page.setViewportSize({width,height:900});
+  await page.goto('/admin.html?section=accommodation&event=e');
+  const card=page.locator('[data-accommodation-id=cab]');
+  await card.locator('[data-accommodation-disclosure=configuration] summary').click();
+  await expect(card.locator('[name=name]')).toHaveValue(original);
+  await card.locator('[name=name]').fill('Local unsaved edit');
+  await card.locator('[data-accommodation-disclosure=photos] summary').click();
+  await card.locator('[data-accommodation-gallery-input]').setInputFiles([file('one.webp'),file('two.webp')]);
+  await card.locator('[data-accommodation-gallery-upload]').click();
+  async function checkDraft(){
+   await expect(card.locator('[data-accommodation-gallery-photo]')).toHaveCount(2);
+   await expect(card.locator('[name=name]')).toHaveValue('Local unsaved edit');
+   await expect(card).toHaveAttribute('data-operation-state','dirty');
+   expect(savedName()).toBe(original);
+   expect(c.r.db.prepare("SELECT COUNT(*) AS n FROM event_accommodation_photos WHERE option_id='cab'").get().n).toBe(2);
+  }
+  await checkDraft();
+  const createButton=page.locator('[data-accommodation-create-form] button[type=submit]');
+  await expect(createButton).toBeHidden();
+  for(const mode of ['light','dark']){
+   await theme(page,mode);
+   // Check before screenshot capture can finish the hidden form's transitions for us.
+   expect(await createButton.evaluate(el=>el.getAnimations().map(a=>a.transitionProperty).filter(Boolean))).toEqual([]);
+   await shot(page,'admin-media-'+width+'-'+mode);
+   await checkDraft();
+  }
+ }finally{await page.close();c.r.db.close()}
 });
 
 test('slow vote double submit and lost response recover confirmed receipt without duplicate write',async({page})=>{
