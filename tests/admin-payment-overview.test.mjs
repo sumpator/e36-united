@@ -38,3 +38,35 @@ test('undocumented prescription stays unknown; paid/unpaid links use amount and 
 test('legacy accommodation shortcuts map to Registrations without overwriting any other preference',()=>{
  const p=factoryPreferences();p.mobileShortcuts=['members','reservations','accommodation'];const before=structuredClone(p);assert.ok(validatePreferences(p));assert.ok(validMobileShortcuts(p.mobileShortcuts));assert.deepEqual(mobileShortcuts(p.mobileShortcuts),['members','reservations','dashboard']);assert.deepEqual(p,before);assert.equal(Object.hasOwn(MOBILE_ADMIN_TARGETS,'accommodation'),false);
 });
+
+import {getAdminSummary} from '../worker/admin/summary.js';
+import {filterAdminPayments,filterAdminReservations} from '../admin-view-model.js';
+
+test('payment tabs count only approved dues, without losing history or refunds',async t=>{
+ const r=memberRuntime();t.after(()=>r.db.close());
+ const {db,env}=r;
+ db.exec("UPDATE reservations SET amount_due_czk=4898,amount_paid_czk=0 WHERE id='r'");
+ for(const status of ['pending','cancelled','rejected','draft','approved']){
+  for(const amount of [0,100]){
+   const id=status+amount;
+   db.prepare('INSERT INTO members(id,member_code,email,name) VALUES(?,?,?,?)').run(id,id,id+'@example.invalid',id);
+   db.prepare("INSERT INTO reservations(id,member_id,event_id,status,amount_due_czk,amount_paid_czk) VALUES(?,?,'e',?,500,?)").run(id,id,status,amount);
+  }
+ }
+ db.exec("DELETE FROM reservations WHERE id='approved0'; INSERT INTO reservations(id,member_id,event_id,status,amount_due_czk,amount_paid_czk) VALUES('return','a','e','cancelled',0,500)");
+ const before=db.prepare('SELECT total_changes() n').get().n;
+ const list=async filter=>(await getAdminReservations({...env,ADMIN_READ:true},new URL('/api/admin/reservations?eventId=e&view=payments&filter='+filter,origin),origin)).json();
+ const all=await list('all'),summary=(await(await getAdminSummary(env,new URL('/?eventId=e',origin),origin)).json()).overview;
+ assert.equal(all.reservations.length,11);
+ assert.ok(all.reservations.some(x=>x.id==='cancelled0'&&x.status==='cancelled'));
+ for(const [filter,id] of [['unpaid','r'],['underpaid','approved100'],['overpaid','return']]){
+  const filtered=await list(filter);
+  assert.deepEqual(filtered.reservations.map(x=>x.id),[id]);
+  assert.equal(filtered.pagination.total,1);
+  assert.equal(all.counts[filter],1);
+  assert.equal(summary.payments[filter],1);
+  assert.deepEqual(filterAdminPayments(all.reservations,{filter}).map(x=>x.id),[id]);
+  assert.deepEqual(filterAdminReservations(all.reservations,{filters:[filter==='unpaid'?'payment':filter]}).map(x=>x.id),[id]);
+ }
+ assert.equal(db.prepare('SELECT total_changes() n').get().n,before);
+});

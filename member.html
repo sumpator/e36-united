@@ -13,12 +13,12 @@
 <link href="styles.css?v=20261212-readability1" rel="stylesheet"/>
 <link href="accommodation-visual.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="member.css?v=20261226-auth2" rel="stylesheet"/>
-<link href="merch/connected.css?v=20260926-portal3" rel="stylesheet"/>
+<link href="merch/connected.css?v=20270102-club1" rel="stylesheet"/>
 <link href="club-profile.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="member/reliability.css?v=20260923-theme2" rel="stylesheet"/>
 <link href="mobile-feedback.css?v=20261030-mobile1" rel="stylesheet"/>
 <link href="member/live.css?v=20260930-flow2" rel="stylesheet"/><link rel="stylesheet" href="member/registration-continuity.css?v=20261025-flow1"/>
-<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261224-entry1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261225-check1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20261218-signup1"/>
+<link rel="stylesheet" href="appearance.css?v=20261022-light1"/><link rel="stylesheet" href="portal-workspace.css?v=20261011-ci109"/><link rel="stylesheet" href="portal-next.css?v=20261224-entry1"/><link rel="stylesheet" href="ux-refinements.css?v=20260927-ux2"/><link rel="stylesheet" href="mobile-ux.css?v=20260928-mobile1"/><link rel="stylesheet" href="photo-batch.css?v=20260928-flow1"/><link rel="stylesheet" href="member/workspace.css?v=20261225-check1"/><link rel="stylesheet" href="member/privacy-dialog.css?v=20270102-club1"/>
 <link rel="stylesheet" href="member/meals.css?v=20261225-check1"/>
 <link rel="stylesheet" href="member/account-settings.css?v=20261228-history1"/>
 <link rel="stylesheet" href="member/password-reset.css?v=20261227-reset1"/>
@@ -80,7 +80,10 @@
 <div class="auth-grid-two"><label><span>Jméno</span><input autocomplete="name" name="name" placeholder="Jméno" required=""/></label><label><span>Přezdívka</span><input autocomplete="nickname" name="nickname" placeholder="Jak ti říká komunita"/></label></div>
 <label><span>E-mail</span><input autocomplete="email" name="email" placeholder="ty@email.cz" required="" type="email"/></label>
 <label><span>Heslo</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="password" placeholder="Min. 6 znaků" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label><label><span>Heslo znovu</span><div class="password-field"><input autocomplete="new-password" minlength="6" name="passwordConfirm" placeholder="Zopakuj heslo" required="" type="password"/><button aria-label="Zobrazit heslo" data-toggle-password="" type="button">👁</button></div></label>
-<label class="consent-line"><input required="" type="checkbox"/><span>Seznámil/a jsem se s <a href="privacy.html" data-registration-privacy aria-haspopup="dialog" aria-controls="registration-privacy">informacemi o zpracování údajů (návrh ke schválení)</a>.</span></label>
+<div class="registration-notice">
+<a href="privacy.html" data-registration-privacy aria-haspopup="dialog" aria-controls="registration-privacy">Informace o zpracování údajů</a>
+<label for="registration-read"><input id="registration-read" required type="checkbox"/>Seznámil/a jsem se s informacemi o zpracování osobních údajů.</label>
+</div>
 <p data-auth-error role="alert" tabindex="-1"></p>
 <button class="member-primary" type="submit">Založit účet <span>→</span></button>
 <button class="auth-link" data-auth-switch="login" type="button">Už máš účet? Přihlas se.</button><small class="mail-preview-note">Po registraci tě rovnou přihlásíme do Můj United a zachováme tvůj rozpracovaný plán.</small>
@@ -130,7 +133,7 @@
 </article>
 </section>
 <section class="member-section" data-member-panel="live" hidden></section>
-<section class="member-section" data-member-panel="merch"><div class="member-section-head"><div><span class="member-kicker">TVOJE KOLEKCE UNITED</span></div></div><div class="portal-tabs" role="group" aria-label="Objednávky"><button type="button" data-merch-filter="active" aria-pressed="true"><i aria-hidden="true">♧</i> Aktivní objednávky</button><button type="button" data-merch-filter="history" aria-pressed="false"><i aria-hidden="true">◷</i> Historie</button></div><div data-merch-orders></div><div class="merch-actions" data-merch-pagination hidden><button class="member-secondary" type="button" data-merch-prev>← Předchozí</button><button class="member-secondary" type="button" data-merch-next>Další →</button></div><div data-merch-detail hidden></div></section>
+<section class="member-section" data-member-panel="merch"><div class="member-section-head"><div><span class="member-kicker">TVOJE KOLEKCE UNITED</span></div></div><div class="portal-tabs" role="group" aria-label="Objednávky"><button type="button" data-merch-filter="active" aria-pressed="true"><i aria-hidden="true">♧</i> Aktivní objednávky</button><button type="button" data-merch-filter="history" aria-pressed="false"><i aria-hidden="true">◷</i> Historie</button></div><a class="shop-button" data-member-cart hidden href="merch.html?cart=1#drop">Zpět do košíku</a><div data-merch-orders></div><div class="merch-actions" data-merch-pagination hidden><button class="member-secondary" type="button" data-merch-prev>← Předchozí</button><button class="member-secondary" type="button" data-merch-next>Další →</button></div><div data-merch-detail hidden></div></section>
 <section class="member-section" data-member-panel="reservation" data-reservation-section="">
 <span data-reservation-section-entry tabindex="-1" class="member-sr-only">Rezervace</span>
 <aside aria-live="polite" class="planner-handoff-banner" data-planner-handoff="" hidden="">
@@ -345,6 +348,6 @@
     <div data-privacy-content></div>
   </div>
 </dialog>
-<script src="member/privacy-dialog.js?v=20261218-signup1" type="module"></script>
-<script src="member.js?v=20261228-history1" type="module"></script>
+<script src="member/privacy-dialog.js?v=20270102-club1" type="module"></script>
+<script src="member.js?v=20270102-club1" type="module"></script>
 </body></html>

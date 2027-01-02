@@ -10,8 +10,9 @@ export function reservationFilterSql(filter,payments=false){
  if(filter==='approvals')return `(r.status='pending' OR ${pendingRequest})`;
  if(filter==='active')return `(r.status='approved' AND (${pay}) IN ('unpaid','underpaid'))`;
  if(filter==='complete')return `(r.status='approved' AND (${pay}) IN ('paid','not_required'))`;
- if(filter==='payment')return `(r.status='approved' AND (${pay})='unpaid')`;
- if(['unpaid','underpaid','paid','overpaid','not_required'].includes(filter))return `(${pay})='${filter}'`;
+ if(filter==='payment'||filter==='unpaid')return `(r.status='approved' AND (${pay})='unpaid')`;
+ if(filter==='underpaid')return `(r.status='approved' AND (${pay})='underpaid')`;
+ if(['paid','overpaid','not_required'].includes(filter))return `(${pay})='${filter}'`;
  if(['pending','approved','rejected','cancelled'].includes(filter))return `r.status='${filter}'`;
  return '1';
 }

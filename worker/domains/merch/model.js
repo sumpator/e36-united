@@ -16,12 +16,20 @@ export function address(input={},shipping='pickup'){
  if(shipping==='address'&&(!/^\+?[0-9 ()-]{9,20}$/.test(result.phone)||!result.street||!result.city||!/^\d{3}\s?\d{2}$/.test(result.postalCode)))fail('Vyplň telefon a úplnou českou adresu.');
  return result;
 }
+export function availableForSale(product,variant){
+ return product.status==='published'&&variant.availability==='available'&&Boolean(variant.image)&&variant.sizes?.length>0&&Number.isSafeInteger(variant.priceMinor)&&variant.priceMinor>0;
+}
 export function configurationMissing(config){
  const missing=[];
  for(const field of ['name','street','city','postalCode','ico','taxStatus','email','phone'])if(!config.seller?.[field])missing.push(`Prodávající: ${field}`);
+ const seller=config.seller||{};
+ for(const [field,pattern] of Object.entries({email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/,ico:/^\d{8}$/,postalCode:/^\d{3}\s?\d{2}$/,phone:/^\+?[0-9 ()-]{9,20}$/})){
+  if(seller[field]&&!pattern.test(seller[field]))missing.push(`Prodávající: ${field}`);
+ }
+ if(!config.pickupInstructions)missing.push('Osobní převzetí');
  if(!config.deliveryInformation)missing.push('Informace o dodání');
  if(!config.bank?.iban||!config.bank?.accountDisplay||!config.bank?.recipientName)missing.push('Ověřený účet registrací');
- if(config.discountBasisPoints===null||config.discountBasisPoints===undefined)missing.push('Potvrzené pravidlo členské slevy');
+ if(!Number.isInteger(config.discountBasisPoints)||config.discountBasisPoints<0||config.discountBasisPoints>=10000)missing.push('Potvrzené pravidlo členské slevy');
  if(!config.termsVersion||!config.legalApproved)missing.push('Schválená verze obchodních podmínek');
  for(const field of ['terms','shipping','returns','privacy'])if(!config.documents?.[field])missing.push(`Dokument: ${field}`);
  if(Object.values(config.documents||{}).some(value=>value.includes('[DOPLNIT]')))missing.push('Nedoplněný návrh obchodních dokumentů');
@@ -34,7 +42,7 @@ export function quoteLines(lines,products,points,config,shipping){
  for(const line of lines){const id=key(line.variantId),size=text(line.size,30),quantity=integer(line.quantity,1,99);const k=id+'|'+size;merged.set(k,{variantId:id,size,quantity:integer((merged.get(k)?.quantity||0)+quantity,1,99)});}
  const result=[...merged.values()].sort((a,b)=>(a.variantId+a.size).localeCompare(b.variantId+b.size)).map(line=>{
   const p=products.find(p=>p.status==='published'&&p.variants.some(v=>v.id===line.variantId));const v=p?.variants.find(v=>v.id===line.variantId);
-  if(!v||v.availability!=='available'||!v.image||!v.sizes.includes(line.size)||!Number.isSafeInteger(v.priceMinor)||v.priceMinor<=0)fail('Některá varianta nebo velikost již není dostupná. Obnov košík.',409);
+  if(!v||!availableForSale(p,v)||!v.sizes.includes(line.size))fail('Některá varianta nebo velikost již není dostupná. Obnov košík.',409);
   return {...line,productId:p.id,name:p.name,type:p.type,color:v.color,image:v.image,unitPriceMinor:integer(v.priceMinor,1),totalMinor:integer(v.priceMinor*line.quantity)};
  });
  const subtotalMinor=integer(result.reduce((n,l)=>n+l.totalMinor,0));

@@ -159,6 +159,7 @@ test.describe('mobile cabin selection at the Planner fragment',()=>{
         await expect(premium).toHaveAttribute('aria-pressed','true');
         await expect(premium).toBeFocused();
         await expect(page.locator('[data-public-total]')).toContainText(/3\s640\sKč/);
+        await expect(page.locator('[data-planner-recap]')).toContainText(/Ubytování .*Vjezd /);
         for(const sample of [selected,after]){
           expect(sample.alignments).toBe(before.alignments);
           for(const key of ['cardY','scrollY','heightAbovePlanner']){

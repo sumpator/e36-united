@@ -47,6 +47,8 @@ test('next United displays configured range and optional venue; no fallback fill
   const actions = page.locator('.home-hero-copy .hero-actions');
   const register = actions.getByRole('link', {name:'Registrovat se na sraz', exact:true});
   await expect(register).toHaveAttribute('href', '#planer');
+  await expect(actions.locator('a').first()).toHaveClass(/btn-primary/);
+  await expect(actions.locator('a').first()).toHaveAttribute('href','#planer');
   for (const width of [390, 1366]) {
     await page.setViewportSize({width, height:844});
     const term = await date.boundingBox(), buttons = await actions.boundingBox();

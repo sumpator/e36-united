@@ -992,7 +992,10 @@ qsa('[data-context-people-icons]',planner).forEach(element=>{element.innerHTML=A
 if (plannerRecap) {
   const compactDay=dayPass?'Na otočku':`${plannerState.arrival==='Pátek'?'Pá':'So'} → ${plannerState.departure==='Sobota'?'So':'Ne'}`;
   const recapItems=[compactDay,`${selectedOption?.name||plannerState.sleep}`,`${plannerState.people} ${personLabel(plannerState.people)}`,showshineDisplay];
-  if(needsAccommodation&&selectedOption)recapItems.push(plannerMoney.format(plannerAccommodationPrice(selectedOption).total));
+  if(needsAccommodation&&selectedOption){
+    recapItems.push('Ubytování '+plannerMoney.format(plannerAccommodationPrice(selectedOption).total));
+    if(plannerEventData?.admissionRegisteredCzk!=null)recapItems.push('Vjezd '+plannerMoney.format(plannerEventData.admissionRegisteredCzk));
+  }
   plannerRecap.innerHTML=recapItems.map(item=>`<span>${plannerEscapeHtml(item)}</span>`).join('');
 }
 if (code) code.textContent = `U36–${slug(plannerState.arrival,'P')}${slug(plannerState.sleep,'CH')}–${String(plannerState.people).padStart(2,'0')}–${nights}N`;

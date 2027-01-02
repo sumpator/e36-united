@@ -1,5 +1,5 @@
-import {apiRequest} from '../api.js?v=20260930-arrivals2';
-import {adminState} from '../state.js?v=20260930-arrivals2';
+import {apiRequest} from '../api.js?v=20270102-club1';
+import {adminState} from '../state.js?v=20270102-club1';
 import {$,escapeHtml as esc,formatDate} from '../ui.js?v=20260924-merch2';
 
 const modes={off:'Vypnuto',suggest:'Jen návrhy',auto:'Přesné shody automaticky'};

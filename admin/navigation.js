@@ -1,4 +1,4 @@
-import { ADMIN_VIEW_IDS } from '../admin-view-model.js?v=20260930-arrivals2';
+import { ADMIN_VIEW_IDS } from '../admin-view-model.js?v=20270102-club1';
 import {ADMIN_AREAS,areaFor,cleanDrill} from './destinations.js?v=20261222-admin1';
 
 const id=value=>/^[a-z0-9_-]{1,128}$/i.test(value||'')?value:null;

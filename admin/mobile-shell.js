@@ -1,4 +1,4 @@
-import {adminState} from './state.js?v=20260930-arrivals2';
+import {adminState} from './state.js?v=20270102-club1';
 import {mobileShortcuts,MOBILE_ADMIN_TARGETS} from './dashboard-model.js?v=20261222-admin1';
 import {VIEW_LABELS,primaryAdminTarget} from './destinations.js?v=20261222-admin1';
 import {commandIcon} from './command-icons.js?v=20261222-admin1';

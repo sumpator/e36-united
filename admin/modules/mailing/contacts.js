@@ -1,6 +1,6 @@
-import {canonicalMemberLink} from '../../member-detail.js?v=20261222-admin1';
-import {renderListPagination} from '../../lists.js?v=20261222-admin1';
-import {apiRequest} from '../../api.js?v=20260930-arrivals2';
+import {canonicalMemberLink} from '../../member-detail.js?v=20270102-club1';
+import {renderListPagination} from '../../lists.js?v=20270102-club1';
+import {apiRequest} from '../../api.js?v=20270102-club1';
 import {$,escapeHtml as esc,numeric} from '../../ui.js?v=20260924-merch2';
 let contactPage=1,contactSequence=0,selection=null;
 const labels={eligible:'Lze oslovit',ineligible:'Vynecháno',review_required:'Ke kontrole',suppressed:'Odesílání blokované'};

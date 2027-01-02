@@ -45,7 +45,7 @@ async function fixture(page){
 
 async function navigationSnapshot(page){return page.evaluate(()=>({navigation:history.state?.liveNavigation,length:history.length}))}
 async function trackMemberDelivery(page,path){
- await page.evaluate(async path=>{const {apiRequest}=await import('/admin/api.js?v=20260930-arrivals2');window.__heldHistoryMemberRead=apiRequest(path)},path);
+ await page.evaluate(async path=>{const {apiRequest}=await import('/admin/api.js?v=20270102-club1');window.__heldHistoryMemberRead=apiRequest(path)},path);
 }
 test('history records categories before member read settles',async({page},info)=>{
  const c=await fixture(page),ready=Promise.withResolvers(),release=Promise.withResolvers();let tracked=false;

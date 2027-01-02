@@ -2,6 +2,7 @@
 // were approved for LIVE/event identity and the arrivals price model; joins,
 // predicates, ordering and pagination must still match the accepted baseline.
 export const normalizeSql = sql => sql.replace(/\s+/g, ' ').trim();
+const paymentState = "(CASE WHEN r.amount_paid_czk>r.amount_due_czk THEN 'overpaid' WHEN r.amount_paid_czk=r.amount_due_czk THEN CASE WHEN r.amount_due_czk=0 THEN 'not_required' ELSE 'paid' END WHEN r.amount_paid_czk>0 THEN 'underpaid' ELSE 'unpaid' END)";
 export function currentBudgetSql(sql) {
   return normalizeSql(sql)
     // Compare the linked member address with the stored subscription using already joined columns.
@@ -19,6 +20,11 @@ export function currentBudgetSql(sql) {
     .replace('is_current, COALESCE((SELECT', 'is_current, COALESCE(live_enabled,0) AS live_enabled, COALESCE((SELECT')
     .replace('full_weekend_nights, saturday_only_nights, booking_commitment_czk', 'full_weekend_nights, saturday_only_nights, admission_registered_czk, admission_onsite_czk, booking_commitment_czk')
     .replace("COALESCE(SUM(status IN ('pending','approved') AND attendance_type='full_weekend')", "COALESCE(SUM(status IN ('pending','approved') AND attendance_type='friday_only'),0) AS attendance_friday_only, COALESCE(SUM(status IN ('pending','approved') AND attendance_type='full_weekend')")
+    // Collectible dues are limited to approved reservations in both existing counts.
+    .replace("SUM(amount_due_czk>0 AND amount_paid_czk=0),0) AS pay_unpaid", "SUM(status='approved' AND amount_due_czk>0 AND amount_paid_czk=0),0) AS pay_unpaid")
+    .replace("SUM(amount_paid_czk>0 AND amount_paid_czk<amount_due_czk),0) AS pay_underpaid", "SUM(status='approved' AND amount_paid_czk>0 AND amount_paid_czk<amount_due_czk),0) AS pay_underpaid")
+    .replace(`COUNT(CASE WHEN ${paymentState}='unpaid' THEN`, `COUNT(CASE WHEN (r.status='approved' AND ${paymentState}='unpaid') THEN`)
+    .replace(`COUNT(CASE WHEN ${paymentState}='underpaid' THEN`, `COUNT(CASE WHEN (r.status='approved' AND ${paymentState}='underpaid') THEN`)
     // Separate active tent registrations within the existing aggregate.
     .replace('AS no_accommodation FROM r', "AS no_accommodation, COALESCE(SUM(status IN ('pending','approved') AND accommodation='Stan'),0) AS tent_registrations FROM r")
     .replace('metrics.no_accommodation,','metrics.no_accommodation, metrics.tent_registrations,')

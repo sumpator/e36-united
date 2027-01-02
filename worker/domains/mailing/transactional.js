@@ -109,17 +109,34 @@ export async function transactionalContent(env,row){
   if((kind==='merch_confirmation'&&['cancelled','expired'].includes(o.state.status))||(kind==='merch_ready'&&o.state.status!=='ready')||(kind==='merch_sent'&&!['sent','completed'].includes(o.state.status))||(kind==='merch_completed'&&o.state.status!=='completed')||(kind==='merch_cancelled'&&o.state.status!=='cancelled'))return null;
   if(['merch_cancel_request','merch_withdraw','merch_complaint'].includes(kind)){
    const match=o.state.requests.find(r=>payload.event?.requestId?r.id===payload.event.requestId:r.kind===payload.event?.action&&r.at===payload.event?.at);
-   if(!match||match.resolved||kind==='merch_cancel_request'&&o.state.status==='cancelled')return null;
+   if(!match)return null;
+   // An acknowledgement belongs to the submitted declaration, even if it is already resolved.
+   if(kind==='merch_withdraw'){
+    if(match.kind!=='withdraw')return null;
+    const when=new Date(match.at).toLocaleString('cs-CZ',{timeZone:'Europe/Prague',timeZoneName:'short'});
+    return {reference:o.number,intro:'Potvrzujeme přijetí prohlášení o odstoupení. Pokud žádáš i o jiné vyřízení, potvrzujeme přijetí požadavku, nikoli jeho automatické schválení.',
+     facts:[['Objednávka',o.number],['Jméno',s.address.name],['E-mail',s.address.email],['Odesláno',when+' ('+match.at+')']],
+     sections:[['Prohlášení','Odstupuji od smlouvy k výše uvedené objednávce.'],['Zpráva pro tým',match.text]],
+     url:portalLink('merch',{order:o.id}),next:'Stav vyřízení a případné vrácení peněz najdeš v detailu objednávky.'};
+   }
+   if(match.resolved||kind==='merch_cancel_request'&&o.state.status==='cancelled')return null;
   }
   const active=!['cancelled','expired','completed'].includes(o.state.status),remaining=active?p.remainingMinor:0;
   const facts=[['Objednávka',o.number],['Cena položek',czk(s.lines.reduce((n,l)=>n+l.unitPriceMinor*l.quantity,0)/100)],['Sleva',czk(s.discountMinor/100)],['Doprava',czk(s.shippingMinor/100)],['Celkem',czk(s.totalMinor/100)],['Celkem uhrazeno',czk(p.paidMinor/100)],['Evidované refundace',czk(p.refundedMinor/100)],['Zbývá',czk(remaining/100)]];
+  const sections=[];
+  if(kind==='merch_confirmation'){
+   facts.push(['Verze podmínek',s.termsVersion],['Objednáno',o.createdAt],['Objednatel',s.address.name],['E-mail',s.address.email]);
+   const docs=s.documents||{};
+   sections.push(['Dodání',s.deliveryInformation],['Převzetí',s.shipping==='pickup'?s.pickupInstructions:null],
+    ['Obchodní podmínky',docs.terms],['Doprava a platba',docs.shipping],['Reklamace a odstoupení',docs.returns],['Osobní údaje',docs.privacy]);
+  }
   if(payload.event?.amountMinor)facts.push([kind==='merch_refund'?'Vrácená částka':'Částka operace',czk(payload.event.amountMinor/100)]);
   facts.push(['Způsob převzetí',s.shipping==='address'?'Doručení na adresu':'Osobní převzetí']);
   if(remaining&&kind!=='merch_refund')facts.push(['Účet',s.bank.accountDisplay],['Variabilní symbol',o.variableSymbol],['Platba do',o.expiresAt]);
   if(kind==='merch_ready'&&s.shipping==='pickup')facts.push(['Pokyny k převzetí',s.pickupInstructions||'Pokyny ověř u UNITED týmu.']);
   if(kind==='merch_sent')facts.push(['Dopravce',o.state.tracking?.carrier],['Sledovací číslo',o.state.tracking?.number],['Sledování',o.state.tracking?.url]);
-  const address=o.state.deliveryAddress||s.address;if(s.shipping==='address')facts.push(['Doručení',[address.name,address.street,address.city,address.postalCode].filter(Boolean).join(', ')]);
-  return {reference:o.number,facts,items:s.lines.map(l=>({...l,imageUrl:l.image?.startsWith('r2:')?'https://api.e36united.cz/api/merch/media/'+encodeURIComponent(l.image.slice(3)):/^[a-z0-9-]+$/.test(l.image||'')?'https://e36united.cz/assets/images/merch/'+l.image+'-card.webp':null})),
+  const address=kind==='merch_confirmation'?s.address:o.state.deliveryAddress||s.address;if(s.shipping==='address')facts.push(['Doručení',[address.name,address.street,address.city,address.postalCode].filter(Boolean).join(', ')]);
+  return {reference:o.number,facts,sections,items:s.lines.map(l=>({...l,imageUrl:l.image?.startsWith('r2:')?'https://api.e36united.cz/api/merch/media/'+encodeURIComponent(l.image.slice(3)):/^[a-z0-9-]+$/.test(l.image||'')?'https://e36united.cz/assets/images/merch/'+l.image+'-card.webp':null})),
    ...(kind==='merch_ready'&&s.shipping==='address'?{title:'Objednávka je připravená k odeslání',intro:'Objednávku jsme připravili. O jejím odeslání dostaneš samostatnou zprávu.'}:{}),
    ...(payload.event?.action==='void-payment'?{title:'Evidence úhrady objednávky byla opravena'}:{}),comment:['merch_resolved','merch_refund'].includes(kind)?payload.event?.reason:null,url:portalLink('merch',{order:o.id}),next:kind==='merch_refund'?'Teď nemusíš nic dělat. Zpráva potvrzuje zaevidované vrácení peněz; nepředstavuje novou výzvu k úhradě.':['merch_cancel_request','merch_withdraw','merch_complaint'].includes(kind)?'Počkej na vyřízení požadavku UNITED týmem. Přijetí požadavku není potvrzením zrušení ani refundace.':remaining?'Uhraď pouze aktuální zbývající částku. QR a platbu najdeš v detailu objednávky.':kind==='merch_ready'?(s.shipping==='pickup'?'Objednávku převezmi podle uvedených pokynů.':'Počkej na zprávu o odeslání. Teď nemusíš nic dělat.'):'Teď nemusíš nic dělat.'};
  }

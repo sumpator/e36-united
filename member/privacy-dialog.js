@@ -20,6 +20,13 @@ async function loadNotice() {
     const heading = page.querySelector('main > h1');
     if (!heading?.nextElementSibling) throw new Error('privacy_missing');
     const sections = [...page.querySelectorAll('main > h1 ~ *')];
+    // An HTML fragment parsed with DOMParser does not run Cloudflare's mail decoder.
+    const contact = page.querySelector('main [data-privacy-contact]');
+    if (contact && !contact.getAttribute('href')?.startsWith('mailto:')) {
+      const address = 'united' + '@e36united.cz';
+      contact.href = 'mailto:' + address;
+      contact.textContent = address;
+    }
     for (const anchor of page.querySelectorAll('main a[href^="https:"]')) {
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';

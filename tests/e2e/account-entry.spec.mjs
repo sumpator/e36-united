@@ -250,6 +250,9 @@ for (const width of [390, 1440]) {
       await link.click();
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText('Správce a kontakt', {exact:true})).toBeVisible();
+      await expect(dialog.getByRole('link',{name:'united@e36united.cz'})).toHaveAttribute('href','mailto:united@e36united.cz');
+      expect(await link.evaluate(el=>!el.closest('label') && parseFloat(getComputedStyle(el).fontSize)>=14)).toBe(true);
+      await expect(checkbox).toBeChecked({checked});
       await expect(dialog.getByText(/Zpět k účtu/)).toHaveCount(0);
       await expect(dialog.getByRole('button',{name:'Zavřít'})).toBeInViewport();
       expect(await dialog.locator('.privacy-body').evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);

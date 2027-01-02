@@ -60,3 +60,15 @@ html:has(#registration-privacy[open]) { overflow: hidden; }
 #registration-privacy :is(p,li) { color: inherit; margin: 0 0 .7em; line-height: inherit; }
 #registration-privacy ul { padding-inline-start: 1.3em; list-style: disc; }
 #registration-privacy [role=status]:empty { display: none; }
+
+.auth-form .registration-notice { grid-column:1 / -1; min-width:0; }
+.auth-form .registration-notice [data-registration-privacy],
+.auth-form .registration-notice label[for="registration-read"] {
+  display:flex; align-items:center; gap:10px; min-height:44px;
+  font:inherit; font-size:14px; letter-spacing:normal; line-height:1.45; text-transform:none;
+  cursor:pointer;
+}
+.auth-form .registration-notice #registration-read {
+  flex:0 0 20px; width:20px; height:20px; min-height:20px; margin:0; padding:0;
+  accent-color:var(--appearance-action, #0869c4);
+}

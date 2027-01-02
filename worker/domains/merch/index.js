@@ -61,6 +61,15 @@ export async function publicMerch(env,url,origin){
  }catch(error){if(error instanceof MerchError)return json({error:'merch_error',message:error.message},error.status,origin);throw error;}
  return null;
 }
+// Read-only gate. No test order, outbound message or change to transport state.
+async function launchCheck(env){
+ const state=await transactionalTransportState(env);
+ if(!state.enabled)return {ready:false,issue:'Provozní e-maily jsou vypnuté. Zkontroluj Automatické e-maily v Mailingu.'};
+ const provider=await createSmtp2goAdapter(env,{purpose:'transactional'}).checkReadiness();
+ if(!provider.ready)return {ready:false,issue:'Nepodařilo se ověřit odesílatele provozních e-mailů. Zkontroluj SMTP2GO.'};
+ if(!(provider.monthlyRemaining>0))return {ready:false,issue:'V SMTP2GO nezbývá kapacita pro potvrzení objednávek.'};
+ return {ready:true};
+}
 export async function routeMerch({request,env,url,origin,auth,ctx},admin=false){
  const prefix=admin?'/api/admin/merch':'/api/merch';if(!url.pathname.startsWith(prefix+'/'))return null;
  try{
@@ -68,10 +77,18 @@ export async function routeMerch({request,env,url,origin,auth,ctx},admin=false){
   const path=url.pathname.slice(prefix.length),method=request.method;
   let result;
   if(path==='/catalog'&&admin&&method==='GET')result=await getCatalog(env,true);
+  else if(path==='/launch-check'&&admin&&method==='GET')result=await launchCheck(env);
   else if(path==='/seed'&&admin&&method==='POST')result=await seedCatalog(env,auth.uid);
   else if(path==='/products'&&admin&&method==='PUT')result=await saveProduct(env,auth.uid,await body(request));
   else if(path==='/products'&&admin&&method==='DELETE')result=await deleteProduct(env,auth.uid,await body(request));
-  else if(path==='/settings'&&admin&&method==='PUT')result=await saveSettings(env,auth.uid,await body(request));
+  else if(path==='/settings'&&admin&&method==='PUT'){
+   const input=await body(request);
+   if(input.settings?.paused===false&&(await getCatalog(env,true)).settings.paused){
+    const status=await launchCheck(env);
+    if(!status.ready)fail(status.issue,409);
+   }
+   result=await saveSettings(env,auth.uid,input);
+  }
   else if(path==='/media'&&admin&&method==='POST')result=await upload(request,env,auth);
   else if(path==='/address'&&!admin&&method==='GET')result={address:await getAddress(env,auth.uid)};
   else if(path.startsWith('/requests/')&&!admin&&method==='GET'){

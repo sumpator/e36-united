@@ -40,7 +40,7 @@ export function adminItemPayment(item = {}) {
 
 export function paymentNeedsAttention(item) {
   const payment = adminItemPayment(item);
-  return payment.overdue === true || payment.status === 'overpaid';
+  return (item?.status === 'approved' && payment.overdue === true) || payment.status === 'overpaid';
 }
 
 export function reservationNeedsAction(item) {
@@ -68,7 +68,7 @@ export function reservationMatchesFilter(item, filter) {
   if (filter === 'complete') return item?.status === 'approved' && ['paid', 'not_required'].includes(payment.status);
   if (filter === 'payment') return item?.status === 'approved' && payment.status === 'unpaid';
   if (filter === 'paid') return payment.status === 'paid';
-  if (filter === 'underpaid' || filter === 'overpaid') return payment.status === filter;
+  if (filter === 'underpaid' || filter === 'overpaid') return paymentMatchesFilter(item, filter);
   return item?.status === filter;
 }
 
@@ -81,6 +81,7 @@ export function paymentMatchesFilter(item, filter) {
   const payment = adminItemPayment(item);
   if (filter === 'all') return true;
   if (filter === 'attention') return paymentNeedsAttention(item);
+  if (filter === 'unpaid' || filter === 'underpaid') return item?.status === 'approved' && payment.status === filter;
   return payment.status === filter;
 }
 

@@ -1,11 +1,11 @@
 import {allocateGuests} from '../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMenuSettings} from '../../reservation-services.js?v=20261228-agenda1';
-import { adminCommand, editorProtected, adminEditorDirty } from '../editors.js?v=20260930-arrivals2';
+import { adminCommand, editorProtected, adminEditorDirty } from '../editors.js?v=20270102-club1';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
 import { createPhotoBatch, renderPhotoBatch } from '../../photo-batch.js?v=20260928-flow1';
-import { apiBaseUrl, apiRequest, apiUpload } from '../api.js?v=20260930-arrivals2';
-import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261222-admin1';
+import { apiBaseUrl, apiRequest, apiUpload } from '../api.js?v=20270102-club1';
+import { adminState } from '../state.js?v=20270102-club1';
+import { setDenied } from '../shell.js?v=20270102-club1';
 import { $, escapeHtml, formatMoney, numeric, toast } from '../ui.js?v=20260924-merch2';
 
 const accommodationPhotoSelections=new Map();

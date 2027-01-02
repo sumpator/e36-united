@@ -1,7 +1,7 @@
-import {apiUpload} from '../../api.js?v=20260930-arrivals2';
-import {adminState} from '../../state.js?v=20260930-arrivals2';
+import {apiUpload} from '../../api.js?v=20270102-club1';
+import {adminState} from '../../state.js?v=20270102-club1';
 import { $, $$, escapeHtml, toast } from '../../ui.js?v=20260924-merch2';
-import { resetMailingPreview, scheduleMailingPreview, setMailingPreviewDevice } from './preview.js?v=20260930-arrivals2';
+import { resetMailingPreview, scheduleMailingPreview, setMailingPreviewDevice } from './preview.js?v=20270102-club1';
 
 const typeLabels={hero:'Úvod',heading:'Nadpis',rich_text:'Text',image:'Obrázek',cta:'Tlačítko',divider:'Oddělovač',highlight:'Zvýraznění',survey:'Anketa'};
 let mediaEpoch=0;const imageUploads=new Map();

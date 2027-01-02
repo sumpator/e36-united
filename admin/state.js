@@ -1,4 +1,4 @@
-import { ADMIN_VIEW_IDS, RESERVATION_VIEW_MODES } from '../admin-view-model.js?v=20260930-arrivals2';
+import { ADMIN_VIEW_IDS, RESERVATION_VIEW_MODES } from '../admin-view-model.js?v=20270102-club1';
 import { readSessionChoice, readSessionValue, readSessionYear } from './ui.js?v=20260924-merch2';
 
 export const adminState={

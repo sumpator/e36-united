@@ -1,9 +1,9 @@
-import { adminCommand, editorProtected, changedFields, forgetAdminEditor } from '../editors.js?v=20260930-arrivals2';
-import { renderAdmissionSettings } from './admission-settings.js?v=20260930-arrivals2';
-import { adminActionCountState, adminModerationCounts, paymentNeedsAttention, reservationMatchesFilter } from '../../admin-view-model.js?v=20260930-arrivals2';
-import { apiRequest } from '../api.js?v=20260930-arrivals2';
-import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261222-admin1';
+import { adminCommand, editorProtected, changedFields, forgetAdminEditor } from '../editors.js?v=20270102-club1';
+import { renderAdmissionSettings } from './admission-settings.js?v=20270102-club1';
+import { adminActionCountState, adminModerationCounts, paymentNeedsAttention, reservationMatchesFilter } from '../../admin-view-model.js?v=20270102-club1';
+import { apiRequest } from '../api.js?v=20270102-club1';
+import { adminState } from '../state.js?v=20270102-club1';
+import { setDenied } from '../shell.js?v=20270102-club1';
 import { $, $$, escapeHtml, formatDate, formatMoney, numeric, toast } from '../ui.js?v=20260924-merch2';
 
 

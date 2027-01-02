@@ -1,5 +1,5 @@
-import {adminState} from './state.js?v=20260930-arrivals2';
-import {allowAdminNavigation} from './editors.js?v=20260930-arrivals2';
+import {adminState} from './state.js?v=20270102-club1';
+import {allowAdminNavigation} from './editors.js?v=20270102-club1';
 import {cleanDrill} from './destinations.js?v=20261222-admin1';
 export function reservationRequestPath(detailId=null){
  const s=adminState,payment=s.activeAdminView==='payments';

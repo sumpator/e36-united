@@ -63,7 +63,7 @@ async function setup(page,config){
  return {...c,root,input,results,rows,searches,
   hold(q,offset=0){const h={received:Promise.withResolvers(),release:Promise.withResolvers()};holds.set(q+'|'+offset,h);return h},
   set fail(value){fail=value},
-  async observe(h){await h.received.promise;await page.evaluate(path=>{window.__searchDelivery=import('/admin/api.js?v=20260930-arrivals2').then(async({apiRequest})=>{window.__searchAwaiting=true;try{await apiRequest(path);return null}catch(error){return {name:error.name,stale:error.stale}}})},h.path);await expect.poll(()=>page.evaluate(()=>window.__searchAwaiting)).toBe(true)},
+  async observe(h){await h.received.promise;await page.evaluate(path=>{window.__searchDelivery=import('/admin/api.js?v=20270102-club1').then(async({apiRequest})=>{window.__searchAwaiting=true;try{await apiRequest(path);return null}catch(error){return {name:error.name,stale:error.stale}}})},h.path);await expect.poll(()=>page.evaluate(()=>window.__searchAwaiting)).toBe(true)},
   async deliver(h){h.release.resolve();const value=await page.evaluate(()=>window.__searchDelivery);await page.evaluate(()=>window.__searchAwaiting=false);return value},
   async finish(){
    for(const h of holds.values())h.release.resolve();

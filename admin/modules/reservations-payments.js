@@ -1,15 +1,15 @@
 import {allocationLabel} from '../../accommodation-allocation.js?v=20261211-allocation1';
 import {openMealDialog,mealLabels,campCharge,contactMarkup} from '../../reservation-services.js?v=20261228-agenda1';
-import { canonicalMemberLink } from '../member-detail.js?v=20261222-admin1';
-import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20260930-arrivals2';
-import {listChanged,renderListPagination} from '../lists.js?v=20261222-admin1';
-import { adminCommand, editorProtected, allowAdminNavigation, forgetAdminEditor } from '../editors.js?v=20260930-arrivals2';
+import { canonicalMemberLink } from '../member-detail.js?v=20270102-club1';
+import {showReservationMedia,clearReservationMedia} from '../reservation-media.js?v=20270102-club1';
+import {listChanged,renderListPagination} from '../lists.js?v=20270102-club1';
+import { adminCommand, editorProtected, allowAdminNavigation, forgetAdminEditor } from '../editors.js?v=20270102-club1';
 import { accommodationVisualMarkup, bindAccommodationVisualFallbacks } from '../../accommodation-visual.js?v=20260928-flow1';
-import { RESERVATION_DETAIL_FILTERS, RESERVATION_PRIMARY_FILTERS, RESERVATION_VIEW_MODES, adminItemPayment, filterAdminPayments, filterAdminReservations, paymentMatchesFilter, reservationMatchesFilter } from '../../admin-view-model.js?v=20260930-arrivals2';
-import { apiBaseUrl, apiRequest } from '../api.js?v=20260930-arrivals2';
-import { renderAttentionCounts } from './dashboard-events.js?v=20261222-admin1';
-import { adminState } from '../state.js?v=20260930-arrivals2';
-import { setDenied } from '../shell.js?v=20261222-admin1';
+import { RESERVATION_DETAIL_FILTERS, RESERVATION_PRIMARY_FILTERS, RESERVATION_VIEW_MODES, adminItemPayment, filterAdminPayments, filterAdminReservations, paymentMatchesFilter, reservationMatchesFilter } from '../../admin-view-model.js?v=20270102-club1';
+import { apiBaseUrl, apiRequest } from '../api.js?v=20270102-club1';
+import { renderAttentionCounts } from './dashboard-events.js?v=20270102-club1';
+import { adminState } from '../state.js?v=20270102-club1';
+import { setDenied } from '../shell.js?v=20270102-club1';
 import { $, $$, attendanceLabel, attendanceShortLabel, escapeHtml, formatDate, formatMoney, numeric, paymentLabel, paymentQrSvg, recordsLabel, rememberSessionChoice, statusLabel, toast } from '../ui.js?v=20260924-merch2';
 
 const paymentFilterLabels={attention:'Vyžaduje kontrolu',all:'Vše',unpaid:'K platbě',underpaid:'Doplatek',paid:'Zaplaceno',overpaid:'Přeplatek'};
@@ -93,7 +93,13 @@ function reservationActions(item){
 }
 
 function reservationMemberTitle(item){const member=item.member||{};return member.nickname||member.name||member.email||'Člen United'}
-function reservationDifference(item){const payment=itemPayment(item);if(payment.status==='overpaid')return `Přeplatek ${formatMoney(payment.overpaymentCzk)}`;if(payment.status==='underpaid')return `Doplatek ${formatMoney(payment.remainingCzk)}`;if(payment.status==='unpaid')return `K platbě ${formatMoney(payment.remainingCzk)}`;return payment.status==='paid'?'Zaplaceno':'Bez platby'}
+function paymentStateLabel(item,payment){
+  if(item.status!=='approved' && ['unpaid','underpaid'].includes(payment.status))return statusLabel(item.status);
+  return payment.overdue&&payment.remainingCzk>0?'Po splatnosti':paymentLabel(payment.status);
+}
+function reservationDifference(item){const payment=itemPayment(item);
+  if(item.status!=='approved' && ['unpaid','underpaid'].includes(payment.status))return payment.amountPaidCzk>0?'Prověřit úhradu':'Bez výzvy k platbě';
+  if(payment.status==='overpaid')return `Přeplatek ${formatMoney(payment.overpaymentCzk)}`;if(payment.status==='underpaid')return `Doplatek ${formatMoney(payment.remainingCzk)}`;if(payment.status==='unpaid')return `K platbě ${formatMoney(payment.remainingCzk)}`;return payment.status==='paid'?'Zaplaceno':'Bez platby'}
 function requestValue(value){return value==null||value===''?'—':String(value)}
 function requestFieldRows(request){
   const original=request.original||{},proposed=request.proposed||{};
@@ -126,7 +132,7 @@ function reservationHistoryMarkup(item){
 }
 
 function reservationQuickRow(item){
-  const member=item.member||{},payment=itemPayment(item),attention=payment.overdue&&payment.remainingCzk>0?'Po splatnosti':paymentLabel(payment.status),reservationState=item.cancellationPending?'Zrušení čeká':item.changePending?'Změna čeká':statusLabel(item.status);
+  const member=item.member||{},payment=itemPayment(item),attention=paymentStateLabel(item,payment),reservationState=item.cancellationPending?'Zrušení čeká':item.changePending?'Změna čeká':statusLabel(item.status);
   return `<tr data-reservation-open="${escapeHtml(item.id)}" tabindex="0"><td><strong>${canonicalMemberLink(item.memberId||member.id,reservationMemberTitle(item))}</strong><small>${escapeHtml(member.email||member.name||'Bez kontaktu')}</small></td><td><i class="admin-badge admin-badge--${escapeHtml(item.status)}">${escapeHtml(reservationState)}</i></td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountDueCzk))}</td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountPaidCzk))}</td><td><i class="admin-badge admin-payment--${escapeHtml(payment.status)}">${escapeHtml(attention)}</i></td><td class="admin-table-money"><strong>${escapeHtml(reservationDifference(item))}</strong></td><td><span>${escapeHtml(formatDate(item.updatedAt))}</span></td><td><button aria-label="Otevřít detail registrace ${escapeHtml(reservationMemberTitle(item))}" class="admin-table-detail" data-reservation-open="${escapeHtml(item.id)}" type="button">Detail →</button></td></tr>`;
 }
 
@@ -169,7 +175,7 @@ function renderReservationDrawer(){
       <section class="command-stay"><small>POBYT</small><dl><div><dt>Příjezd</dt><dd>${escapeHtml(item.arrival||'Neuveden')}</dd></div>${item.departure?`<div><dt>Odjezd</dt><dd>${escapeHtml(item.departure)}</dd></div>`:''}<div><dt>Typ pobytu</dt><dd>${escapeHtml(attendanceLabel(item.attendanceType))}</dd></div><div><dt>Počet osob</dt><dd>${numeric(item.crew)}</dd></div>${Number.isFinite(item.stayNights??snapshot?.nights)?`<div><dt>Počet nocí účasti</dt><dd>${item.stayNights??snapshot.nights}</dd></div>`:''}</dl></section>
       <section class="admin-drawer-accommodation"><small>UBYTOVÁNÍ</small>${accommodationVisual}<b>${escapeHtml(accommodation)}</b><span>${snapshot?`max. ${numeric(snapshot.capacityPerUnit)} osob / jednotku · ${numeric(snapshot.nights)} ${numeric(snapshot.nights)===1?'noc':'noci'} · ${escapeHtml(formatMoney(snapshot.totalCzk))}`:camping?'Platba přímo v kempu · bez rezervace místa přes United':'Cena ubytování není uložená'}</span>${snapshot?.purchaseTotalCzk!=null?`<span>Nákup ${escapeHtml(formatMoney(snapshot.purchaseTotalCzk))} · Rozdíl pro klub ${escapeHtml(formatMoney(snapshot.totalCzk-snapshot.purchaseTotalCzk))}</span>`:''}${item.capacityConflict?'<em>Čekající registrace nyní přesahuje potvrzenou dostupnost.</em>':''}${snapshot?`<p data-unit-allocation>${allocationLabel(snapshot.peopleCount,snapshot.unitCount)}</p>`:'' }${item.eventId==='united-2027' && snapshot?.kind==='tent'?`<p>${campCharge(snapshot.peopleCount,snapshot.nights)}</p>`:''}</section>
       <section><small>SHOW &amp; SHINE</small><b>${escapeHtml(item.showShine||'Ne')}</b><span>Zájem o účast v soutěži</span></section>
-      <section><small>PLATBA</small><b>${escapeHtml(paymentLabel(payment.status))}</b><span>${escapeHtml(reservationDifference(item))}</span></section>
+      <section><small>PLATBA</small><b>${escapeHtml(paymentStateLabel(item,payment))}</b><span>${escapeHtml(reservationDifference(item))}</span></section>
       <section><small>ODESLÁNO</small><b>${escapeHtml(formatDate(item.submittedAt))}</b><span>Aktualizováno ${escapeHtml(formatDate(item.updatedAt))}</span></section>
       <section><small>POSOUZENO</small><b>${escapeHtml(formatDate(item.reviewedAt))}</b><span>Interně: ${escapeHtml(item.reviewNote||'Bez interní poznámky')}</span>${item.memberComment?`<span>Pro člena: ${escapeHtml(item.memberComment)}</span>`:''}</section>
     </div>
@@ -240,8 +246,8 @@ export function closeReservationDrawer(){
 }
 
 function paymentRow(item){
-  const member=item.member||{},payment=itemPayment(item),difference=reservationDifference(item),attention=payment.overdue&&payment.remainingCzk>0?'Po splatnosti':paymentLabel(payment.status);
-  return `<tr data-reservation-open="${escapeHtml(item.id)}" tabindex="0"><td><strong>${canonicalMemberLink(item.memberId||member.id,reservationMemberTitle(item))}</strong><small>${escapeHtml(member.email||member.name||'Bez kontaktu')}</small></td><td>${escapeHtml(payment.variableSymbol||'—')}</td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountDueCzk))}</td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountPaidCzk))}</td><td class="admin-table-money"><strong>${escapeHtml(difference)}</strong></td><td><i class="admin-badge admin-payment--${escapeHtml(payment.status)}">${escapeHtml(attention)}</i></td><td>${escapeHtml(formatDate(payment.deadline,false))}</td><td><button aria-label="Otevřít platbu ${escapeHtml(reservationMemberTitle(item))}" class="admin-table-detail" data-reservation-open="${escapeHtml(item.id)}" type="button">Detail →</button></td></tr>`;
+  const member=item.member||{},payment=itemPayment(item),difference=reservationDifference(item),attention=paymentStateLabel(item,payment);
+  return `<tr data-reservation-open="${escapeHtml(item.id)}" tabindex="0"><td><strong>${canonicalMemberLink(item.memberId||member.id,reservationMemberTitle(item))}</strong>${item.status!=='approved'?`<small>${escapeHtml(statusLabel(item.status))}</small>`:''}<small>${escapeHtml(member.email||member.name||'Bez kontaktu')}</small></td><td>${escapeHtml(payment.variableSymbol||'—')}</td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountDueCzk))}</td><td class="admin-table-money">${escapeHtml(formatMoney(payment.amountPaidCzk))}</td><td class="admin-table-money"><strong>${escapeHtml(difference)}</strong></td><td><i class="admin-badge admin-payment--${escapeHtml(payment.status)}">${escapeHtml(attention)}</i></td><td>${escapeHtml(formatDate(payment.deadline,false))}</td><td><button aria-label="Otevřít platbu ${escapeHtml(reservationMemberTitle(item))}" class="admin-table-detail" data-reservation-open="${escapeHtml(item.id)}" type="button">Detail →</button></td></tr>`;
 }
 
 function renderPaymentTabs(){
