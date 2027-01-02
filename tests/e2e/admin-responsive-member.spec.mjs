@@ -108,7 +108,23 @@ test('RESPONSIVE overview has only shared summary header and one coalesced Club 
  expect(c.calls.filter(q=>q.startsWith('GET ')&&!q.includes('/media/'))).toEqual(['GET /api/admin/members/m?eventId=e','GET /api/admin/members/m/club?eventId=e&page=1']);
  await expect(modal(page).locator('[data-member-hero-image]')).toBeVisible();expect(c.calls.filter(q=>q.includes('/media/'))).toEqual(['GET /api/admin/members/m/media/cars/c/p']);
  await select(page,'club');await expect(modal(page)).toContainText('S&S TOP 3');await select(page,'overview');await expect(modal(page).locator('[data-member-overview]')).toBeVisible();expect(c.calls.filter(q=>q.includes('/club?'))).toHaveLength(1);
- for(let i=0;i<5;i++){const before=c.calls.length;await page.clock.runFor(61000);await expect.poll(()=>c.calls.length).toBeGreaterThan(before);await expect(page.locator('[data-member-freshness]')).not.toContainText('nedostupné');expect(c.calls.length-before).toBeLessThanOrEqual(3);}
+ // Starting a routed request does not complete it. A second 61 s clock
+ // jump would also trigger its 20 s abort timer before the reply arrives.
+ const freshness=page.locator('[data-member-freshness]');
+ for(let i=0;i<5;i++){
+  const before=c.calls.length,previous=await freshness.textContent();
+  const [header]=await Promise.all([
+   page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith('/api/admin/members/m?eventId=e')),
+   page.clock.runFor(61000)
+  ]);
+  expect(header.status()).toBe(200);
+  await expect.poll(()=>c.calls.length).toBeGreaterThan(before);
+  await expect(freshness).not.toHaveText(previous);
+  await expect(freshness).toContainText('Profil / event: načteno');
+  await expect(freshness).not.toContainText('nedostupné');
+  await expect(page.locator('[data-admin-freshness]')).toHaveAttribute('data-state','fresh');
+  expect(c.calls.length-before).toBeLessThanOrEqual(3);
+ }
  expect(c.calls.filter(q=>q.includes('/club?'))).toHaveLength(2);expect(c.calls.filter(q=>q.includes('/summary?'))).toHaveLength(1);expect(c.calls.filter(q=>q.includes('/members/m?'))).toHaveLength(6);for(const tab of ['history','points'])expect(c.calls.filter(q=>q.includes('/'+tab+'?'))).toHaveLength(1);expect(c.calls.filter(q=>/\/(dashboard|reservations|members\/m\/(qr|photos|mailing|garage))\?/.test(q))).toEqual([]);
  clean(c);c.r.db.close();
 });

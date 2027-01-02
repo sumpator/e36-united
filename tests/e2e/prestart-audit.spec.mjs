@@ -52,12 +52,9 @@ test('audit member resends verification with cooldown and refreshes verified pro
  await page.clock.setFixedTime(new Date(sentAt));
  let verified=false;const runtime=memberRuntime();runtime.db.exec("UPDATE members SET email_verified=0 WHERE id='n'");
  const auth=()=>({uid:'n',email:'verification@example.invalid',emailVerified:verified,issuedAt:verified?200:100});
- // Keep the new-token response pending until the client has entered its checking state.
  const isRefresh=request=>request.url().endsWith('/api/me')&&request.headers().authorization==='Bearer e2e-refreshed-token';
- const releaseProfile=Promise.withResolvers();
  for(const path of ['bootstrap','me'])await page.route('https://api.e36united.cz/api/'+path,async route=>{
   if(route.request().method()==='OPTIONS')return route.fallback();
-  if(isRefresh(route.request()))await releaseProfile.promise;
   const response=path==='bootstrap'?await bootstrapMember(new Request('https://test.invalid',{method:'POST',body:route.request().postData()}),runtime.env,auth(),'https://e36united.cz'):await getMember(runtime.env,auth(),'https://e36united.cz');
   await route.fulfill({status:response.status,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body:await response.text()});
  });
@@ -75,15 +72,29 @@ test('audit member resends verification with cooldown and refreshes verified pro
  await expect(status).toContainText('Žádost o odeslání byla přijata');
  const refresh=page.locator('[data-verification-refresh]');
  await expect(refresh).toBeEnabled();
- verified=true;await page.evaluate(()=>window.__emailVerified=true);
- const [pending]=await Promise.all([page.waitForRequest(isRefresh),refresh.click()]);
- try{
-  await expect(refresh).toBeDisabled();
-  await expect(status).toHaveText('Kontroluji…');
-  await expect(page.locator('[data-account-verification]')).toHaveText('NEOVĚŘENÝ');
-  expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(0);
- }finally{releaseProfile.resolve()}
- const confirmed=await pending.response();
+ // Finish the button transitions after resend before the next pointer action.
+ await refresh.hover();
+ await expect.poll(()=>page.locator('[data-verification-controls]').evaluate(group=>
+  group.getAnimations({subtree:true}).filter(a=>a.pending||a.playState==='running').length
+ )).toBe(0);
+ // Hold the identity lookup, not an intercepted HTTP request. A failed
+ // assertion must not release a route into an already closed database.
+ await page.evaluate(()=>{
+  window.__emailVerified=true;
+  window.__verificationGate=new Promise(done=>window.__releaseLookup=done);
+ });
+ const checks=await page.evaluate(()=>window.__verificationChecks||0);
+ await refresh.click();
+ await expect.poll(()=>page.evaluate(()=>window.__verificationChecks)).toBe(checks+1);
+ await expect(refresh).toBeDisabled();
+ await expect(status).toHaveText('Kontroluji…');
+ await expect(page.locator('[data-account-verification]')).toHaveText('NEOVĚŘENÝ');
+ expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(0);
+ verified=true;
+ const [confirmed]=await Promise.all([
+  page.waitForResponse(response=>isRefresh(response.request())),
+  page.evaluate(()=>window.__releaseLookup())
+ ]);
  expect(confirmed.status()).toBe(200);
  await expect(status).toHaveText('E-mail je ověřený.');
  expect((await confirmed.json()).member).toMatchObject({id:'n',emailVerified:true});
@@ -91,7 +102,7 @@ test('audit member resends verification with cooldown and refreshes verified pro
  expect(runtime.db.prepare("SELECT email_verified FROM members WHERE id='n'").get().email_verified).toBe(1);
  await page.reload();await expect(page.locator('[data-account-verification]')).toHaveText('OVĚŘENÝ');
  expectNoUnexpectedClientErrors(obs);
- }finally{releaseProfile.resolve();runtime.db.close()}
+ }finally{runtime.db.close()}
 });
 
 async function contrastSamples(page,selector){
