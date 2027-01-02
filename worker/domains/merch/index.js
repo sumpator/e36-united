@@ -67,7 +67,7 @@ async function launchCheck(env){
  if(!state.enabled)return {ready:false,issue:'Provozní e-maily jsou vypnuté. Zkontroluj Automatické e-maily v Mailingu.'};
  const provider=await createSmtp2goAdapter(env,{purpose:'transactional'}).checkReadiness();
  if(!provider.ready)return {ready:false,issue:'Nepodařilo se ověřit odesílatele provozních e-mailů. Zkontroluj SMTP2GO.'};
- if(!(provider.monthlyRemaining>0))return {ready:false,issue:'V SMTP2GO nezbývá kapacita pro potvrzení objednávek.'};
+ if(!('monthlyRemaining' in provider)||!(provider.monthlyRemaining>0))return {ready:false,issue:'V SMTP2GO nezbývá kapacita pro potvrzení objednávek.'};
  return {ready:true};
 }
 export async function routeMerch({request,env,url,origin,auth,ctx},admin=false){

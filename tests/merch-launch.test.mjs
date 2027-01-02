@@ -71,3 +71,41 @@ test('admin launch preflight is read-only and cannot enable a paused shop withou
  assert.equal(r.db.prepare('select count(*) n from merch_orders').get().n,0);
  assert.equal(r.db.prepare('select count(*) n from merch_outbox').get().n,0);
 });
+
+test('activation requires verified sender and positive quota, stopping works offline',async t=>{
+ const r=await merchRuntime();t.after(r.close);
+ const {routeMerch}=await import('../worker/domains/merch/index.js');
+ const {env,db}=r,calls=[];
+ db.exec("UPDATE transactional_email_control SET enabled=1; UPDATE merch_config SET data=json_set(data,'$.paused',json('true'))");
+ env.SMTP2GO_TRANSACTIONAL_API_KEY='fixture-only';
+ let verified=false,remaining;
+ t.mock.method(globalThis,'fetch',async url=>{
+  const path=new URL(url).pathname;
+  calls.push(path);
+  if(path==='/v3/domain/view')return Response.json({data:{domains:[{domain:{fulldomain:'e36united.cz',dkim_verified:verified,rpath_verified:verified}}]}});
+  if(path==='/v3/stats/email_cycle')return Response.json({data:{cycle_remaining:remaining,cycle_used:20,cycle_max:25}});
+  throw Error('Unexpected request');
+ });
+ const call=body=>{
+  const url=new URL('https://example.invalid/api/admin/merch/'+(body?'settings':'launch-check'));
+  return routeMerch({env,url,origin:'https://e36united.cz',auth:{uid:'admin'},
+   request:new Request(url,body?{method:'PUT',body:JSON.stringify(body)}:{})},true);
+ };
+ const data=await getCatalog(env,true);
+ data.settings.paused=false;
+ for(const [sender,quota,allowed] of [[false,5,false],[true,undefined,false],[true,0,false],[true,5,true]]){
+  verified=sender;remaining=quota;
+  const before=db.prepare('select total_changes() n').get().n;
+  assert.equal((await (await call()).json()).ready,allowed);
+  assert.equal(db.prepare('select total_changes() n').get().n,before);
+  assert.equal((await call(data)).status,allowed?200:409);
+  assert.equal((await getCatalog(env)).ready,allowed);
+ }
+ const latest=await getCatalog(env,true),count=calls.length;
+ latest.settings.paused=true;verified=false;
+ assert.equal((await call(latest)).status,200);
+ assert.equal(calls.length,count);
+ assert.equal((await getCatalog(env)).ready,false);
+ assert.ok(calls.every(path=>['/v3/domain/view','/v3/stats/email_cycle'].includes(path)));
+ assert.equal(db.prepare('select count(*) n from merch_orders').get().n,0);
+});
