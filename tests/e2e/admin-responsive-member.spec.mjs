@@ -174,6 +174,12 @@ test('RESPONSIVE private photo consumers detach before one revoke and reload aft
 test('RESPONSIVE late private photo response after close cannot assign an object URL',async({page})=>{
  await spyPrivateMediaLifecycle(page,{holdPhoto:true});const c=await commandFixture(page);
  await page.goto('/admin.html?section=community&view=members&event=e');await expect(page.locator('[data-member-list] [data-member-open="m"]')).toBeVisible();await page.locator('[data-member-list] [data-member-open="m"]').click();await select(page,'photos');await page.waitForFunction(()=>window.privateMediaLifecycle.barrier.arrived);
+ // The garage and the held gallery request load concurrently in the Media tab.
+ // Count URLs only after the independent garage image is attached, before going Back.
+ const garage=modal(page).locator('[data-member-content="garage"] [data-member-media]');
+ await garage.scrollIntoViewIfNeeded();
+ await expect(garage).toHaveAttribute('src',/^blob:/);
+ await expect(modal(page).locator('[data-member-content="photos"] [data-member-media][src]')).toHaveCount(0);
  const before=await page.evaluate(()=>window.privateMediaLifecycle.created.length);await page.goBack();await expect(modal(page)).toBeHidden();
  await page.evaluate(()=>window.privateMediaLifecycle.barrier.release());await page.waitForFunction(()=>window.privateMediaLifecycle.barrier.returned);
  await expect.poll(()=>page.evaluate(()=>window.privateMediaLifecycle.created.length)).toBe(before);await expect(modal(page).locator('[data-member-media][src]')).toHaveCount(0);

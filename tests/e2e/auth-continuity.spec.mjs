@@ -230,7 +230,22 @@ test('PUBLIC NAV portal Merch portal keeps session points and the existing baske
   await page.setViewportSize({width:1440,height:900});await page.addInitScript(()=>localStorage.setItem('e36UnitedMerchCartV1',JSON.stringify([{variantId:'u-polo-navy',size:'M',quantity:2}])));
   await page.goto('/member.html?section=garage');await expect(page.locator('[data-member-panel=garage]')).toBeVisible();
   await page.locator('.member-top-nav').getByRole('link',{name:'United Merch',exact:true}).click();await expect(page).toHaveURL(/\/merch.html$/);await signedIn(page);await expect(benefit(page)).toHaveAttribute('data-benefit-state','member');await expect(page.locator('[data-benefit-points]')).toHaveText('7');
-  await page.setViewportSize({width:390,height:844});const cart=page.locator('.shop-header-cart');await expect(cart).toHaveAccessibleName('Otevřít košík, 2 kusů');await cart.click();const basket=page.locator('[data-cart-dialog]');await expect(basket).toBeVisible();await expect(basket.locator('[data-line-quantity]')).toHaveValue('2');await expect(basket).toContainText('Objednávání zatím není aktivní');await basket.getByRole('button',{name:'Zavřít košík'}).click();await expect(basket).toBeHidden();
+  await page.setViewportSize({width:390,height:844});
+  // Confirm the responsive change before opening the native modal on top of it.
+  const grid=page.locator('[data-shop-grid]');
+  await expect.poll(()=>grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+  const cart=page.locator('.shop-header-cart');
+  await expect(cart).toHaveAccessibleName('Otevřít košík, 2 kusů');
+  await cart.click();
+  const basket=page.locator('[data-cart-dialog]');
+  await expect(basket).toBeVisible();
+  await expect(basket.locator('[data-line-quantity]')).toHaveValue('2');
+  await expect(basket).toContainText('Objednávání zatím není aktivní');
+  await expect.poll(()=>basket.locator('.shop-cart-line img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+  const close=basket.getByRole('button',{name:'Zavřít košík'});
+  await expect(close).toBeInViewport({ratio:1});
+  await close.click();
+  await expect(basket).toBeHidden();
   await page.locator('.site-header .menu-btn').click();const menuAccount=page.getByRole('dialog',{name:'Navigace webu'}).locator('.nav-member');await expect(menuAccount).toHaveText('Můj United účet');await menuAccount.click();await expect(page.locator('[data-app-view]')).toBeVisible();await expect(page.locator('[data-auth-view]')).toBeHidden();
   expect(r.db.prepare('SELECT COUNT(*) n FROM merch_orders').get().n).toBe(0);expectNoUnexpectedClientErrors(o);
  }finally{r.db.close()}
